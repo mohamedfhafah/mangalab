@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ USER & AUTH ============
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified DateTime?
+  password      String?   // Hashed with bcrypt (12 rounds)
+  image         String?
+  
+  // Optional profile data
+  age           Int?
+  gender        Gender?
+  
+  // Subscription & Credits
+  plan          Plan      @default(FREE)
+  credits       Int       @default(3)
+  
+  // Admin
+  isAdmin       Boolean   @default(false)
+  
+  // Timestamps
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+  
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  projects      Project[]
+  usageLogs     UsageLog[]
+  
+  @@index([email])
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum Plan {
+  FREE
+  PRO
+  PRO_PLUS
+}
+
+// ============ PROJECTS ============
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String
+  name        String
+  status      ProjectStatus @default(DRAFT)
+  
+  // Operations
+  doColorize  Boolean       @default(true)
+  doTranslate Boolean       @default(false)
+  
+  // Settings
+  colorStyle  ColorStyle    @default(ANIME)
+  targetLang  String        @default("en")
+  resolution  Resolution    @default(HD)
+  
+  // Stats
+  totalPages  Int           @default(0)
+  processedPages Int        @default(0)
+  
+  // Timestamps
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  // Relations
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pages       Page[]
+  
+  @@index([userId])
+}
+
+enum ProjectStatus {
+  DRAFT
+  ANALYZING
+  READY
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ColorStyle {
+  ANIME       // Vibrant anime style
+  REALISTIC   // Cinematic/realistic
+  SOFT        // Soft pastel colors
+  CUSTOM      // User-defined prompt
+}
+
+enum Resolution {
+  HD          // 1080p - Free & Pro
+  HD_PLUS     // 1440p - Pro+ only
+  FOUR_K      // 4K - Pro+ only
+}
+
+model Page {
+  id              String      @id @default(cuid())
+  projectId       String
+  pageNumber      Int
+  
+  // File URLs (Vercel Blob)
+  originalUrl     String
+  colorizedUrl    String?
+  translatedUrl   String?
+  combinedUrl     String?     // Both colorized + translated
+  
+  // Analysis
+  isBlank         Boolean     @default(false)
+  isManga         Boolean     @default(true)
+  analysisData    Json?       // Gemini analysis result
+  
+  // Status
+  status          PageStatus  @default(PENDING)
+  errorMessage    String?
+  
+  // Timestamps
+  createdAt       DateTime    @default(now())
+  processedAt     DateTime?
+  
+  // Relations
+  project         Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  @@unique([projectId, pageNumber])
+  @@index([projectId])
+}
+
+enum PageStatus {
+  PENDING
+  ANALYZING
+  ANALYZED
+  PROCESSING
+  COMPLETED
+  SKIPPED
+  FAILED
+}
+
+// ============ SECURITY & ABUSE PREVENTION ============
+
+model UsageLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  ipAddress   String
+  userAgent   String?
+  endpoint    String
+  action      String   // "colorize", "translate", "analyze"
+  credits     Int      @default(1)
+  success     Boolean
+  
+  // Request fingerprint for abuse detection
+  fingerprint String?
+  
+  createdAt   DateTime @default(now())
+  
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  @@index([userId])
+  @@index([ipAddress])
+  @@index([createdAt])
+  @@index([fingerprint])
+}
+
+model BlockedEntity {
+  id          String      @id @default(cuid())
+  type        BlockType
+  value       String      // IP address, fingerprint, or user ID
+  reason      String
+  blockedAt   DateTime    @default(now())
+  expiresAt   DateTime?   // Null = permanent
+  
+  @@unique([type, value])
+  @@index([type, value])
+}
+
+enum BlockType {
+  IP
+  FINGERPRINT
+  USER
+}
+
+model RateLimit {
+  id          String   @id @default(cuid())
+  key         String   @unique // "ip:xxx" or "user:xxx"
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+  
+  @@index([key])
+}
+
+model SecurityEvent {
+  id          String            @id @default(cuid())
+  type        SecurityEventType
+  ipAddress   String
+  fingerprint String?
+  userId      String?
+  reason      String
+  resolved    Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  
+  @@index([type])
+  @@index([ipAddress])
+  @@index([createdAt])
+}
+
+enum SecurityEventType {
+  SUSPICIOUS_ACTIVITY
+  RATE_LIMIT_EXCEEDED
+  CAPTCHA_REQUIRED
+  CAPTCHA_FAILED
+  BLOCKED
+}
