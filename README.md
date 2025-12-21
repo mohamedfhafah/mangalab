@@ -1,36 +1,157 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎨 MangaLab
 
-## Getting Started
+AI-powered manga colorization and translation platform built with Next.js, Prisma, Stripe, and Google Gemini/Vertex AI.
 
-First, run the development server:
+## Features
+
+- 🎨 **AI Colorization** - Transform black & white manga to full color (Anime, Realistic, Soft styles)
+- 🌐 **AI Translation** - Translate speech bubbles to 13+ languages
+- 📊 **Multiple Resolutions** - HD (1080p), HD+ (1440p), 4K (2160p)
+- 💳 **Credit System** - Pay-per-page with Stripe integration
+- 📦 **Subscription Tiers** - Free, Pro, Pro+ plans with monthly credits
+- 🔒 **Security** - Rate limiting, CAPTCHA, disposable email blocking
+
+## Tech Stack
+
+- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Backend**: Next.js API Routes, Prisma ORM
+- **Database**: PostgreSQL (Neon recommended)
+- **AI**: Google Vertex AI (Gemini 2.5 Flash / Gemini 3 Pro)
+- **Payments**: Stripe (subscriptions + one-time purchases)
+- **Auth**: NextAuth.js v5 (credentials + OAuth)
+- **Storage**: Vercel Blob Storage
+
+## Quick Start
+
+### 1. Clone & Install
+
+```bash
+git clone <your-repo>
+cd mangalab
+npm install
+```
+
+### 2. Environment Setup
+
+Copy `.env.example` to `.env` and fill in:
+
+```env
+# Database (Neon PostgreSQL recommended)
+DATABASE_URL="postgresql://..."
+
+# NextAuth
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="your-secret-key"
+
+# OAuth (optional)
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+GITHUB_CLIENT_ID=""
+GITHUB_CLIENT_SECRET=""
+
+# Gemini API (for page analysis)
+GEMINI_API_KEY="your-gemini-api-key"
+
+# Vertex AI (for image processing)
+GOOGLE_CLOUD_PROJECT="your-gcp-project"
+GOOGLE_APPLICATION_CREDENTIALS="./your-service-account.json"
+
+# Stripe
+STRIPE_SECRET_KEY="sk_test_..."
+STRIPE_PUBLISHABLE_KEY="pk_test_..."
+STRIPE_WEBHOOK_SECRET="whsec_..."
+
+# reCAPTCHA v3 (optional)
+NEXT_PUBLIC_RECAPTCHA_SITE_KEY=""
+RECAPTCHA_SECRET_KEY=""
+
+# Email (optional - Resend)
+RESEND_API_KEY=""
+EMAIL_FROM="MangaLab <noreply@yourdomain.com>"
+REQUIRE_EMAIL_VERIFICATION="false"
+```
+
+### 3. Database Setup
+
+```bash
+# Push schema to database
+npx prisma db push
+
+# Generate Prisma client
+npx prisma generate
+```
+
+### 4. Stripe Setup
+
+```bash
+# Install Stripe CLI (macOS)
+brew install stripe/stripe-cli/stripe
+
+# Login to Stripe
+stripe login
+
+# Forward webhooks to local server
+stripe listen --forward-to http://localhost:3000/api/webhooks/stripe
+```
+
+### 5. Run Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Google Cloud / Vertex AI Setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create a GCP project
+2. Enable Vertex AI API
+3. Create a service account with Vertex AI User role
+4. Download JSON key and place in project root
+5. Set `GOOGLE_APPLICATION_CREDENTIALS` to the path
+6. Set `GOOGLE_CLOUD_PROJECT` to your project ID
 
-## Learn More
+## Production Deployment
 
-To learn more about Next.js, take a look at the following resources:
+### Vercel (Recommended)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push to GitHub
+2. Import to Vercel
+3. Add all environment variables
+4. Deploy!
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Environment Variables for Production
 
-## Deploy on Vercel
+- Set `NEXTAUTH_URL` to your production URL
+- Generate a secure `NEXTAUTH_SECRET`
+- Use production Stripe keys (`sk_live_...`)
+- Set `REQUIRE_EMAIL_VERIFICATION=true` when you have a domain
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Database Migrations
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+# Create migration (after schema changes)
+npx prisma migrate dev --name your_migration_name
+
+# Apply migrations in production
+npx prisma migrate deploy
+```
+
+## Project Structure
+
+```
+src/
+├── app/                 # Next.js App Router
+│   ├── (auth)/         # Auth pages (login, register)
+│   ├── (dashboard)/    # Protected dashboard pages
+│   ├── api/            # API routes
+│   └── ...
+├── components/         # React components
+├── lib/               # Utilities (auth, prisma, stripe, gemini)
+├── hooks/             # Custom React hooks
+└── types/             # TypeScript types
+```
+
+## License
+
+MIT

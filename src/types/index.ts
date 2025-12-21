@@ -47,12 +47,53 @@ export const COLOR_STYLES = [
     },
 ] as const;
 
-// Resolution options
-export const RESOLUTIONS: readonly { value: Resolution; label: string; available: string[] }[] = [
-    { value: 'HD', label: 'HD (1080p)', available: ['FREE', 'PRO', 'PRO_PLUS'] },
-    { value: 'HD_PLUS', label: 'HD+ (1440p)', available: ['PRO_PLUS'] },
-    { value: 'FOUR_K', label: '4K (2160p)', available: ['PRO_PLUS'] },
-];
+// Resolution options with credits and premium info
+export const RESOLUTIONS: readonly {
+    value: Resolution;
+    label: string;
+    available: string[];
+    credits: number;
+    premium: boolean;
+    model: 'flash' | 'pro';
+    description: string;
+}[] = [
+        {
+            value: 'HD',
+            label: 'HD (1080p)',
+            available: ['FREE', 'PRO', 'PRO_PLUS'],
+            credits: 1,
+            premium: false,
+            model: 'flash',
+            description: 'Fast processing, good quality',
+        },
+        {
+            value: 'HD' as Resolution, // HD_PRO mapped to HD but uses Pro model
+            label: 'HD Pro (1080p)',
+            available: ['PRO', 'PRO_PLUS'],
+            credits: 2,
+            premium: true,
+            model: 'pro',
+            description: 'Best quality at 1080p',
+        },
+        {
+            value: 'HD_PLUS',
+            label: 'HD+ (1440p)',
+            available: ['PRO_PLUS'],
+            credits: 3,
+            premium: true,
+            model: 'pro',
+            description: 'High resolution output',
+        },
+        {
+            value: 'FOUR_K',
+            label: '4K (2160p)',
+            available: ['PRO_PLUS'],
+            credits: 5,
+            premium: true,
+            model: 'pro',
+            description: 'Maximum detail',
+        },
+    ];
 
 // Plan features
 export const PLAN_FEATURES = {

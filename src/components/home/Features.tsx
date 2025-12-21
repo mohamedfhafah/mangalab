@@ -1,9 +1,8 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Palette, Globe, Layers, Zap, Maximize2, Download } from 'lucide-react';
+import { Palette, Globe, Layers, Maximize2, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Card } from '@/components/ui/Card';
 
 const features = [
     {

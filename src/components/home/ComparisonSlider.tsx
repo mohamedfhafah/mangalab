@@ -39,21 +39,31 @@ export function ComparisonSlider({ beforeImage, afterImage, alt, className }: Co
         setIsDragging(false);
     }, []);
 
+    // Window event handler with proper typing
+    const handleWindowMove = useCallback((e: MouseEvent | TouchEvent) => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+        const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
+        const percentage = (x / rect.width) * 100;
+        setSliderPosition(percentage);
+    }, []);
+
     // Global event listeners for dragging outside container
     useEffect(() => {
         if (isDragging) {
-            window.addEventListener('mousemove', handleMove as any);
-            window.addEventListener('touchmove', handleMove as any);
+            window.addEventListener('mousemove', handleWindowMove);
+            window.addEventListener('touchmove', handleWindowMove);
             window.addEventListener('mouseup', handleMouseUp);
             window.addEventListener('touchend', handleMouseUp);
         }
         return () => {
-            window.removeEventListener('mousemove', handleMove as any);
-            window.removeEventListener('touchmove', handleMove as any);
+            window.removeEventListener('mousemove', handleWindowMove);
+            window.removeEventListener('touchmove', handleWindowMove);
             window.removeEventListener('mouseup', handleMouseUp);
             window.removeEventListener('touchend', handleMouseUp);
         };
-    }, [isDragging, handleMouseUp]);
+    }, [isDragging, handleMouseUp, handleWindowMove]);
 
     return (
         <div

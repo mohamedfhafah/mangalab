@@ -5,7 +5,20 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+// Lazy-initialized Gemini client
+let genAI: GoogleGenerativeAI | null = null;
+
+function getGenAI(): GoogleGenerativeAI {
+    if (!genAI) {
+        if (!process.env.GEMINI_API_KEY) {
+            throw new Error(
+                'Gemini API not configured. Set GEMINI_API_KEY in .env to enable page analysis.'
+            );
+        }
+        genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    }
+    return genAI;
+}
 
 export interface PageAnalysisResult {
     isBlankPage: boolean;
@@ -20,7 +33,7 @@ export interface PageAnalysisResult {
  * Analyze a manga page using Gemini Vision
  */
 export async function analyzePage(imageBase64: string): Promise<PageAnalysisResult> {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+    const model = getGenAI().getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
 
     const prompt = `Analyze this image and respond in JSON format only with these fields:
 {

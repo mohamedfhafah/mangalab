@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { ShieldCheck, AlertCircle } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
-import { cn } from '@/lib/utils';
 
 // reCAPTCHA v3 site key from environment
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;

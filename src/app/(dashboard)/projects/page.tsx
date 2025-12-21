@@ -4,17 +4,22 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Button, Input, Card } from '@/components/ui';
+import { Button, Card } from '@/components/ui';
 import ProjectActions from '@/components/dashboard/ProjectActions';
-import { Search, FolderPlus, Folder, Filter, FileText } from 'lucide-react';
+import { Search, FolderPlus, Folder, Filter, FileText, BookOpen, Monitor, Languages, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // Tailwind variants for status badges
 const statusVariants: Record<string, string> = {
     DRAFT: 'bg-zinc-800 text-zinc-400 border-zinc-700',
     PROCESSING: 'bg-primary/20 text-primary border-primary/50 animate-pulse shadow-[0_0_10px_rgba(124,58,237,0.3)]',
-    COMPLETED: 'bg-green-500/20 text-green-400 border-green-500/50',
+    COMPLETED: 'bg-green-500 text-white border-green-400 shadow-[0_0_15px_rgba(34,197,94,0.4)]',
     ERROR: 'bg-red-500/20 text-red-400 border-red-500/50',
+};
+
+// Language code to label mapping
+const LANGUAGE_LABELS: Record<string, string> = {
+    en: 'EN', es: 'ES', fr: 'FR', de: 'DE', ja: 'JP', ko: 'KR', zh: 'CN', ar: 'AR', pt: 'PT', ru: 'RU'
 };
 
 interface Project {
@@ -25,6 +30,8 @@ interface Project {
     createdAt: string;
     updatedAt: string;
     firstPageUrl?: string;
+    resolution?: string;
+    targetLang?: string;
 }
 
 export default function ProjectsPage() {
@@ -185,7 +192,11 @@ export default function ProjectsPage() {
                     {filteredProjects.map((project) => (
                         <div key={project.id} className="group relative">
                             <Card variant="glass" className="h-full overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all duration-300 group-hover:-translate-y-1 bg-card/60 border-border">
-                                <Link href={`/projects/${project.id}`} className="block h-full">
+                                {/* Clickable card area */}
+                                <div
+                                    className="block h-full cursor-pointer"
+                                    onClick={() => router.push(`/projects/${project.id}`)}
+                                >
                                     {/* Thumbnail */}
                                     <div className="relative aspect-[2/3] w-full bg-muted overflow-hidden border-b border-border">
                                         {project.firstPageUrl ? (
@@ -204,14 +215,31 @@ export default function ProjectsPage() {
                                         {/* Overlay Gradient */}
                                         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent opacity-60" />
 
-                                        {/* Status Badge */}
+                                        {/* Status Badge - Improved visibility for COMPLETED */}
                                         <div className="absolute top-3 left-3">
                                             <span className={cn(
-                                                "px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border shadow-sm",
+                                                "px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border shadow-lg flex items-center gap-1",
                                                 statusVariants[project.status] || statusVariants['DRAFT']
                                             )}>
+                                                {project.status === 'COMPLETED' && <Check size={10} strokeWidth={3} />}
                                                 {project.status.replace('_', ' ')}
                                             </span>
+                                        </div>
+
+                                        {/* Resolution & Language badges */}
+                                        <div className="absolute bottom-3 left-3 flex gap-1.5">
+                                            {project.resolution && (
+                                                <span className="flex items-center gap-1 px-2 py-0.5 bg-black/60 backdrop-blur-sm text-white text-[9px] font-bold uppercase rounded border border-white/10">
+                                                    <Monitor size={10} />
+                                                    {project.resolution.replace('_', '+')}
+                                                </span>
+                                            )}
+                                            {project.targetLang && (
+                                                <span className="flex items-center gap-1 px-2 py-0.5 bg-black/60 backdrop-blur-sm text-white text-[9px] font-bold uppercase rounded border border-white/10">
+                                                    <Languages size={10} />
+                                                    {LANGUAGE_LABELS[project.targetLang] || project.targetLang.toUpperCase()}
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
 
@@ -230,14 +258,26 @@ export default function ProjectsPage() {
                                             <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-md">
                                                 {project.pageCount} pages
                                             </span>
+
+                                            {/* Read button for completed projects - using button, not Link */}
+                                            {project.status === 'COMPLETED' && (
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        router.push(`/read/${project.id}`);
+                                                    }}
+                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/20 hover:bg-green-500/30 text-green-400 text-xs font-medium rounded-lg transition-all hover:scale-105 border border-green-500/30"
+                                                >
+                                                    <BookOpen size={14} />
+                                                    Read
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
-                                </Link>
+                                </div>
 
-                                {/* Actions (Absolute positioned to not interfere with Link? actually nested buttons in link is invalid HTML.
-                                    We need to position it absolutely on top and use z-index)
-                                */}
-                                <div className="absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                {/* Actions - Always visible with prominent styling */}
+                                <div className="absolute top-3 right-3 z-10">
                                     <ProjectActions
                                         project={project}
                                         onDeleted={handleProjectDeleted}
@@ -252,3 +292,4 @@ export default function ProjectsPage() {
         </div>
     );
 }
+

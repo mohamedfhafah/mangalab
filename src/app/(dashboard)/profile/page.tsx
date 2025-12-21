@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card, Button } from '@/components/ui';
-import { Crown, Star, Sparkles, User, Zap, Folder, FileText, BarChart3, Settings, ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { Crown, Star, Sparkles, User, Zap, Folder, FileText, BarChart3, Settings, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface UserStats {

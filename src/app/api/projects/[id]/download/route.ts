@@ -100,7 +100,8 @@ export async function GET(
             const pdfBytes = await doc.save();
             const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
 
-            return new NextResponse(new Blob([pdfBytes as any]), {
+             
+            return new NextResponse(pdfBytes as unknown as BodyInit, {
                 headers: {
                     'Content-Type': 'application/pdf',
                     'Content-Disposition': `attachment; filename="${filename}"`,
@@ -183,7 +184,8 @@ export async function GET(
 
         console.log(`📦 ZIP created: ${(zipBuffer.length / 1024 / 1024).toFixed(2)} MB`);
 
-        return new NextResponse(new Blob([zipBuffer as any]), {
+         
+        return new NextResponse(zipBuffer as unknown as BodyInit, {
             headers: {
                 'Content-Type': 'application/zip',
                 'Content-Disposition': `attachment; filename="${filename}"`,

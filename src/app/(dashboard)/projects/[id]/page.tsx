@@ -3,10 +3,10 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Button, Card } from '@/components/ui';
-import { Download, Check, AlertTriangle, Zap, ArrowLeft, ArrowRight, FileText, Image as ImageIcon, Languages, Layers, X, FolderDown, FileIcon, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { useSession } from 'next-auth/react';
+import { Button, Card } from '@/components/ui';
+import { Download, Check, AlertTriangle, Zap, ArrowLeft, FileText, Image as ImageIcon, FolderDown, FileIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface Page {
     id: string;
@@ -31,6 +31,7 @@ interface Project {
     processedPages: number;
     createdAt: string;
     pages: Page[];
+    aiModel: string;
 }
 
 type ViewTab = 'original' | 'colorized' | 'translated' | 'combined';
@@ -38,6 +39,7 @@ type ViewTab = 'original' | 'colorized' | 'translated' | 'combined';
 export default function ProjectPage() {
     const params = useParams();
     const router = useRouter();
+    const { data: session } = useSession(); // Get user session for credits
     const [project, setProject] = useState<Project | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -49,6 +51,7 @@ export default function ProjectPage() {
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
     const selectedPageIdRef = useRef<string | null>(null);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const [loadedThumbnails, setLoadedThumbnails] = useState<Set<string>>(new Set());
 
     // Update ref when selectedPage changes
     useEffect(() => {
@@ -85,7 +88,7 @@ export default function ProjectPage() {
                     if (updated) setSelectedPage(updated);
                 }
             }
-        } catch (err) {
+        } catch {
             setError('Failed to load project');
         } finally {
             setIsLoading(false);
@@ -98,37 +101,77 @@ export default function ProjectPage() {
         }
     }, [params.id, fetchProject]);
 
-    // Poll for updates ONLY when processing
+    // Poll for updates when processing OR when there are still processing pages
     useEffect(() => {
-        if (project?.status === 'PROCESSING') {
-            const interval = setInterval(fetchProject, 3000);
+        const isStillProcessing = project?.status === 'PROCESSING' ||
+            project?.pages?.some(p => p.status === 'PROCESSING');
+
+        if (isStillProcessing) {
+            // Poll every 2 seconds for faster image updates
+            const interval = setInterval(fetchProject, 2000);
             return () => clearInterval(interval);
         }
-    }, [project?.status, fetchProject]);
+    }, [project?.status, project?.pages, fetchProject]);
+
+    // Helper to calculate cost (mirrors backend logic)
+    const getEstimatedCost = useCallback(() => {
+        if (!project) return 0;
+
+        let creditsPerPage = 1; // Default FLASH
+        if (project.resolution === 'FOUR_K') creditsPerPage = 5;
+        else if (project.resolution === 'HD_PLUS') creditsPerPage = 3;
+        else if (project.resolution === 'HD' && project.aiModel === 'PRO') creditsPerPage = 2; // HD PRO
+
+        // Find pending pages
+        const pendingPages = project.pages.filter(p => !['COMPLETED', 'SKIPPED'].includes(p.status)).length;
+
+        return pendingPages * creditsPerPage;
+    }, [project]);
 
     const startProcessing = async () => {
         if (!project) return;
 
+        // UI-Side Credit Check
+        if (session?.user) {
+            const estimatedCost = getEstimatedCost();
+            const userCredits = session.user.credits;
+            const isUnlimited = session.user.isUnlimited;
+
+            if (!isUnlimited && userCredits < estimatedCost) {
+                // Show blocking error - nicer than just a failed API call
+                setError(`Insufficient credits. You need ${estimatedCost} credits but have ${userCredits}.`);
+                setToast({
+                    message: 'Insufficient credits! Please upgrade or top up.',
+                    type: 'error'
+                });
+                return; // Stop execution
+            }
+        }
+
         setIsProcessing(true);
         setError('');
-        try {
-            const res = await fetch(`/api/projects/${project.id}/process`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({}), // Operations are stored in project DB
-            });
 
+        // Fire the processing request (don't await - use fire-and-forget)
+        fetch(`/api/projects/${project.id}/process`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+        }).then(async (res) => {
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.error || 'Failed to start processing');
+                setError(data.error || 'Processing failed');
             }
-
+            // Final fetch when processing completes
             await fetchProject();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Processing failed');
-        } finally {
             setIsProcessing(false);
-        }
+        }).catch((err) => {
+            setError(err instanceof Error ? err.message : 'Processing failed');
+            setIsProcessing(false);
+        });
+
+        // Start polling immediately (don't wait for response)
+        // Give server 500ms to mark project as PROCESSING
+        setTimeout(fetchProject, 500);
     };
 
     const getCurrentImageUrl = (): string => {
@@ -356,11 +399,26 @@ export default function ProjectPage() {
                                     else setActiveTab('original');
                                 }}
                             >
+                                {/* Skeleton loader - only show until THIS specific image URL loads */}
+                                {!loadedThumbnails.has(page.colorizedUrl || page.originalUrl) && (
+                                    <div className="absolute inset-0 bg-muted animate-pulse" />
+                                )}
+                                {/* Optimized thumbnail - key changes when URL changes to force reload */}
                                 <img
+                                    key={`${page.id}-${page.colorizedUrl || 'original'}`}
                                     src={page.colorizedUrl || page.originalUrl}
                                     alt={`Page ${page.pageNumber}`}
                                     loading="lazy"
-                                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    decoding="async"
+                                    onLoad={() => setLoadedThumbnails(prev => new Set([...prev, page.colorizedUrl || page.originalUrl]))}
+                                    className={cn(
+                                        "w-full h-full object-cover transition-all duration-300",
+                                        loadedThumbnails.has(page.colorizedUrl || page.originalUrl)
+                                            ? "opacity-100 group-hover:scale-105"
+                                            : "opacity-0"
+                                    )}
+                                    // CSS will resize, browser loads at display size
+                                    sizes="150px"
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60" />
                                 <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end">
@@ -454,10 +512,16 @@ export default function ProjectPage() {
 
                             <div className="flex-1 flex items-center justify-center p-8 h-full overflow-hidden bg-[url(/grid.svg)] bg-center bg-repeat opacity-100">
                                 <div className="relative max-h-full max-w-full shadow-2xl shadow-black/50 rounded-lg overflow-hidden ring-1 ring-white/10 transition-transform duration-300">
+                                    {/* Main preview with loading state */}
                                     <img
+                                        key={`${selectedPage.id}-${activeTab}`}
                                         src={getCurrentImageUrl()}
                                         alt={`Page ${selectedPage.pageNumber} - ${activeTab}`}
-                                        className="max-h-[calc(100vh-16rem)] max-w-full object-contain"
+                                        loading="eager"
+                                        decoding="async"
+                                        className="max-h-[calc(100vh-16rem)] max-w-full object-contain transition-opacity duration-300"
+                                        // Request appropriate size based on screen
+                                        sizes="(max-width: 768px) 100vw, 60vw"
                                     />
                                 </div>
                             </div>

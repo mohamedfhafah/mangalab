@@ -4,8 +4,12 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { useSession } from 'next-auth/react';
 
 export function CTA() {
+    const { data: session } = useSession();
+    const ctaHref = session ? '/projects/new' : '/register';
+
     return (
         <section className="py-24">
             <div className="container px-4 md:px-6 mx-auto max-w-7xl">
@@ -26,12 +30,14 @@ export function CTA() {
                             Ready to see the magic?
                         </h2>
                         <p className="text-lg md:text-xl text-slate-600 mb-10 dark:text-slate-300">
-                            Join thousands of manga fans and creators. Start transforming your library today with 3 free credits.
+                            {session
+                                ? 'Create a new project and transform your manga today!'
+                                : 'Join thousands of manga fans and creators. Start transforming your library today with 3 free credits.'}
                         </p>
-                        <Link href="/register">
+                        <Link href={ctaHref}>
                             <Button variant="cosmic" size="xl" className="group">
                                 <Sparkles size={18} className="mr-2" />
-                                Get Started Free
+                                {session ? 'Create New Project' : 'Get Started Free'}
                             </Button>
                         </Link>
                     </div>

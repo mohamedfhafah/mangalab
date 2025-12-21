@@ -3,8 +3,7 @@ import { Inter, Space_Grotesk } from 'next/font/google';
 import { Providers } from '@/components/Providers';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
-import { Aurora } from '@/components/ui/figures/Aurora';
-import { Grid } from '@/components/ui/figures/Grid';
+import { MangaBackground } from '@/components/ui/MangaBackground/MangaBackground';
 import './globals.css';
 
 const inter = Inter({
@@ -33,8 +32,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="font-sans antialiased bg-background text-foreground selection:bg-primary/20">
         <Providers>
-          <Aurora />
-          <Grid />
+          <MangaBackground />
           <Header />
           <main className="min-h-screen relative overflow-hidden">
             {children}

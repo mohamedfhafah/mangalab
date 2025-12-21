@@ -1,11 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { isAllowedFileType, generateUniqueFilename } from '@/lib/storage';
+import { isAllowedFileType, generateUniqueFilename, uploadFile } from '@/lib/storage';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
+import { withRateLimit } from '@/lib/rate-limit';
+
+/**
+ * Sanitize path component to prevent path traversal attacks.
+ * Only allows alphanumeric characters, hyphens, and underscores.
+ */
+function sanitizePathComponent(input: string): string {
+    // Remove any path separators and dangerous characters
+    // Only allow alphanumeric, hyphens, underscores
+    return input.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+/**
+ * Validate that projectId is a valid CUID-like string
+ */
+function isValidProjectId(id: string): boolean {
+    // CUID format: lowercase alphanumeric, typically 25 chars
+    return /^[a-z0-9]{20,30}$/i.test(id);
+}
 
 export async function POST(request: NextRequest) {
+    // Rate limit: Uploads consume disk/blob storage, limit abuse
+    const rateLimitError = await withRateLimit('/api/upload');
+    if (rateLimitError) return rateLimitError;
+
     try {
         const session = await auth();
 
@@ -25,6 +47,30 @@ export async function POST(request: NextRequest) {
                 { error: 'No file provided' },
                 { status: 400 }
             );
+        }
+
+        // ============ SECURITY: Validate and sanitize projectId ============
+        let sanitizedProjectId = 'temp';
+        if (projectId) {
+            // Check for path traversal attempts
+            if (projectId.includes('..') || projectId.includes('/') || projectId.includes('\\')) {
+                console.warn(`[SECURITY] Path traversal attempt detected: ${projectId}`);
+                return NextResponse.json(
+                    { error: 'Invalid project ID' },
+                    { status: 400 }
+                );
+            }
+
+            // Validate projectId format (should be a valid CUID)
+            if (!isValidProjectId(projectId)) {
+                return NextResponse.json(
+                    { error: 'Invalid project ID format' },
+                    { status: 400 }
+                );
+            }
+
+            // Additional sanitization as defense-in-depth
+            sanitizedProjectId = sanitizePathComponent(projectId);
         }
 
         // Validate file type
@@ -55,19 +101,16 @@ export async function POST(request: NextRequest) {
 
         // Generate unique filename
         const filename = generateUniqueFilename(file.name);
-        const pathname = `uploads/${session.user.id}/${projectId || 'temp'}/${filename}`;
+        const folder = `uploads/${sanitizedProjectId}`; // Use sanitized ID
 
-        // Upload to Vercel Blob
-        const blob = await put(pathname, file, {
-            access: 'public',
-            addRandomSuffix: false,
-        });
+        // Upload using storage abstraction (supports Vercel Blob + local fallback)
+        const result = await uploadFile(file, folder, filename, file.type);
 
         return NextResponse.json({
             success: true,
             file: {
-                url: blob.url,
-                pathname: blob.pathname,
+                url: result.url,
+                pathname: result.pathname,
                 filename: file.name,
                 size: file.size,
                 type: file.type,

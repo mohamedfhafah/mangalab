@@ -1,131 +1,147 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
 
-// Manga-themed SVG components
-const SpeechBubble = ({ className }: { className?: string }) => (
-    <svg className={className} viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path
-            d="M10 5C5 5 2 8 2 13V50C2 55 5 58 10 58H35L45 75L48 58H90C95 58 98 55 98 50V13C98 8 95 5 90 5H10Z"
-            stroke="currentColor"
-            strokeWidth="2"
-            fill="none"
-            opacity="0.15"
-        />
-    </svg>
-);
-
-const ActionLines = ({ className }: { className?: string }) => (
-    <svg className={className} viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <g opacity="0.12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <line x1="60" y1="60" x2="10" y2="20" />
-            <line x1="60" y1="60" x2="5" y2="50" />
-            <line x1="60" y1="60" x2="15" y2="80" />
-            <line x1="60" y1="60" x2="30" y2="110" />
-            <line x1="60" y1="60" x2="110" y2="25" />
-            <line x1="60" y1="60" x2="115" y2="55" />
-            <line x1="60" y1="60" x2="105" y2="85" />
-            <line x1="60" y1="60" x2="85" y2="105" />
-        </g>
-    </svg>
-);
-
-const InkSplash = ({ className }: { className?: string }) => (
-    <svg className={className} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <g opacity="0.08" fill="currentColor">
-            <circle cx="50" cy="50" r="20" />
-            <ellipse cx="25" cy="45" rx="8" ry="6" />
-            <ellipse cx="75" cy="40" rx="6" ry="8" />
-            <ellipse cx="45" cy="75" rx="7" ry="5" />
-            <circle cx="70" cy="70" r="5" />
-            <circle cx="35" cy="30" r="4" />
-            <circle cx="60" cy="25" r="3" />
-        </g>
-    </svg>
-);
-
-const Screentone = ({ className }: { className?: string }) => (
-    <svg className={className} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            <pattern id="screentone" x="0" y="0" width="8" height="8" patternUnits="userSpaceOnUse">
-                <circle cx="4" cy="4" r="1.5" fill="currentColor" opacity="0.1" />
-            </pattern>
-        </defs>
-        <rect width="80" height="80" fill="url(#screentone)" opacity="0.5" />
-    </svg>
-);
-
-const SpeedLines = ({ className }: { className?: string }) => (
-    <svg className={className} viewBox="0 0 150 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <g opacity="0.1" stroke="currentColor" strokeWidth="1" strokeLinecap="round">
-            <line x1="0" y1="10" x2="140" y2="10" />
-            <line x1="10" y1="20" x2="150" y2="20" />
-            <line x1="5" y1="30" x2="130" y2="30" />
-            <line x1="15" y1="40" x2="145" y2="40" />
-            <line x1="0" y1="50" x2="135" y2="50" />
-        </g>
-    </svg>
-);
-
-const ExclamationBurst = ({ className }: { className?: string }) => (
-    <svg className={className} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <g opacity="0.12" stroke="currentColor" strokeWidth="2">
-            <polygon points="40,5 45,30 70,25 50,40 75,55 45,50 40,75 35,50 5,55 30,40 10,25 35,30" fill="none" />
-        </g>
-    </svg>
-);
-
-const Onomatopoeia = ({ className, text }: { className?: string; text: string }) => (
-    <div className={cn("absolute font-black tracking-widest text-zinc-500/10 pointer-events-none select-none mix-blend-overlay", className)}>
+// Japanese Onomatopoeia with gradient and glow
+const MangaSFX = ({ text, className, delay = 0 }: { text: string; className: string; delay?: number }) => (
+    <div
+        className={cn(
+            "absolute font-black pointer-events-none select-none animate-float-panel",
+            "bg-gradient-to-br from-foreground/5 via-primary/5 to-secondary/5 bg-clip-text text-transparent",
+            "dark:from-foreground/10 dark:via-primary/10 dark:to-secondary/10",
+            "drop-shadow-[0_0_20px_rgba(139,92,246,0.1)] dark:drop-shadow-[0_0_30px_rgba(139,92,246,0.2)]",
+            className
+        )}
+        style={{ animationDelay: `${delay}s`, animationDuration: '15s' }}
+    >
         {text}
     </div>
 );
 
-interface MangaBackgroundProps {
-    variant?: 'light' | 'dark';
-    intensity?: 'subtle' | 'medium' | 'strong';
-}
+// Floating manga panel with subtle neon border
+const MangaPanel = ({ className, delay = 0 }: { className?: string; delay?: number }) => (
+    <div
+        className={cn(
+            "absolute border border-primary/5 dark:border-primary/10 bg-gradient-to-br from-background/5 to-primary/[0.02] backdrop-blur-[2px] rounded-lg animate-float-panel",
+            "shadow-[0_0_30px_rgba(139,92,246,0.03)] dark:shadow-[0_0_40px_rgba(139,92,246,0.08)]",
+            className
+        )}
+        style={{ animationDelay: `${delay}s`, animationDuration: '20s' }}
+    />
+);
 
-export default function MangaBackground({
-    variant = 'dark',
-    intensity = 'subtle'
-}: MangaBackgroundProps) {
+// Speed lines radiating from corners
+const SpeedLinesCorner = ({ position }: { position: 'top-left' | 'bottom-right' }) => (
+    <div className={cn(
+        "absolute w-96 h-96 opacity-[0.03] dark:opacity-[0.06]",
+        position === 'top-left' ? "top-0 left-0 rotate-[45deg] -translate-x-1/2 -translate-y-1/2" : "bottom-0 right-0 rotate-[-135deg] translate-x-1/2 translate-y-1/2"
+    )}>
+        <svg viewBox="0 0 100 100" className="w-full h-full text-foreground">
+            {Array.from({ length: 12 }).map((_, i) => (
+                <line
+                    key={i}
+                    x1="50" y1="50"
+                    x2={50 + 50 * Math.cos((i * 15 * Math.PI) / 180)}
+                    y2={50 + 50 * Math.sin((i * 15 * Math.PI) / 180)}
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    strokeLinecap="round"
+                />
+            ))}
+        </svg>
+    </div>
+);
+
+// Halftone dots pattern
+const HalftonePattern = () => (
+    <div className="absolute inset-0 opacity-[0.015] dark:opacity-[0.025] pointer-events-none overflow-hidden">
+        <div
+            className="absolute inset-0 bg-[radial-gradient(circle,currentColor_1px,transparent_1px)] bg-[size:40px_40px] animate-halftone-scroll"
+            style={{ transform: 'rotate(-5deg) scale(1.5)' }}
+        />
+    </div>
+);
+
+// Ink splash decorations
+const InkSplash = ({ className }: { className?: string }) => (
+    <div className={cn("absolute opacity-[0.02] dark:opacity-[0.04]", className)}>
+        <svg viewBox="0 0 100 100" className="w-full h-full text-foreground">
+            <circle cx="50" cy="50" r="30" fill="currentColor" />
+            <ellipse cx="25" cy="55" rx="12" ry="8" fill="currentColor" />
+            <ellipse cx="80" cy="40" rx="8" ry="12" fill="currentColor" />
+            <circle cx="65" cy="75" r="8" fill="currentColor" />
+        </svg>
+    </div>
+);
+
+export function MangaBackground() {
+    const { resolvedTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
+
+    // Use queueMicrotask to avoid synchronous setState cascade
+    useEffect(() => {
+        queueMicrotask(() => setMounted(true));
+    }, []);
+
+    if (!mounted) return null;
+
+    const isDark = resolvedTheme === 'dark';
+
     return (
-        <div className={cn(
-            "fixed inset-0 overflow-hidden pointer-events-none -z-10",
-            variant === 'dark' ? "text-white" : "text-black",
-            intensity === 'subtle' ? "opacity-30" : intensity === 'medium' ? "opacity-50" : "opacity-80"
-        )}>
-            {/* Floating Speech Bubbles */}
-            <SpeechBubble className="absolute w-64 h-auto top-[10%] left-[5%] animate-float opacity-30 rotate-[-5deg]" />
-            <SpeechBubble className="absolute w-48 h-auto bottom-[20%] right-[10%] animate-float-delayed opacity-20 rotate-[10deg]" />
+        <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10 transition-colors duration-1000">
+            {/* Base Layer: Subtle gradient texture */}
+            <div className={cn(
+                "absolute inset-0 mix-blend-multiply pointer-events-none transition-opacity duration-1000",
+                isDark
+                    ? "bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:4px_4px] opacity-30"
+                    : "bg-[radial-gradient(circle_at_50%_50%,rgba(0,0,0,0.01)_1px,transparent_1px)] bg-[size:3px_3px] opacity-20"
+            )} />
 
-            {/* Action Lines */}
-            <ActionLines className="absolute w-96 h-96 top-0 right-0 opacity-20" />
-            <ActionLines className="absolute w-80 h-80 bottom-0 left-0 rotate-180 opacity-10" />
+            {/* Halftone dots layer */}
+            <HalftonePattern />
 
-            {/* Ink Splashes */}
-            <InkSplash className="absolute w-64 h-64 top-[30%] right-[20%] opacity-10 rotate-45" />
-            <InkSplash className="absolute w-40 h-40 bottom-[15%] left-[25%] opacity-10 -rotate-12" />
-            <InkSplash className="absolute w-56 h-56 top-[60%] left-[8%] opacity-5 rotate-90" />
+            {/* Speed lines in corners */}
+            <SpeedLinesCorner position="top-left" />
+            <SpeedLinesCorner position="bottom-right" />
 
-            {/* Screentone Patterns */}
-            <Screentone className="absolute w-48 h-48 top-[15%] right-[35%] opacity-10 mix-blend-overlay" />
-            <Screentone className="absolute w-64 h-64 bottom-[30%] left-[40%] opacity-10 mix-blend-overlay rotate-45" />
+            {/* Ink splashes */}
+            <InkSplash className="w-48 h-48 top-[10%] right-[15%] rotate-12" />
+            <InkSplash className="w-32 h-32 bottom-[25%] left-[10%] -rotate-45" />
 
-            {/* Speed Lines */}
-            <SpeedLines className="absolute w-full h-32 top-[45%] left-0 opacity-5 scale-x-150" />
-            <SpeedLines className="absolute w-full h-32 bottom-[10%] left-0 opacity-5 scale-x-125 rotate-2" />
+            {/* Floating Manga Panels */}
+            <MangaPanel className="w-48 h-64 top-[8%] left-[3%] rotate-[-3deg]" delay={0} />
+            <MangaPanel className="w-72 h-40 bottom-[12%] right-[5%] rotate-[2deg]" delay={3} />
+            <MangaPanel className="w-36 h-36 top-[55%] right-[12%] rotate-[-8deg]" delay={6} />
 
-            {/* Exclamation Bursts */}
-            <ExclamationBurst className="absolute w-40 h-40 top-[20%] left-[30%] opacity-10 rotate-[-15deg]" />
-            <ExclamationBurst className="absolute w-32 h-32 bottom-[40%] right-[5%] opacity-10 rotate-[20deg]" />
+            {/* Japanese Onomatopoeia - The WOW Factor */}
+            {/* ドキドキ = Heartbeat / Excitement */}
+            <MangaSFX text="ドキドキ" className="text-7xl md:text-8xl top-[15%] left-[8%] rotate-[-8deg] tracking-tight" delay={0} />
 
-            {/* Japanese Onomatopoeia */}
-            <Onomatopoeia className="top-[15%] left-[10%] text-8xl rotate-[-15deg]" text="ドキドキ" />
-            <Onomatopoeia className="bottom-[25%] right-[15%] text-9xl rotate-[10deg]" text="バーン" />
-            <Onomatopoeia className="top-[40%] right-[5%] text-7xl rotate-[5deg]" text="シーン" />
+            {/* バーン = BANG / Impact */}
+            <MangaSFX text="バーン" className="text-8xl md:text-9xl bottom-[25%] right-[8%] rotate-[5deg] tracking-tighter" delay={2} />
+
+            {/* ワクワク = Excitement / Anticipation */}
+            <MangaSFX text="ワクワク" className="text-6xl md:text-7xl top-[50%] left-[25%] rotate-[3deg]" delay={4} />
+
+            {/* キラキラ = Sparkle / Glitter */}
+            <MangaSFX text="キラキラ" className="text-5xl md:text-6xl top-[35%] right-[20%] rotate-[-5deg]" delay={6} />
+
+            {/* シュッ = Whoosh / Swift movement */}
+            <MangaSFX text="シュッ" className="text-6xl bottom-[45%] left-[5%] rotate-[12deg]" delay={8} />
+
+            {/* Subtle Primary/Secondary Glows */}
+            <div className={cn(
+                "absolute -top-32 -right-32 w-96 h-96 blur-[150px] rounded-full pointer-events-none transition-all duration-1000",
+                isDark ? "bg-primary/8" : "bg-primary/3"
+            )} />
+            <div className={cn(
+                "absolute -bottom-32 -left-32 w-96 h-96 blur-[150px] rounded-full pointer-events-none transition-all duration-1000",
+                isDark ? "bg-secondary/8" : "bg-secondary/3"
+            )} />
         </div>
     );
 }
+
+export default MangaBackground;

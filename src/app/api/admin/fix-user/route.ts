@@ -1,0 +1,152 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { stripe } from '@/lib/stripe';
+
+/**
+ * Admin-Only: Fix User Subscription Data
+ * 
+ * This endpoint allows admins to manually fix subscription data for users
+ * whose webhooks failed or who subscribed before proper tracking was in place.
+ * 
+ * SECURITY: Only accessible by admin users
+ */
+export async function POST(req: NextRequest) {
+    try {
+        const session = await auth();
+
+        if (!session?.user?.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        // Check if user is admin
+        const admin = await prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { isAdmin: true },
+        });
+
+        if (!admin?.isAdmin) {
+            return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+        }
+
+        const body = await req.json();
+        const { userId, email, stripeCustomerId, billingPeriod, subscriptionStatus } = body as {
+            userId?: string;
+            email?: string;
+            stripeCustomerId?: string;
+            billingPeriod?: 'MONTHLY' | 'YEARLY';
+            subscriptionStatus?: 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'TRIALING' | 'NONE';
+        };
+
+        if (!userId && !email) {
+            return NextResponse.json({ error: 'userId or email required' }, { status: 400 });
+        }
+
+        // Find the user
+        const targetUser = await prisma.user.findFirst({
+            where: userId ? { id: userId } : { email },
+            select: {
+                id: true,
+                email: true,
+                plan: true,
+                subscriptionStatus: true,
+                billingPeriod: true,
+                stripeCustomerId: true,
+            },
+        });
+
+        if (!targetUser) {
+            return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        }
+
+        // Build update data
+        const updateData: Record<string, unknown> = {};
+
+        if (stripeCustomerId) {
+            updateData.stripeCustomerId = stripeCustomerId;
+        }
+
+        if (billingPeriod) {
+            updateData.billingPeriod = billingPeriod;
+        }
+
+        if (subscriptionStatus) {
+            updateData.subscriptionStatus = subscriptionStatus;
+        }
+
+        // If stripeCustomerId provided, try to sync from Stripe
+        if (stripeCustomerId) {
+            try {
+                const subscriptions = await stripe.subscriptions.list({
+                    customer: stripeCustomerId,
+                    status: 'all',
+                    limit: 1,
+                });
+
+                if (subscriptions.data.length > 0) {
+                    const sub = subscriptions.data[0];
+                    const interval = sub.items.data[0]?.price?.recurring?.interval;
+
+                    if (!billingPeriod) {
+                        updateData.billingPeriod = interval === 'year' ? 'YEARLY' : 'MONTHLY';
+                    }
+
+                    updateData.stripeSubscriptionId = sub.id;
+
+                    const periodEnd = (sub as unknown as { current_period_end: number }).current_period_end;
+                    updateData.subscriptionPeriodEnd = new Date(periodEnd * 1000);
+
+                    const statusMap: Record<string, string> = {
+                        'active': 'ACTIVE',
+                        'past_due': 'PAST_DUE',
+                        'canceled': 'CANCELED',
+                        'trialing': 'TRIALING',
+                    };
+                    if (!subscriptionStatus) {
+                        updateData.subscriptionStatus = statusMap[sub.status] || 'NONE';
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to fetch from Stripe:', e);
+            }
+        }
+
+        if (Object.keys(updateData).length === 0) {
+            return NextResponse.json({
+                error: 'No updates provided',
+                hint: 'Provide stripeCustomerId, billingPeriod, or subscriptionStatus'
+            }, { status: 400 });
+        }
+
+        const updated = await prisma.user.update({
+            where: { id: targetUser.id },
+            data: updateData,
+            select: {
+                email: true,
+                plan: true,
+                subscriptionStatus: true,
+                billingPeriod: true,
+                stripeCustomerId: true,
+                stripeSubscriptionId: true,
+            },
+        });
+
+        console.log(`✅ [ADMIN FIX] Admin ${session.user.id} fixed user ${targetUser.id}:`, updateData);
+
+        return NextResponse.json({
+            success: true,
+            message: 'User subscription data fixed',
+            before: {
+                email: targetUser.email,
+                plan: targetUser.plan,
+                status: targetUser.subscriptionStatus,
+                billingPeriod: targetUser.billingPeriod,
+            },
+            after: updated,
+        });
+
+    } catch (error) {
+        console.error('[ADMIN_FIX_ERROR]', error);
+        return NextResponse.json({ error: 'Failed to fix subscription' }, { status: 500 });
+    }
+}

@@ -7,7 +7,11 @@ const RATE_LIMITS = {
     anonymous: { requests: 20, windowMs: 60 * 60 * 1000 }, // 20/hour
     authenticated: { requests: 100, windowMs: 60 * 60 * 1000 }, // 100/hour
     pro: { requests: 500, windowMs: 60 * 60 * 1000 }, // 500/hour
-    proPLus: { requests: 1000, windowMs: 60 * 60 * 1000 }, // 1000/hour
+    proPlus: { requests: 1000, windowMs: 60 * 60 * 1000 }, // 1000/hour
+    // Stricter limits for sensitive operations
+    registration: { requests: 5, windowMs: 60 * 60 * 1000 }, // 5/hour - prevents credit farming
+    passwordReset: { requests: 3, windowMs: 60 * 60 * 1000 }, // 3/hour
+    login: { requests: 10, windowMs: 15 * 60 * 1000 }, // 10/15min - prevents brute force
 } as const;
 
 // Get client IP address
@@ -75,7 +79,7 @@ export async function isBlocked(ip: string, fingerprint?: string, userId?: strin
 // Check rate limit
 export async function checkRateLimit(
     key: string,
-    tier: 'anonymous' | 'authenticated' | 'pro' | 'proPLus' = 'anonymous'
+    tier: 'anonymous' | 'authenticated' | 'pro' | 'proPlus' | 'registration' | 'passwordReset' | 'login' = 'anonymous'
 ): Promise<{ allowed: boolean; remaining: number; resetAt: Date }> {
     const limit = RATE_LIMITS[tier];
     const now = new Date();
@@ -153,7 +157,7 @@ export async function logUsage(params: {
 export async function detectAbuse(
     ip: string,
     fingerprint: string,
-    userId?: string
+    _userId?: string
 ): Promise<{ suspicious: boolean; reason?: string }> {
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);

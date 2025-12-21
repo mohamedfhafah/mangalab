@@ -108,10 +108,10 @@ export default function ReadPage() {
             switch (e.key) {
                 case 'ArrowRight':
                 case ' ':
-                    isLtr ? handleNext() : handlePrev();
+                    if (isLtr) { handleNext(); } else { handlePrev(); }
                     break;
                 case 'ArrowLeft':
-                    isLtr ? handlePrev() : handleNext();
+                    if (isLtr) { handlePrev(); } else { handleNext(); }
                     break;
                 case 'f':
                     toggleFullscreen();
@@ -217,7 +217,7 @@ export default function ReadPage() {
                                     {pages[currentPage] && (
                                         <>
                                             <div className="absolute top-0 bottom-0 w-10 right-0 z-20 pointer-events-none bg-gradient-to-l from-black/40 to-transparent" />
-                                            <img src={getPageUrl(pages[currentPage])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt="" />
+                                            <img src={getPageUrl(pages[currentPage])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt={`${project.name} page ${currentPage + 1}`} />
                                         </>
                                     )}
                                 </div>
@@ -226,7 +226,7 @@ export default function ReadPage() {
                                     {pages[currentPage + 1] && (
                                         <>
                                             <div className="absolute top-0 bottom-0 w-10 left-0 z-20 pointer-events-none bg-gradient-to-r from-black/40 to-transparent" />
-                                            <img src={getPageUrl(pages[currentPage + 1])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt="" />
+                                            <img src={getPageUrl(pages[currentPage + 1])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt={`${project.name} page ${currentPage + 2}`} />
                                         </>
                                     )}
                                 </div>
@@ -238,7 +238,7 @@ export default function ReadPage() {
                                     {pages[currentPage + 1] && (
                                         <>
                                             <div className="absolute top-0 bottom-0 w-10 right-0 z-20 pointer-events-none bg-gradient-to-l from-black/40 to-transparent" />
-                                            <img src={getPageUrl(pages[currentPage + 1])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt="" />
+                                            <img src={getPageUrl(pages[currentPage + 1])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt={`${project.name} page ${currentPage + 2}`} />
                                         </>
                                     )}
                                 </div>
@@ -246,7 +246,7 @@ export default function ReadPage() {
                                     {pages[currentPage] && (
                                         <>
                                             <div className="absolute top-0 bottom-0 w-10 left-0 z-20 pointer-events-none bg-gradient-to-r from-black/40 to-transparent" />
-                                            <img src={getPageUrl(pages[currentPage])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt="" />
+                                            <img src={getPageUrl(pages[currentPage])} className="max-h-[90vh] max-w-[45vw] object-contain block bg-[#111]" alt={`${project.name} page ${currentPage + 1}`} />
                                         </>
                                     )}
                                 </div>
@@ -261,7 +261,7 @@ export default function ReadPage() {
                         <img
                             src={getPageUrl(pages[currentPage])}
                             className="max-h-[95vh] max-w-[95vw] object-contain shadow-2xl rounded scale-100"
-                            alt=""
+                            alt={`${project.name} page ${currentPage + 1}`}
                         />
                     </div>
                 )}
@@ -274,7 +274,7 @@ export default function ReadPage() {
                                 key={page.id}
                                 src={getPageUrl(page)}
                                 className="w-full block shadow-lg"
-                                alt=""
+                                alt={`${project.name} page ${page.pageNumber}`}
                             />
                         ))}
                     </div>
@@ -286,11 +286,11 @@ export default function ReadPage() {
                 <>
                     <div
                         className="fixed top-0 bottom-0 left-0 w-1/4 z-50 cursor-pointer hover:bg-white/5 transition-colors"
-                        onClick={(e) => { e.stopPropagation(); direction === 'ltr' ? handlePrev() : handleNext(); }}
+                        onClick={(e) => { e.stopPropagation(); if (direction === 'ltr') { handlePrev(); } else { handleNext(); } }}
                     />
                     <div
                         className="fixed top-0 bottom-0 right-0 w-1/4 z-50 cursor-pointer hover:bg-white/5 transition-colors"
-                        onClick={(e) => { e.stopPropagation(); direction === 'ltr' ? handleNext() : handlePrev(); }}
+                        onClick={(e) => { e.stopPropagation(); if (direction === 'ltr') { handleNext(); } else { handlePrev(); } }}
                     />
                 </>
             )}

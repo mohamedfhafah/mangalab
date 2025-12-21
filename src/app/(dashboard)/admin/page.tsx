@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Card, Button } from '@/components/ui';
-import { Users, Folder, ShieldAlert, Activity, AlertTriangle, ArrowLeft, Loader2, Lock, Unlock, Clock, Globe } from 'lucide-react';
+import { Card, Button, Input } from '@/components/ui';
+import { Users, Folder, ShieldAlert, Activity, ArrowLeft, Lock, Unlock, Clock, Globe, Search, Plus, Minus, Crown, Ban, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -39,12 +39,33 @@ interface BlockedEntity {
     expiresAt: string | null;
 }
 
+interface AdminUser {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    plan: 'FREE' | 'PRO' | 'PRO_PLUS';
+    credits: number;
+    isAdmin: boolean;
+    emailVerified: string | null;
+    subscriptionStatus: string;
+    billingPeriod: string | null;
+    createdAt: string;
+    lastLoginAt: string | null;
+    projectCount: number;
+}
+
 export default function AdminDashboard() {
     const [stats, setStats] = useState<Stats | null>(null);
     const [blockedEntities, setBlockedEntities] = useState<BlockedEntity[]>([]);
+    const [users, setUsers] = useState<AdminUser[]>([]);
+    const [userSearch, setUserSearch] = useState('');
+    const [userPage, setUserPage] = useState(1);
+    const [userTotal, setUserTotal] = useState(0);
+    const [actionLoading, setActionLoading] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'overview' | 'blocked' | 'logs'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'blocked' | 'logs'>('overview');
 
     const fetchStats = useCallback(async () => {
         try {
@@ -74,14 +95,60 @@ export default function AdminDashboard() {
         }
     }, []);
 
+    const fetchUsers = useCallback(async (search = '', page = 1) => {
+        try {
+            const res = await fetch(`/api/admin/users?search=${encodeURIComponent(search)}&page=${page}&limit=20`);
+            if (res.ok) {
+                const data = await res.json();
+                setUsers(data.users);
+                setUserTotal(data.pagination.total);
+            }
+        } catch (err) {
+            console.error('Error fetching users:', err);
+        }
+    }, []);
+
+    const handleUserAction = async (userId: string, action: string, value?: string | number) => {
+        setActionLoading(userId);
+        try {
+            const res = await fetch('/api/admin/users', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, action, value }),
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                // Update user in list
+                setUsers(prev => prev.map(u => u.id === userId ? { ...u, ...data.user } : u));
+                alert(data.message);
+            } else {
+                const data = await res.json();
+                alert(data.error || 'Action failed');
+            }
+        } catch (err) {
+            console.error('Error:', err);
+            alert('Action failed');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
-            await Promise.all([fetchStats(), fetchBlockedEntities()]);
+            await Promise.all([fetchStats(), fetchBlockedEntities(), fetchUsers()]);
             setLoading(false);
         };
         loadData();
-    }, [fetchStats, fetchBlockedEntities]);
+    }, [fetchStats, fetchBlockedEntities, fetchUsers]);
+
+    useEffect(() => {
+        if (activeTab === 'users') {
+            const debounce = setTimeout(() => fetchUsers(userSearch, userPage), 300);
+            return () => clearTimeout(debounce);
+        }
+    }, [userSearch, userPage, activeTab, fetchUsers]);
 
     const handleUnblock = async (id: string) => {
         if (!confirm('Êtes-vous sûr de vouloir débloquer cette entité ?')) return;
@@ -141,7 +208,7 @@ export default function AdminDashboard() {
             </header>
 
             <div className="flex gap-2 border-b border-border pb-px overflow-x-auto">
-                {(['overview', 'blocked', 'logs'] as const).map((tab) => (
+                {(['overview', 'users', 'blocked', 'logs'] as const).map((tab) => (
                     <button
                         key={tab}
                         className={cn(
@@ -153,6 +220,7 @@ export default function AdminDashboard() {
                         onClick={() => setActiveTab(tab)}
                     >
                         {tab === 'overview' && "Vue d'ensemble"}
+                        {tab === 'users' && `Utilisateurs (${userTotal})`}
                         {tab === 'blocked' && `Entités bloquées (${blockedEntities.length})`}
                         {tab === 'logs' && "Événements"}
                     </button>
@@ -225,6 +293,156 @@ export default function AdminDashboard() {
                             <div className="text-center py-8 text-muted-foreground">Aucun événement de sécurité récent</div>
                         )}
                     </Card>
+                </div>
+            )}
+
+            {activeTab === 'users' && (
+                <div className="space-y-6 animate-in fade-in duration-300">
+                    <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                        <div className="relative flex-1 max-w-md">
+                            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                placeholder="Rechercher par email ou nom..."
+                                value={userSearch}
+                                onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
+                                className="pl-10"
+                            />
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                            {users.length} sur {userTotal} utilisateurs
+                        </div>
+                    </div>
+
+                    <Card className="p-0 overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm">
+                                <thead className="bg-white/5 text-muted-foreground font-semibold uppercase text-xs">
+                                    <tr>
+                                        <th className="px-4 py-3">Utilisateur</th>
+                                        <th className="px-4 py-3">Plan</th>
+                                        <th className="px-4 py-3">Crédits</th>
+                                        <th className="px-4 py-3">Projets</th>
+                                        <th className="px-4 py-3">Inscrit</th>
+                                        <th className="px-4 py-3 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/5">
+                                    {users.map(user => (
+                                        <tr key={user.id} className="hover:bg-white/5 transition-colors">
+                                            <td className="px-4 py-3">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center text-white text-xs font-bold">
+                                                        {user.name?.charAt(0).toUpperCase() || '?'}
+                                                    </div>
+                                                    <div>
+                                                        <div className="font-medium text-white flex items-center gap-2">
+                                                            {user.name}
+                                                            {user.isAdmin && <Crown size={14} className="text-yellow-500" />}
+                                                            {user.emailVerified && <CheckCircle size={14} className="text-green-500" />}
+                                                        </div>
+                                                        <div className="text-xs text-muted-foreground">{user.email}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <span className={cn(
+                                                    "px-2 py-1 rounded text-xs font-bold uppercase",
+                                                    user.plan === 'PRO_PLUS' ? "bg-gradient-to-r from-violet-500/20 to-pink-500/20 text-pink-400" :
+                                                        user.plan === 'PRO' ? "bg-violet-500/10 text-violet-400" :
+                                                            "bg-white/10 text-zinc-400"
+                                                )}>
+                                                    {user.plan.replace('_', ' ')}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3 font-mono">{user.credits}</td>
+                                            <td className="px-4 py-3">{user.projectCount}</td>
+                                            <td className="px-4 py-3 text-zinc-500 text-xs">
+                                                {new Date(user.createdAt).toLocaleDateString('fr-FR')}
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="h-7 w-7 p-0"
+                                                        title="Ajouter 10 crédits"
+                                                        onClick={() => handleUserAction(user.id, 'addCredits', 10)}
+                                                        disabled={actionLoading === user.id}
+                                                    >
+                                                        <Plus size={14} />
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="h-7 w-7 p-0"
+                                                        title="Retirer 10 crédits"
+                                                        onClick={() => handleUserAction(user.id, 'addCredits', -10)}
+                                                        disabled={actionLoading === user.id}
+                                                    >
+                                                        <Minus size={14} />
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className={cn("h-7 w-7 p-0", user.isAdmin && "text-yellow-500")}
+                                                        title={user.isAdmin ? "Retirer admin" : "Rendre admin"}
+                                                        onClick={() => handleUserAction(user.id, 'toggleAdmin')}
+                                                        disabled={actionLoading === user.id}
+                                                    >
+                                                        <Crown size={14} />
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="h-7 w-7 p-0 text-red-400"
+                                                        title="Bannir"
+                                                        onClick={() => {
+                                                            const reason = prompt('Raison du bannissement:');
+                                                            if (reason) handleUserAction(user.id, 'ban', reason);
+                                                        }}
+                                                        disabled={actionLoading === user.id}
+                                                    >
+                                                        <Ban size={14} />
+                                                    </Button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {users.length === 0 && (
+                                        <tr>
+                                            <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
+                                                Aucun utilisateur trouvé
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </Card>
+
+                    {userTotal > 20 && (
+                        <div className="flex justify-center gap-2">
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={userPage === 1}
+                                onClick={() => setUserPage(p => p - 1)}
+                            >
+                                Précédent
+                            </Button>
+                            <span className="px-4 py-2 text-sm text-muted-foreground">
+                                Page {userPage} sur {Math.ceil(userTotal / 20)}
+                            </span>
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={userPage >= Math.ceil(userTotal / 20)}
+                                onClick={() => setUserPage(p => p + 1)}
+                            >
+                                Suivant
+                            </Button>
+                        </div>
+                    )}
                 </div>
             )}
 

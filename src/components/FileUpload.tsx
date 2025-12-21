@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useRef } from 'react';
-import { Upload, File as FileIcon, Image as ImageIcon, X, Trash2, AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Upload, File as FileIcon, Image as ImageIcon, X, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface UploadedFile {
@@ -42,7 +41,7 @@ export function FileUpload({
         return undefined;
     };
 
-    const processFiles = async (newFiles: File[]) => {
+    const processFiles = useCallback(async (newFiles: File[]) => {
         const validFiles: UploadedFile[] = [];
 
         for (const file of newFiles) {
@@ -89,7 +88,7 @@ export function FileUpload({
         const updatedFiles = [...files, ...validFiles];
         setFiles(updatedFiles);
         onFilesChange(updatedFiles);
-    };
+    }, [files, maxFiles, maxSize, onFilesChange]);
 
     const handleDrop = useCallback(
         async (e: React.DragEvent) => {
@@ -99,7 +98,7 @@ export function FileUpload({
             const droppedFiles = Array.from(e.dataTransfer.files);
             await processFiles(droppedFiles);
         },
-        [files, maxFiles, maxSize, onFilesChange]
+        [processFiles]
     );
 
     const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -220,7 +219,7 @@ export function FileUpload({
                             >
                                 <div className="w-10 h-10 rounded bg-white/5 flex-shrink-0 flex items-center justify-center overflow-hidden border border-white/5">
                                     {file.preview ? (
-                                        <img src={file.preview} alt="" className="w-full h-full object-cover" />
+                                        <img src={file.preview} alt={`Preview of ${file.file.name}`} className="w-full h-full object-cover" />
                                     ) : (
                                         <span className="text-muted-foreground">
                                             {file.file.type === 'application/pdf' ? <FileIcon size={16} /> : <ImageIcon size={16} />}

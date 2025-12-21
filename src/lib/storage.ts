@@ -15,6 +15,38 @@ export interface UploadResult {
 const HAS_BLOB_TOKEN = !!process.env.BLOB_READ_WRITE_TOKEN;
 
 /**
+ * Allowed MIME types for upload
+ */
+const ALLOWED_MIME_TYPES = [
+    'image/png',
+    'image/jpeg',
+    'image/jpg',
+    'image/webp',
+    'image/gif',
+    'application/pdf',
+];
+
+/**
+ * Allowed file extensions
+ */
+const ALLOWED_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf'];
+
+/**
+ * Validate file type by extension and MIME type
+ */
+function validateFileType(filename: string, contentType?: string): void {
+    const ext = filename.split('.').pop()?.toLowerCase() || '';
+
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        throw new Error(`File type not allowed. Allowed types: ${ALLOWED_EXTENSIONS.join(', ')}`);
+    }
+
+    if (contentType && !ALLOWED_MIME_TYPES.includes(contentType)) {
+        throw new Error(`MIME type not allowed: ${contentType}`);
+    }
+}
+
+/**
  * Upload a file to storage (Vercel Blob or Local)
  */
 export async function uploadFile(
@@ -27,6 +59,9 @@ export async function uploadFile(
     if (!session?.user?.id) {
         throw new Error('Unauthorized');
     }
+
+    // Validate file type
+    validateFileType(filename, contentType);
 
     // Convert Buffer to Blob if needed/possible, or just handle size check
     let size = 0;
@@ -118,8 +153,24 @@ export async function listFiles(folder: string, userId: string) {
         const { blobs } = await list({ prefix });
         return blobs;
     } else {
-        // TODO: Implement local list if needed, but mostly mainly used for admin/debug
-        return [];
+        // Local implementation using fs.readdir
+        try {
+            const localDir = path.join(process.cwd(), 'public', 'uploads', prefix);
+            const files = await readdir(localDir, { withFileTypes: true });
+
+            // Return array matching Vercel Blob signature
+            return files
+                .filter(file => file.isFile())
+                .map(file => ({
+                    pathname: `${prefix}${file.name}`,
+                    url: `/uploads/${prefix}${file.name}`,
+                    size: 0, // Would need stat for actual size
+                    uploadedAt: new Date(),
+                }));
+        } catch {
+            // Directory doesn't exist or is inaccessible
+            return [];
+        }
     }
 }
 

@@ -1,17 +1,31 @@
 import { GoogleGenAI } from '@google/genai';
 import { ColorStyle, Resolution } from '@/types';
 
-// Initialize Google Gen AI client with Vertex AI
-const genAI = new GoogleGenAI({
-    vertexai: true,
-    project: process.env.GOOGLE_CLOUD_PROJECT,
-    location: 'global',
-    apiVersion: 'v1beta1',
-});
+// Lazy-initialized Google Gen AI client with Vertex AI
+let genAI: GoogleGenAI | null = null;
 
-// Models
-const GEMINI_3_PRO_MODEL = 'gemini-3-pro-image-preview'; // Pro+ tier (HD+/4K)
-const GEMINI_2_5_FLASH_MODEL = 'gemini-2.5-flash-image'; // Standard tier (HD)
+function getGenAI(): GoogleGenAI {
+    if (!genAI) {
+        // Check required environment variables
+        if (!process.env.GOOGLE_CLOUD_PROJECT) {
+            throw new Error(
+                'Gemini/Vertex AI not configured. Set GOOGLE_CLOUD_PROJECT in .env and ensure GOOGLE_APPLICATION_CREDENTIALS points to your service account JSON file.'
+            );
+        }
+
+        genAI = new GoogleGenAI({
+            vertexai: true,
+            project: process.env.GOOGLE_CLOUD_PROJECT,
+            location: 'global',
+            apiVersion: 'v1beta1',
+        });
+    }
+    return genAI;
+}
+
+// Models - Configurable via environment variables for easy updates
+const GEMINI_3_PRO_MODEL = process.env.GEMINI_PRO_MODEL_NAME || 'gemini-3-pro-image-preview'; // Pro+ tier (HD+/4K)
+const GEMINI_2_5_FLASH_MODEL = process.env.GEMINI_FLASH_MODEL_NAME || 'gemini-2.5-flash-image'; // Standard tier (HD)
 
 // Resolution to pixel size mapping
 const RESOLUTION_CONFIG = {
@@ -68,9 +82,10 @@ function getImageGenerationConfig(resolution: Resolution) {
 }
 
 // Error classification for intelligent retry
-function classifyError(error: any): 'rate_limit' | 'transient' | 'permanent' {
-    const statusCode = error?.status || error?.code || error?.statusCode;
-    const message = error?.message?.toLowerCase() || '';
+function classifyError(error: unknown): 'rate_limit' | 'transient' | 'permanent' {
+    const errorObj = error as { status?: number; code?: number; statusCode?: number; message?: string } | null;
+    const statusCode = errorObj?.status || errorObj?.code || errorObj?.statusCode;
+    const message = (errorObj?.message || '').toLowerCase();
 
     // Rate limit errors - always retry
     if (statusCode === 429 || statusCode === 503 ||
@@ -118,7 +133,7 @@ async function withRetry<T>(
     } = {}
 ): Promise<T> {
     const { maxRetries = 5, baseDelay = 2000, maxDelay = 30000, context = 'API call' } = options;
-    let lastError: Error | undefined;
+    let lastError: unknown;
     let consecutiveRateLimits = 0;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -128,17 +143,18 @@ async function withRetry<T>(
                 console.log(`✅ ${context} succeeded on attempt ${attempt + 1}`);
             }
             return result;
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
             lastError = error;
             const errorType = classifyError(error);
 
             if (errorType === 'permanent') {
-                console.error(`❌ ${context} failed with permanent error:`, error?.message);
+                console.error(`❌ ${context} failed with permanent error:`, errorMessage);
                 throw error;
             }
 
             if (attempt >= maxRetries) {
-                console.error(`❌ ${context} failed after ${maxRetries + 1} attempts:`, error?.message);
+                console.error(`❌ ${context} failed after ${maxRetries + 1} attempts:`, errorMessage);
                 break;
             }
 
@@ -157,7 +173,7 @@ async function withRetry<T>(
 
             const emoji = errorType === 'rate_limit' ? '⏳' : '🔄';
             console.log(`${emoji} ${context}: ${errorType} error, retrying in ${(delay / 1000).toFixed(1)}s (attempt ${attempt + 1}/${maxRetries + 1})`);
-            console.log(`   Error: ${error?.message?.slice(0, 100)}`);
+            console.log(`   Error: ${errorMessage.slice(0, 100)}`);
 
             await new Promise(resolve => setTimeout(resolve, delay));
         }
@@ -168,8 +184,10 @@ async function withRetry<T>(
 }
 
 // Helper: Extract image from response
-function extractImageFromResponse(response: any): string {
-    const parts = response?.candidates?.[0]?.content?.parts || [];
+
+function extractImageFromResponse(response: unknown): string {
+    const result = response as { candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string } }> } }> };
+    const parts = result?.candidates?.[0]?.content?.parts || [];
     for (const part of parts) {
         if (part.inlineData?.data) {
             return part.inlineData.data;
@@ -178,33 +196,45 @@ function extractImageFromResponse(response: any): string {
     throw new Error('No image in response');
 }
 
-// Helper: Get model based on resolution
-function getModel(resolution: Resolution): string {
+// Helper: Get model based on resolution and AI model preference
+function getModel(resolution: Resolution, aiModel?: 'FLASH' | 'PRO'): string {
+    // If aiModel is explicitly PRO, use pro model
+    if (aiModel === 'PRO') {
+        return GEMINI_3_PRO_MODEL;
+    }
+    // Otherwise, base on resolution (HD+ and 4K always use pro)
     const isPro = resolution === 'HD_PLUS' || resolution === 'FOUR_K';
     return isPro ? GEMINI_3_PRO_MODEL : GEMINI_2_5_FLASH_MODEL;
 }
 
-// Colorize a manga page
+/**
+ * Colorize a manga page.
+ * 
+ * RECURSION SAFETY: This function may recurse once to fallback from Pro to Flash model.
+ * The fallbackAttempted flag guarantees recursion terminates after at most one retry.
+ */
 export async function colorizePage(
     imageBase64: string,
     style: ColorStyle,
     customPrompt?: string,
-    resolution: Resolution = 'HD'
+    resolution: Resolution = 'HD',
+    aiModel?: 'FLASH' | 'PRO',
+    fallbackAttempted: boolean = false
 ): Promise<string> {
     const stylePrompt = style === 'CUSTOM' && customPrompt ? customPrompt : STYLE_PROMPTS[style];
     const resConfig = RESOLUTION_CONFIG[resolution];
-    const targetModel = getModel(resolution);
+    const targetModel = getModel(resolution, aiModel);
 
     const prompt = `Colorize this manga page. Style: ${stylePrompt}.
 - Preserve original line art exactly
 - Resolution: ${resConfig.width}x${resConfig.height}
 Generate and return the colorized image.`;
 
-    console.log(`🎨 Colorizing with ${targetModel} at ${IMAGE_SIZE_MAP[resolution]}`);
+    console.log(`🎨 Colorizing with ${targetModel} at ${IMAGE_SIZE_MAP[resolution]} (resolution=${resolution}, aiModel=${aiModel})`);
 
     try {
         const response = await withRetry(
-            () => genAI.models.generateContent({
+            () => getGenAI().models.generateContent({
                 model: targetModel,
                 config: getImageGenerationConfig(resolution),
                 contents: [{
@@ -220,24 +250,36 @@ Generate and return the colorized image.`;
 
         console.log('✅ Colorization complete');
         return extractImageFromResponse(response);
-    } catch (error: any) {
-        console.error('❌ Error colorizing:', error?.message || error);
-        if (targetModel === GEMINI_3_PRO_MODEL) {
-            console.log('⚠️ Fallback to standard model...');
-            return colorizePage(imageBase64, style, customPrompt, 'HD');
+    } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error('❌ Error colorizing:', errorMessage);
+
+        // RECURSION GUARD: Only attempt fallback once
+        if (!fallbackAttempted && targetModel === GEMINI_3_PRO_MODEL) {
+            console.log('⚠️ Fallback to standard model (Flash)...');
+            return colorizePage(imageBase64, style, customPrompt, 'HD', 'FLASH', true);
         }
+
+        // If fallback was already attempted or not applicable, throw
         throw error;
     }
 }
 
-// Translate text in a manga page
+/**
+ * Translate text in a manga page.
+ * 
+ * RECURSION SAFETY: This function may recurse once to fallback from Pro to Flash model.
+ * The fallbackAttempted flag guarantees recursion terminates after at most one retry.
+ */
 export async function translatePage(
     imageBase64: string,
     targetLang: string,
-    resolution: Resolution = 'HD'
+    resolution: Resolution = 'HD',
+    aiModel?: 'FLASH' | 'PRO',
+    fallbackAttempted: boolean = false
 ): Promise<string> {
     const resConfig = RESOLUTION_CONFIG[resolution];
-    const targetModel = getModel(resolution);
+    const targetModel = getModel(resolution, aiModel);
     const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
 
     const prompt = `Translate this manga page to ${targetLanguage}.
@@ -251,7 +293,7 @@ Generate and return the translated manga page.`;
 
     try {
         const response = await withRetry(
-            () => genAI.models.generateContent({
+            () => getGenAI().models.generateContent({
                 model: targetModel,
                 config: getImageGenerationConfig(resolution),
                 contents: [{
@@ -267,27 +309,39 @@ Generate and return the translated manga page.`;
 
         console.log('✅ Translation complete');
         return extractImageFromResponse(response);
-    } catch (error: any) {
-        console.error('❌ Error translating:', error?.message || error);
-        if (targetModel === GEMINI_3_PRO_MODEL) {
-            console.log('⚠️ Fallback to standard model...');
-            return translatePage(imageBase64, targetLang, 'HD');
+    } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error('❌ Error translating:', errorMessage);
+
+        // RECURSION GUARD: Only attempt fallback once
+        if (!fallbackAttempted && targetModel === GEMINI_3_PRO_MODEL) {
+            console.log('⚠️ Fallback to standard model (Flash)...');
+            return translatePage(imageBase64, targetLang, 'HD', 'FLASH', true);
         }
+
+        // If fallback was already attempted or not applicable, throw
         throw error;
     }
 }
 
-// Colorize AND translate in one operation
+/**
+ * Colorize AND translate in one operation.
+ * 
+ * RECURSION SAFETY: This function may recurse once to fallback from Pro to Flash model.
+ * The fallbackAttempted flag guarantees recursion terminates after at most one retry.
+ */
 export async function colorizeAndTranslatePage(
     imageBase64: string,
     style: ColorStyle,
     customPrompt: string | undefined,
     targetLang: string,
-    resolution: Resolution = 'HD'
+    resolution: Resolution = 'HD',
+    aiModel?: 'FLASH' | 'PRO',
+    fallbackAttempted: boolean = false
 ): Promise<string> {
     const stylePrompt = style === 'CUSTOM' && customPrompt ? customPrompt : STYLE_PROMPTS[style];
     const resConfig = RESOLUTION_CONFIG[resolution];
-    const targetModel = getModel(resolution);
+    const targetModel = getModel(resolution, aiModel);
     const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
 
     const prompt = `Colorize AND translate this manga page.
@@ -307,7 +361,7 @@ Generate the colorized + translated manga page.`;
 
     try {
         const response = await withRetry(
-            () => genAI.models.generateContent({
+            () => getGenAI().models.generateContent({
                 model: targetModel,
                 config: getImageGenerationConfig(resolution),
                 contents: [{
@@ -323,12 +377,17 @@ Generate the colorized + translated manga page.`;
 
         console.log('✅ Colorization + Translation complete');
         return extractImageFromResponse(response);
-    } catch (error: any) {
-        console.error('❌ Error processing:', error?.message || error);
-        if (targetModel === GEMINI_3_PRO_MODEL) {
-            console.log('⚠️ Fallback to standard model...');
-            return colorizeAndTranslatePage(imageBase64, style, customPrompt, targetLang, 'HD');
+    } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error('❌ Error processing:', errorMessage);
+
+        // RECURSION GUARD: Only attempt fallback once
+        if (!fallbackAttempted && targetModel === GEMINI_3_PRO_MODEL) {
+            console.log('⚠️ Fallback to standard model (Flash)...');
+            return colorizeAndTranslatePage(imageBase64, style, customPrompt, targetLang, 'HD', 'FLASH', true);
         }
+
+        // If fallback was already attempted or not applicable, throw
         throw error;
     }
 }

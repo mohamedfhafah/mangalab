@@ -11,6 +11,7 @@ declare module 'next-auth' {
             image?: string;
             plan: Plan;
             credits: number;
+            isUnlimited: boolean;
         };
     }
 
@@ -21,6 +22,7 @@ declare module 'next-auth' {
         image?: string;
         plan?: Plan;
         credits?: number;
+        isUnlimited?: boolean;
     }
 }
 
@@ -29,5 +31,6 @@ declare module 'next-auth/jwt' {
         id: string;
         plan: Plan;
         credits: number;
+        isUnlimited: boolean;
     }
 }

@@ -67,7 +67,7 @@ export async function DELETE(
                 const filePath = path.join(process.cwd(), 'public', page.originalUrl);
                 await unlink(filePath).catch(() => { });
             }
-        } catch (e) {
+        } catch {
             // Ignore file deletion errors
         }
 

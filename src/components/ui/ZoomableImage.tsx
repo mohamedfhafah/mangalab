@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { ZoomIn, ZoomOut, Maximize, RotateCcw } from 'lucide-react';
+import { ZoomIn, ZoomOut } from 'lucide-react';
 
 interface ZoomableImageProps {
     src: string;
@@ -18,9 +18,12 @@ export function ZoomableImage({ src, alt, className }: ZoomableImageProps) {
     const containerRef = useRef<HTMLDivElement>(null);
 
     // Reset zoom when src changes
+    // Use queueMicrotask to avoid synchronous setState cascade
     useEffect(() => {
-        setScale(1);
-        setPosition({ x: 0, y: 0 });
+        queueMicrotask(() => {
+            setScale(1);
+            setPosition({ x: 0, y: 0 });
+        });
     }, [src]);
 
     const handleWheel = (e: React.WheelEvent) => {

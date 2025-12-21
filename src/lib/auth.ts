@@ -1,5 +1,6 @@
 import NextAuth from 'next-auth';
 import { PrismaAdapter } from '@auth/prisma-adapter';
+import { sendWelcomeNotification } from './notifications';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import GitHub from 'next-auth/providers/github';
@@ -22,7 +23,9 @@ export async function verifyPassword(password: string, hashedPassword: string): 
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-    adapter: PrismaAdapter(prisma) as any,
+    // PrismaAdapter types are compatible but TypeScript needs explicit assertion
+    // due to minor version differences between @auth/prisma-adapter and next-auth
+    adapter: PrismaAdapter(prisma) as unknown as typeof PrismaAdapter extends (client: unknown) => infer R ? R : never,
     session: {
         strategy: 'jwt',
         maxAge: 30 * 24 * 60 * 60, // 30 days
@@ -35,12 +38,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         Google({
             clientId: process.env.GOOGLE_CLIENT_ID!,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-            allowDangerousEmailAccountLinking: true,
+            // Email account linking disabled for security - accounts must use same OAuth provider
         }),
         GitHub({
             clientId: process.env.GITHUB_CLIENT_ID!,
             clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-            allowDangerousEmailAccountLinking: true,
+            // Email account linking disabled for security - accounts must use same OAuth provider
         }),
         Credentials({
             name: 'credentials',
@@ -87,17 +90,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ],
     callbacks: {
         async jwt({ token, user, trigger, session }) {
+            // Initial login - populate token with user data
             if (user) {
                 token.id = user.id;
+                // Fetch initial user data from DB
+                const dbUser = await prisma.user.findUnique({
+                    where: { id: user.id },
+                    select: { plan: true, credits: true, isUnlimited: true, isAdmin: true },
+                });
+                if (dbUser) {
+                    token.plan = dbUser.plan;
+                    token.credits = dbUser.credits;
+                    token.isUnlimited = dbUser.isUnlimited;
+                    token.isAdmin = dbUser.isAdmin;
+                }
+                token.lastFetched = Date.now();
             }
 
-            // Handle session updates
+            // Handle explicit session updates (e.g., after credit purchase)
+            // This allows forcing a refresh from client via update({ trigger: 'update' })
             if (trigger === 'update' && session) {
-                token.name = session.name;
+                if (session.name) token.name = session.name;
+                if (session.credits !== undefined) token.credits = session.credits;
+                if (session.plan) token.plan = session.plan;
+                if (session.isUnlimited !== undefined) token.isUnlimited = session.isUnlimited;
+                // Mark as freshly updated
+                token.lastFetched = Date.now();
             }
 
-            // Fetch fresh user data on each request
-            if (token.id) {
+            // PERFORMANCE OPTIMIZATION: Only fetch user data every 5 minutes
+            // This reduces DB queries from every request to ~1 per 5 min per user
+            // Trade-off: UI may show stale credits for up to 5 min (API always checks DB)
+            const JWT_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+            const lastFetched = token.lastFetched as number | undefined;
+            const shouldRefresh = !lastFetched || (Date.now() - lastFetched > JWT_CACHE_TTL);
+
+            if (token.id && shouldRefresh && trigger !== 'update') {
                 const dbUser = await prisma.user.findUnique({
                     where: { id: token.id as string },
                     select: {
@@ -107,15 +135,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                         image: true,
                         plan: true,
                         credits: true,
+                        isUnlimited: true,
+                        isAdmin: true,
                     },
                 });
 
                 if (dbUser) {
                     token.plan = dbUser.plan;
                     token.credits = dbUser.credits;
+                    token.isUnlimited = dbUser.isUnlimited;
+                    token.isAdmin = dbUser.isAdmin;
                     token.name = dbUser.name;
                     token.email = dbUser.email;
                     token.picture = dbUser.image;
+                    token.lastFetched = Date.now();
                 }
             }
 
@@ -126,6 +159,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 session.user.id = token.id as string;
                 session.user.plan = token.plan as Plan;
                 session.user.credits = token.credits as number;
+                session.user.isUnlimited = token.isUnlimited as boolean;
+                session.user.isAdmin = token.isAdmin as boolean;
             }
             return session;
         },
@@ -138,6 +173,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     where: { id: user.id },
                     data: { credits: 3 },
                 });
+
+                // Send welcome notification
+                await sendWelcomeNotification(user.id, user.name || 'User');
             }
         },
     },

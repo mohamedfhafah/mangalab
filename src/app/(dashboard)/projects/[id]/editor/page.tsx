@@ -5,12 +5,12 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Card } from '@/components/ui';
 import { useSession } from 'next-auth/react';
-import { LogOut, Settings, Check, X, Download, SlidersHorizontal, Languages, Palette, Monitor, Trash2, RefreshCw, Sparkles, Upload, Image as ImageIcon, Wand2, Crown, Zap, AlertTriangle, ArrowLeft, ArrowRight, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Settings, Check, X, Download, SlidersHorizontal, Languages, Palette, Monitor, Trash2, RefreshCw, Sparkles, Image as ImageIcon, Wand2, Crown, Zap, AlertTriangle, ArrowLeft, ArrowRight, Minus, Plus, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // Tailwind variant for buttons that act as tabs or tools
-const toolBtnClass = "p-2 rounded-lg transition-all duration-200 hover:bg-white/10 text-muted-foreground hover:text-white";
-const activeToolBtnClass = "bg-primary text-white shadow-lg shadow-primary/20";
+const _toolBtnClass = "p-2 rounded-lg transition-all duration-200 hover:bg-white/10 text-muted-foreground hover:text-white";
+const _activeToolBtnClass = "bg-primary text-white shadow-lg shadow-primary/20";
 
 interface Page {
     id: string;
@@ -54,12 +54,14 @@ export default function EditorPage() {
 
     // Pro State & UI Feedback
     const { data: session } = useSession();
-    const userPlan = (session?.user as any)?.plan || 'FREE';
+    const userPlan = session?.user?.plan || 'FREE';
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
     const [isDownloading, setIsDownloading] = useState(false);
-    const [downloadProgress, setDownloadProgress] = useState<string>('');
+    const [_downloadProgress, setDownloadProgress] = useState<string>('');
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+    const [loadedThumbnails, setLoadedThumbnails] = useState<Set<string>>(new Set());
+    const [mainImageLoaded, setMainImageLoaded] = useState(false);
 
     // Auto-hide toast
     useEffect(() => {
@@ -81,6 +83,11 @@ export default function EditorPage() {
     useEffect(() => {
         selectedPageIdRef.current = selectedPage?.id || null;
     }, [selectedPage]);
+
+    // Reset image loading state when page or view changes
+    useEffect(() => {
+        setMainImageLoaded(false);
+    }, [selectedPage?.id, viewMode]);
 
     const fetchProject = useCallback(async () => {
         try {
@@ -104,7 +111,7 @@ export default function EditorPage() {
                     if (updated) setSelectedPage(updated);
                 }
             }
-        } catch (err) {
+        } catch {
             setError('Failed to load project');
         } finally {
             setIsLoading(false);
@@ -165,7 +172,7 @@ export default function EditorPage() {
         }
     };
 
-    const checkProAccess = (feature: string) => {
+    const checkProAccess = (_feature: string) => {
         if (userPlan !== 'PRO_PLUS') {
             setShowUpgradeModal(true);
             return false;
@@ -233,12 +240,12 @@ export default function EditorPage() {
             setActiveModal(null);
             setToast({ message: 'Page deleted', type: 'success' });
 
-            const deletedIdx = project.pages.findIndex(p => p.id === selectedPage.id);
+            const _deletedIdx = project.pages.findIndex(p => p.id === selectedPage.id);
             if (project.pages.length > 1) {
                 setSelectedPage(null);
                 selectedPageIdRef.current = null;
             }
-        } catch (err) {
+        } catch {
             setError('Failed to delete page');
             setToast({ message: 'Failed to delete page', type: 'error' });
         } finally {
@@ -262,7 +269,12 @@ export default function EditorPage() {
         setSelectedPage({ ...selectedPage, status: 'PROCESSING' });
 
         try {
-            const body: any = {};
+            const body: {
+                prompt?: string;
+                style?: string;
+                targetLang?: string;
+                actions?: { colorize?: boolean; translate?: boolean };
+            } = {};
             if (withMagic && magicPrompt) body.prompt = magicPrompt;
             if (withStyle && tempStyle) body.style = tempStyle;
             if (overrideLang) body.targetLang = overrideLang;
@@ -278,7 +290,7 @@ export default function EditorPage() {
 
             setToast({ message: 'Processing started', type: 'success' });
             await fetchProject();
-        } catch (err) {
+        } catch {
             setError('Failed to regenerate page');
             setToast({ message: 'Regeneration failed', type: 'error' });
             await fetchProject();
@@ -346,7 +358,7 @@ export default function EditorPage() {
         );
     }
 
-    const progress = project.totalPages > 0 ? (project.processedPages / project.totalPages) * 100 : 0;
+    const _progress = project.totalPages > 0 ? (project.processedPages / project.totalPages) * 100 : 0;
     const canProcess = project.status === 'DRAFT' && project.pages.some(p => p.status === 'PENDING');
 
     return (
@@ -512,7 +524,21 @@ export default function EditorPage() {
                                 onClick={() => setSelectedPage(page)}
                             >
                                 <div className="h-12 w-8 bg-muted rounded overflow-hidden relative flex-shrink-0">
-                                    <img src={page.combinedUrl || page.colorizedUrl || page.originalUrl} className="h-full w-full object-cover" alt="" />
+                                    {/* Skeleton */}
+                                    {!loadedThumbnails.has(page.id) && (
+                                        <div className="absolute inset-0 bg-muted animate-pulse" />
+                                    )}
+                                    <img
+                                        src={page.combinedUrl || page.colorizedUrl || page.originalUrl}
+                                        loading="lazy"
+                                        decoding="async"
+                                        onLoad={() => setLoadedThumbnails(prev => new Set([...prev, page.id]))}
+                                        className={cn(
+                                            "h-full w-full object-cover transition-opacity duration-300",
+                                            loadedThumbnails.has(page.id) ? "opacity-100" : "opacity-0"
+                                        )}
+                                        alt=""
+                                    />
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center justify-between mb-1">
@@ -574,11 +600,25 @@ export default function EditorPage() {
                                 }}
                                 onMouseMove={handleCompareMove}
                             >
-                                <img src={selectedPage.originalUrl} alt="Original" className="max-w-full max-h-[80vh] object-contain block" draggable={false} />
+                                <img
+                                    src={selectedPage.originalUrl}
+                                    alt="Original"
+                                    loading="eager"
+                                    decoding="async"
+                                    className="max-w-full max-h-[80vh] object-contain block"
+                                    draggable={false}
+                                />
                                 <span className="absolute bottom-2 left-2 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded backdrop-blur-sm pointer-events-none">Original</span>
 
                                 <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - comparePosition}% 0 0)` }}>
-                                    <img src={selectedPage.combinedUrl || selectedPage.colorizedUrl} alt="Processed" className="max-w-full max-h-[80vh] object-contain block" draggable={false} />
+                                    <img
+                                        src={selectedPage.combinedUrl || selectedPage.colorizedUrl}
+                                        alt="Processed"
+                                        loading="eager"
+                                        decoding="async"
+                                        className="max-w-full max-h-[80vh] object-contain block"
+                                        draggable={false}
+                                    />
                                     <span className="absolute bottom-2 right-2 bg-primary/80 text-white text-[10px] px-1.5 py-0.5 rounded backdrop-blur-sm pointer-events-none">Processed</span>
                                 </div>
 
@@ -593,7 +633,25 @@ export default function EditorPage() {
                                 className="relative shadow-2xl rounded-lg overflow-hidden ring-1 ring-border transition-transform duration-200"
                                 style={{ transform: `scale(${zoom / 100})` }}
                             >
-                                <img src={getCurrentImage()} alt={`Page ${selectedPage.pageNumber}`} className="max-w-full max-h-[80vh] object-contain block" draggable={false} />
+                                {/* Loading skeleton for main image */}
+                                {!mainImageLoaded && (
+                                    <div className="absolute inset-0 bg-muted animate-pulse flex items-center justify-center min-w-[300px] min-h-[400px]">
+                                        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                                    </div>
+                                )}
+                                <img
+                                    key={selectedPage.id + viewMode}
+                                    src={getCurrentImage()}
+                                    alt={`Page ${selectedPage.pageNumber}`}
+                                    loading="eager"
+                                    decoding="async"
+                                    onLoad={() => setMainImageLoaded(true)}
+                                    className={cn(
+                                        "max-w-full max-h-[80vh] object-contain block transition-opacity duration-300",
+                                        mainImageLoaded ? "opacity-100" : "opacity-0"
+                                    )}
+                                    draggable={false}
+                                />
                             </div>
                         ) : (
                             <div className="flex flex-col items-center justify-center text-muted-foreground space-y-4">

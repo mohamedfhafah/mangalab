@@ -4,7 +4,6 @@ import { useState } from 'react';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { MoreVertical, Edit2, Copy, Trash2, Check, X, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/Button';
 
 interface Project {
     id: string;
@@ -124,13 +123,15 @@ export default function ProjectActions({ project, onDeleted, onRenamed }: Projec
         <div className="relative">
             <button
                 className={cn(
-                    "flex items-center justify-center w-8 h-8 rounded-md transition-all duration-200",
-                    "hover:bg-muted text-muted-foreground hover:text-foreground",
-                    "focus:outline-none focus:ring-2 focus:ring-primary/20",
-                    isOpen && "bg-muted text-foreground"
+                    "flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-200",
+                    "bg-card/90 backdrop-blur-sm border border-border shadow-lg",
+                    "text-muted-foreground hover:text-foreground hover:bg-card",
+                    "focus:outline-none focus:ring-2 focus:ring-primary/30",
+                    isOpen && "bg-card text-foreground ring-2 ring-primary/30"
                 )}
                 onClick={(e) => {
                     e.stopPropagation();
+                    e.preventDefault();
                     setIsOpen(!isOpen);
                 }}
                 disabled={isLoading}

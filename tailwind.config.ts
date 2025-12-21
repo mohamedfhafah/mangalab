@@ -64,6 +64,10 @@ const config: Config = {
                 'blob': 'blob 7s infinite',
                 'grid-flow': 'grid-flow 20s linear infinite',
                 'glitch': 'glitch 1s linear infinite',
+                'speed-line': 'speed-line 0.1s linear infinite',
+                'halftone-scroll': 'halftone-scroll 4s linear infinite',
+                'float-panel': 'float-panel 10s ease-in-out infinite',
+                'burst-pulse': 'burst-pulse 2s ease-in-out infinite',
             },
             keyframes: {
                 blob: {
@@ -75,6 +79,23 @@ const config: Config = {
                 'grid-flow': {
                     '0%': { transform: 'translateY(0)' },
                     '100%': { transform: 'translateY(100%)' },
+                },
+                'speed-line': {
+                    '0%': { transform: 'translateX(-100%)', opacity: '0.1' },
+                    '50%': { opacity: '0.5' },
+                    '100%': { transform: 'translateX(100%)', opacity: '0.1' },
+                },
+                'halftone-scroll': {
+                    '0%': { transform: 'translate(0, 0)' },
+                    '100%': { transform: 'translate(40px, 40px)' },
+                },
+                'float-panel': {
+                    '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
+                    '50%': { transform: 'translateY(-20px) rotate(2deg)' },
+                },
+                'burst-pulse': {
+                    '0%, 100%': { transform: 'scale(1)', opacity: '0.1' },
+                    '50%': { transform: 'scale(1.1)', opacity: '0.2' },
                 },
                 glitch: {
                     '2%, 64%': { transform: 'translate(2px,0) skew(0deg)' },

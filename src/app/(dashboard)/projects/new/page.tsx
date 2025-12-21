@@ -8,7 +8,7 @@ import FileUpload, { UploadedFile } from '@/components/FileUpload';
 import { SUPPORTED_LANGUAGES, COLOR_STYLES, RESOLUTIONS } from '@/types';
 import { extractPagesFromPDF } from '@/lib/pdf';
 import { cn } from '@/lib/utils';
-import { Crown, Sparkles, Wand2, Palette, Globe, Zap, Upload, AlertCircle, ArrowRight, ArrowLeft, Check, X } from 'lucide-react';
+import { Crown, Sparkles, Wand2, Palette, Globe, Zap, Upload, AlertCircle, ArrowRight, ArrowLeft, Check, Maximize2 } from 'lucide-react';
 
 interface ExtractedPage {
     id: string;
@@ -21,14 +21,14 @@ interface ExtractedPage {
 }
 
 export default function NewProjectPage() {
-    const { data: session } = useSession();
+    const { data: session, status } = useSession();
     const router = useRouter();
     const [step, setStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState('');
 
-    const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+    const [_uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
     const [extractedPages, setExtractedPages] = useState<ExtractedPage[]>([]);
     const [projectName, setProjectName] = useState('');
 
@@ -41,10 +41,24 @@ export default function NewProjectPage() {
         customLang: '',
         useCustomLang: false,
         resolution: 'HD',
+        aiModel: 'FLASH' as 'FLASH' | 'PRO',
     });
 
-    const userPlan = (session?.user as any)?.plan || 'FREE';
+    const userPlan = session?.user?.plan || 'FREE';
     const isProPlus = userPlan === 'PRO_PLUS';
+
+    // Debugging Session & Credit Logic
+    const estimatedCost = extractedPages.filter(p => p.isSelected).length *
+        (RESOLUTIONS.find(r => `${r.value}_${r.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`)?.credits || 1);
+
+    console.log('[Wizard Debug]', {
+        status,
+        hasUser: !!session?.user,
+        credits: session?.user?.credits,
+        isUnlimited: session?.user?.isUnlimited,
+        estimatedCost,
+        canAfford: session?.user ? (session.user.isUnlimited || (session.user.credits || 0) >= estimatedCost) : 'unknown'
+    });
 
     const handleFilesChange = async (files: UploadedFile[]) => {
         setUploadedFiles(files);
@@ -115,10 +129,29 @@ export default function NewProjectPage() {
 
     const selectedPages = extractedPages.filter(p => p.isSelected);
 
+    // Calculate estimated cost
+    const getEstimatedCost = () => {
+        const resolution = RESOLUTIONS.find(r => `${r.value}_${r.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`);
+        const creditsPerPage = resolution?.credits || 1;
+        return selectedPages.length * creditsPerPage;
+    };
+
     const handleSubmit = async () => {
         if (selectedPages.length === 0) {
             setError('Please select at least one page');
             return;
+        }
+
+        // Credit Check
+        if (session?.user) {
+            const cost = getEstimatedCost();
+            const { credits, isUnlimited } = session.user;
+
+            if (!isUnlimited && credits < cost) {
+                setError(`Insufficient credits. You need ${cost} but have ${credits}.`);
+                // Use a toast or just set error
+                return;
+            }
         }
 
         setIsLoading(true);
@@ -136,6 +169,7 @@ export default function NewProjectPage() {
                     customStylePrompt: settings.colorStyle === 'CUSTOM' ? settings.customStylePrompt : undefined,
                     targetLang: settings.useCustomLang ? settings.customLang : settings.targetLang,
                     resolution: settings.resolution,
+                    aiModel: settings.aiModel,
                 }),
             });
 
@@ -170,7 +204,7 @@ export default function NewProjectPage() {
 
     return (
         <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-8 relative">
-            <MangaBackground variant="dark" intensity="subtle" />
+            <MangaBackground />
 
             <div className="relative z-10 w-full max-w-4xl mx-auto">
                 {/* Progress Steps */}
@@ -447,8 +481,125 @@ export default function NewProjectPage() {
                                             </button>
                                         ))}
                                     </div>
+
+                                    {/* Custom Language for Pro+ */}
+                                    {isProPlus && (
+                                        <div className="mt-4 p-4 rounded-xl bg-yellow-500/5 border border-yellow-500/20">
+                                            <label className="text-xs font-medium text-yellow-500 flex items-center gap-1 mb-2">
+                                                <Crown size={12} /> Pro+ Custom Language
+                                            </label>
+                                            <div className="flex gap-3">
+                                                <button
+                                                    className={cn(
+                                                        "px-4 py-2 rounded-lg border text-sm font-medium transition-all",
+                                                        settings.useCustomLang
+                                                            ? "bg-yellow-500/20 border-yellow-500 text-yellow-400"
+                                                            : "bg-muted/50 border-border text-muted-foreground hover:bg-muted"
+                                                    )}
+                                                    onClick={() => setSettings({ ...settings, useCustomLang: !settings.useCustomLang })}
+                                                >
+                                                    {settings.useCustomLang ? '✓ Using Custom' : 'Use Custom Language'}
+                                                </button>
+                                                {settings.useCustomLang && (
+                                                    <Input
+                                                        placeholder="e.g. Vietnamese, Thai, Korean..."
+                                                        value={settings.customLang}
+                                                        onChange={(e) => setSettings({ ...settings, customLang: e.target.value })}
+                                                        className="flex-1 bg-input border-yellow-500/30 text-foreground"
+                                                    />
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
+
+                            {/* Resolution Selection */}
+                            <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                                <label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                                    <Maximize2 size={14} /> Output Resolution
+                                </label>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                    {RESOLUTIONS.map((res, _index) => {
+                                        const isAvailable = res.available.includes(userPlan);
+                                        // Create unique key combining resolution and model
+                                        const resKey = `${res.value}_${res.model.toUpperCase()}`;
+                                        const currentKey = `${settings.resolution}_${settings.aiModel}`;
+                                        const isSelected = resKey === currentKey;
+
+                                        return (
+                                            <button
+                                                key={resKey}
+                                                className={cn(
+                                                    "relative flex flex-col items-center justify-center p-4 rounded-xl border transition-all gap-1",
+                                                    isSelected
+                                                        ? "bg-gradient-to-br from-primary/20 to-purple-900/40 border-primary ring-2 ring-primary/20"
+                                                        : "bg-muted/50 border-border hover:border-border/80",
+                                                    !isAvailable && "opacity-50 cursor-not-allowed grayscale"
+                                                )}
+                                                onClick={() => isAvailable && setSettings({
+                                                    ...settings,
+                                                    resolution: res.value,
+                                                    aiModel: res.model.toUpperCase() as 'FLASH' | 'PRO'
+                                                })}
+                                                disabled={!isAvailable}
+                                            >
+                                                {/* Premium Badge */}
+                                                {res.premium && (
+                                                    <div className="absolute top-2 right-2 flex items-center gap-1 text-amber-500">
+                                                        <Crown size={12} />
+                                                        <span className="text-[10px] font-bold">PRO</span>
+                                                    </div>
+                                                )}
+
+                                                <span className={cn(
+                                                    "text-base font-bold",
+                                                    isSelected ? "text-primary" : "text-foreground"
+                                                )}>
+                                                    {res.label}
+                                                </span>
+
+                                                {/* Credit Cost */}
+                                                <span className={cn(
+                                                    "text-xs font-semibold px-2 py-0.5 rounded-full mt-1",
+                                                    res.premium
+                                                        ? "bg-amber-500/20 text-amber-400"
+                                                        : "bg-green-500/20 text-green-400"
+                                                )}>
+                                                    {res.credits} credit{res.credits > 1 ? 's' : ''}/page
+                                                </span>
+
+                                                {/* Description */}
+                                                <span className="text-[10px] text-muted-foreground mt-1">
+                                                    {res.description}
+                                                </span>
+
+                                                {!isAvailable && (
+                                                    <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-xl">
+                                                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                                            <Crown size={12} className="text-amber-500" />
+                                                            Upgrade Required
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Warning for premium resolutions */}
+                                {settings.aiModel === 'PRO' && (
+                                    <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                                        <AlertCircle size={18} className="text-amber-500 flex-shrink-0 mt-0.5" />
+                                        <div className="text-sm">
+                                            <p className="font-medium text-amber-400">Pro Model Selected</p>
+                                            <p className="text-muted-foreground text-xs mt-1">
+                                                Pro model uses more credits and takes longer to process, but provides superior quality results.
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
 
                         <div className="flex justify-between pt-6 border-t border-border/50">
@@ -476,7 +627,30 @@ export default function NewProjectPage() {
                             <p className="text-muted-foreground">Review your settings before processing</p>
                         </div>
 
+                        {/* Credit Warning Banner */}
+                        {session?.user && !session.user.isUnlimited && session.user.credits < getEstimatedCost() && (
+                            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-top-2">
+                                <AlertCircle className="text-red-500 mt-0.5 flex-shrink-0" size={20} />
+                                <div className="space-y-1">
+                                    <h3 className="font-bold text-red-400">Insufficient Credits</h3>
+                                    <p className="text-sm text-red-300/80">
+                                        This project requires <span className="font-bold text-white">{getEstimatedCost()} credits</span>,
+                                        but you only have <span className="font-bold text-white">{session.user.credits}</span>.
+                                    </p>
+                                    <div className="pt-2 flex gap-3">
+                                        <Button size="sm" variant="outline" className="h-8 border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => router.push('/pricing')}>
+                                            Get More Credits
+                                        </Button>
+                                        <Button size="sm" variant="ghost" className="h-8 text-red-300 hover:text-white" onClick={() => setStep(1)}>
+                                            Select Fewer Pages
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 bg-muted/30 rounded-2xl border border-border/50">
+                            {/* Left Column - Basic Info */}
                             <div className="space-y-4">
                                 <div>
                                     <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Project Name</h3>
@@ -489,8 +663,13 @@ export default function NewProjectPage() {
                                         {settings.translate && <span className="text-xs bg-secondary/20 text-secondary px-2 py-1 rounded border border-secondary/20">Translate</span>}
                                     </div>
                                 </div>
+                                <div>
+                                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Pages Selected</h3>
+                                    <p className="text-sm font-medium text-foreground">{selectedPages.length} pages</p>
+                                </div>
                             </div>
 
+                            {/* Right Column - Settings & Cost */}
                             <div className="space-y-4">
                                 {settings.colorize && (
                                     <div>
@@ -501,9 +680,50 @@ export default function NewProjectPage() {
                                         </p>
                                     </div>
                                 )}
-                                <div className="flex items-center gap-2 pt-2 text-sm text-zinc-400">
-                                    <Zap size={14} className="text-yellow-400" />
-                                    <span>Cost: <span className="text-foreground font-bold">{selectedPages.length} credits</span></span>
+                                {settings.translate && (
+                                    <div>
+                                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Target Language</h3>
+                                        <p className="text-sm font-medium text-foreground">
+                                            {settings.useCustomLang
+                                                ? settings.customLang
+                                                : SUPPORTED_LANGUAGES.find(l => l.code === settings.targetLang)?.name || settings.targetLang}
+                                        </p>
+                                    </div>
+                                )}
+                                <div>
+                                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Resolution</h3>
+                                    <p className="text-sm font-medium text-foreground flex items-center gap-2">
+                                        {RESOLUTIONS.find(r => `${r.value}_${r.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`)?.label || `${settings.resolution} (${settings.aiModel})`}
+                                        {settings.aiModel === 'PRO' && (
+                                            <span className="text-[10px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-bold">PRO</span>
+                                        )}
+                                    </p>
+                                </div>
+
+                                {/* Cost Breakdown */}
+                                <div className="pt-3 border-t border-border/50">
+                                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Cost Breakdown</h3>
+                                    <div className="space-y-1.5">
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Credits per page:</span>
+                                            <span className="text-foreground font-medium">
+                                                {RESOLUTIONS.find(r => `${r.value}_${r.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`)?.credits || 1}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Pages selected:</span>
+                                            <span className="text-foreground font-medium">{selectedPages.length}</span>
+                                        </div>
+                                        <div className="flex justify-between text-base font-bold pt-2 border-t border-border/30">
+                                            <span className="text-foreground flex items-center gap-1.5">
+                                                <Zap size={14} className="text-yellow-400" />
+                                                Total Cost:
+                                            </span>
+                                            <span className="text-primary">
+                                                {selectedPages.length * (RESOLUTIONS.find(r => `${r.value}_${r.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`)?.credits || 1)} credits
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -515,7 +735,11 @@ export default function NewProjectPage() {
                                 onClick={handleSubmit}
                                 isLoading={isLoading}
                                 icon={Sparkles}
-                                className="px-8 shadow-[0_0_30px_rgba(124,58,237,0.4)] hover:shadow-[0_0_50px_rgba(124,58,237,0.6)]"
+                                className={cn(
+                                    "px-8 shadow-[0_0_30px_rgba(124,58,237,0.4)] hover:shadow-[0_0_50px_rgba(124,58,237,0.6)]",
+                                    session?.user && !session?.user.isUnlimited && session.user.credits < getEstimatedCost() && "opacity-50 cursor-not-allowed grayscale"
+                                )}
+                                disabled={!projectName || (!settings.colorize && !settings.translate) || (session?.user && !session?.user.isUnlimited && session.user.credits < getEstimatedCost()) || false}
                             >
                                 Start Processing
                             </Button>
@@ -526,3 +750,4 @@ export default function NewProjectPage() {
         </div>
     );
 }
+

@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { Button, Input, Card } from '@/components/ui';
 import { Sparkles, AlertCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -135,6 +134,12 @@ export default function LoginPage() {
                             required
                             autoComplete="current-password"
                         />
+
+                        <div className="flex justify-end">
+                            <Link href="/forgot-password" className="text-sm text-primary hover:underline">
+                                Forgot password?
+                            </Link>
+                        </div>
 
                         <Button
                             type="submit"

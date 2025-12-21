@@ -1,0 +1,213 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+
+/**
+ * GET /api/admin/users
+ * List all users with pagination and search
+ */
+export async function GET(req: NextRequest) {
+    try {
+        const session = await auth();
+        if (!session?.user?.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        // Check if user is admin
+        const admin = await prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { isAdmin: true },
+        });
+
+        if (!admin?.isAdmin) {
+            return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+        }
+
+        const { searchParams } = new URL(req.url);
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
+        const search = searchParams.get('search') || '';
+        const skip = (page - 1) * limit;
+
+        // Build where clause
+        const where = search ? {
+            OR: [
+                { email: { contains: search, mode: 'insensitive' as const } },
+                { name: { contains: search, mode: 'insensitive' as const } },
+            ],
+        } : {};
+
+        // Get users with pagination
+        const [users, total] = await Promise.all([
+            prisma.user.findMany({
+                where,
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    image: true,
+                    plan: true,
+                    credits: true,
+                    isAdmin: true,
+                    emailVerified: true,
+                    subscriptionStatus: true,
+                    billingPeriod: true,
+                    createdAt: true,
+                    lastLoginAt: true,
+                    _count: {
+                        select: { projects: true },
+                    },
+                },
+                orderBy: { createdAt: 'desc' },
+                skip,
+                take: limit,
+            }),
+            prisma.user.count({ where }),
+        ]);
+
+        return NextResponse.json({
+            users: users.map(u => ({
+                ...u,
+                projectCount: u._count.projects,
+                _count: undefined,
+            })),
+            pagination: {
+                page,
+                limit,
+                total,
+                pages: Math.ceil(total / limit),
+            },
+        });
+
+    } catch (error) {
+        console.error('[ADMIN_USERS_ERROR]', error);
+        return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
+    }
+}
+
+/**
+ * PATCH /api/admin/users
+ * Update a user (credits, ban, etc.)
+ */
+export async function PATCH(req: NextRequest) {
+    try {
+        const session = await auth();
+        if (!session?.user?.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        // Check if user is admin
+        const admin = await prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { isAdmin: true },
+        });
+
+        if (!admin?.isAdmin) {
+            return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+        }
+
+        const body = await req.json();
+        const { userId, action, value } = body as {
+            userId: string;
+            action: 'addCredits' | 'setCredits' | 'setPlan' | 'toggleAdmin' | 'ban' | 'unban';
+            value?: number | string;
+        };
+
+        if (!userId || !action) {
+            return NextResponse.json({ error: 'userId and action required' }, { status: 400 });
+        }
+
+        // Get target user
+        const targetUser = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { id: true, email: true, isAdmin: true, credits: true },
+        });
+
+        if (!targetUser) {
+            return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        }
+
+        // Prevent admin from modifying themselves for certain actions
+        if (userId === session.user.id && ['toggleAdmin', 'ban'].includes(action)) {
+            return NextResponse.json({ error: 'Cannot modify yourself' }, { status: 400 });
+        }
+
+        let updateData: Record<string, unknown> = {};
+        let message = '';
+
+        switch (action) {
+            case 'addCredits':
+                const creditsToAdd = parseInt(String(value)) || 0;
+                updateData = { credits: { increment: creditsToAdd } };
+                message = `Added ${creditsToAdd} credits`;
+                break;
+
+            case 'setCredits':
+                const newCredits = parseInt(String(value)) || 0;
+                updateData = { credits: newCredits };
+                message = `Set credits to ${newCredits}`;
+                break;
+
+            case 'setPlan':
+                if (!['FREE', 'PRO', 'PRO_PLUS'].includes(String(value))) {
+                    return NextResponse.json({ error: 'Invalid plan' }, { status: 400 });
+                }
+                updateData = { plan: value };
+                message = `Changed plan to ${value}`;
+                break;
+
+            case 'toggleAdmin':
+                updateData = { isAdmin: !targetUser.isAdmin };
+                message = targetUser.isAdmin ? 'Removed admin status' : 'Granted admin status';
+                break;
+
+            case 'ban':
+                // Create blocked entity
+                await prisma.blockedEntity.create({
+                    data: {
+                        type: 'USER',
+                        value: targetUser.email,
+                        reason: String(value) || 'Banned by admin',
+                    },
+                });
+                message = 'User banned';
+                break;
+
+            case 'unban':
+                // Remove blocked entity
+                await prisma.blockedEntity.deleteMany({
+                    where: {
+                        type: 'USER',
+                        value: targetUser.email,
+                    },
+                });
+                message = 'User unbanned';
+                break;
+
+            default:
+                return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+        }
+
+        // Update user if there's data to update
+        let updatedUser = targetUser;
+        if (Object.keys(updateData).length > 0) {
+            updatedUser = await prisma.user.update({
+                where: { id: userId },
+                data: updateData,
+                select: { id: true, email: true, credits: true, plan: true, isAdmin: true },
+            });
+        }
+
+        console.log(`✅ [ADMIN] ${session.user.id} performed ${action} on user ${userId}: ${message}`);
+
+        return NextResponse.json({
+            success: true,
+            message,
+            user: updatedUser,
+        });
+
+    } catch (error) {
+        console.error('[ADMIN_USERS_PATCH_ERROR]', error);
+        return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
+    }
+}

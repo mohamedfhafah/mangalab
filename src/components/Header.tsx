@@ -6,7 +6,9 @@ import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui';
-import { Sparkles, Sun, Moon, LogOut, Settings, User, Menu, X, ChevronRight } from 'lucide-react';
+import { CreditsButton } from '@/components/CreditsButton';
+import { NotificationCenter } from '@/components/NotificationCenter';
+import { Sparkles, Sun, Moon, LogOut, Settings, User, Menu, X, ChevronRight, CreditCard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -14,6 +16,7 @@ const navLinks = [
     { href: '/dashboard', label: 'Dashboard' },
     { href: '/projects', label: 'Projects' },
     { href: '/pricing', label: 'Pricing' },
+    { href: '/contact', label: 'Contact' },
 ];
 
 export function Header() {
@@ -24,8 +27,13 @@ export function Header() {
     const [mounted, setMounted] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+    // Handle mounting - use microtask to avoid synchronous setState cascade
     useEffect(() => {
-        setMounted(true);
+        queueMicrotask(() => setMounted(true));
+    }, []);
+
+    // Separate scroll listener effect
+    useEffect(() => {
         const handleScroll = () => {
             setScrolled(window.scrollY > 20);
         };
@@ -34,8 +42,9 @@ export function Header() {
     }, []);
 
     // Close mobile menu on route change
+    // Use queueMicrotask to avoid synchronous setState cascade
     useEffect(() => {
-        setMobileMenuOpen(false);
+        queueMicrotask(() => setMobileMenuOpen(false));
     }, [pathname]);
 
     const toggleTheme = () => {
@@ -116,11 +125,8 @@ export function Header() {
                                 <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
                             ) : session ? (
                                 <div className="flex items-center gap-4">
-                                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/10 text-secondary text-xs font-semibold border border-secondary/20 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
-                                        <span className="text-xs">⚡</span>
-                                        {session.user.credits === -1 ? '∞' : session.user.credits}
-                                    </div>
-
+                                    <CreditsButton credits={session.user.credits} isUnlimited={session.user.isUnlimited} />
+                                    <NotificationCenter />
                                     <div className="relative group perspective-[1000px]">
                                         <button className="flex h-9 w-9 items-center justify-center rounded-full overflow-hidden border-2 border-border transition-all hover:border-primary hover:shadow-[0_0_15px_rgba(124,58,237,0.3)]">
                                             {session.user.image ? (
@@ -150,6 +156,10 @@ export function Header() {
                                             <Link href="/settings" className="flex items-center gap-3 px-3 py-2.5 text-sm text-foreground/80 rounded-xl hover:bg-muted/50 hover:text-foreground transition-all group/item">
                                                 <Settings size={16} className="text-muted-foreground group-hover/item:text-primary transition-colors" />
                                                 Settings
+                                            </Link>
+                                            <Link href="/billing" className="flex items-center gap-3 px-3 py-2.5 text-sm text-foreground/80 rounded-xl hover:bg-muted/50 hover:text-foreground transition-all group/item">
+                                                <CreditCard size={16} className="text-muted-foreground group-hover/item:text-primary transition-colors" />
+                                                Billing
                                             </Link>
                                             <button
                                                 onClick={() => signOut({ callbackUrl: '/' })}
@@ -227,7 +237,7 @@ export function Header() {
                                     <div className="flex items-center gap-4 p-4 rounded-2xl bg-card border border-border">
                                         <div className="h-10 w-10 rounded-full bg-muted overflow-hidden">
                                             {session.user.image ? (
-                                                <img src={session.user.image} alt="User" />
+                                                <img src={session.user.image} alt={`${session.user.name}'s profile picture`} />
                                             ) : (
                                                 <div className="w-full h-full flex items-center justify-center bg-muted text-muted-foreground font-bold">
                                                     {session.user.name?.charAt(0)}
@@ -239,7 +249,7 @@ export function Header() {
                                             <p className="text-xs text-muted-foreground">{session.user.email}</p>
                                         </div>
                                         <div className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded-md bg-secondary/10 text-secondary text-xs font-bold border border-secondary/20">
-                                            ⚡ {session.user.credits}
+                                            ⚡ {session.user.isUnlimited ? '∞' : session.user.credits}
                                         </div>
                                     </div>
                                     <button

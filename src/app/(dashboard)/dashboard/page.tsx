@@ -24,8 +24,17 @@ export default async function DashboardPage() {
         redirect('/login');
     }
 
-    // Fetch user's projects for stats and recent projects
-    const [projectCount, recentProjects] = await Promise.all([
+    // Fetch fresh user billing info plus projects for stats and recent projects
+    const [user, projectCount, recentProjects] = await Promise.all([
+        prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: {
+                name: true,
+                plan: true,
+                credits: true,
+                isUnlimited: true,
+            },
+        }),
         prisma.project.count({
             where: { userId: session.user.id },
         }),
@@ -52,7 +61,7 @@ export default async function DashboardPage() {
             <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
                 <div className="space-y-2">
                     <h1 className="text-4xl font-bold font-display bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/60 flex items-center gap-3">
-                        Welcome, {session.user.name?.split(' ')[0]}!
+                        Welcome, {(user?.name || session.user.name || 'Friend').split(' ')[0]}!
                         <Sparkles className="text-amber-400 animate-pulse" size={32} />
                     </h1>
                     <p className="text-muted-foreground text-lg">Ready to transform your manga?</p>
@@ -74,7 +83,7 @@ export default async function DashboardPage() {
                         </div>
                         <div>
                             <span className="block text-3xl font-bold font-heading text-foreground">
-                                {session.user.credits === -1 ? '∞' : session.user.credits}
+                                {user?.isUnlimited || user?.credits === -1 ? '∞' : user?.credits ?? session.user.credits}
                             </span>
                             <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">Credits Remaining</span>
                         </div>
@@ -88,7 +97,7 @@ export default async function DashboardPage() {
                         </div>
                         <div>
                             <span className="block text-3xl font-bold font-heading capitalize text-foreground">
-                                {session.user.plan?.replace('_', ' ') || 'Free'}
+                                {user?.plan?.replace('_', ' ') || session.user.plan?.replace('_', ' ') || 'Free'}
                             </span>
                             <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">Current Plan</span>
                         </div>

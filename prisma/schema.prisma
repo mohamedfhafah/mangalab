@@ -14,6 +14,10 @@ model User {
   name          String
   email         String    @unique
   emailVerified DateTime?
+  emailVerificationToken   String?
+  emailVerificationExpires DateTime?
+  passwordResetToken       String?
+  passwordResetExpires     DateTime?
   password      String?   // Hashed with bcrypt (12 rounds)
   image         String?
   
@@ -23,7 +27,15 @@ model User {
   
   // Subscription & Credits
   plan          Plan      @default(FREE)
-  credits       Int       @default(3)
+  credits       Int       @default(0)  // Start with 0, grant on email verification
+  isUnlimited   Boolean   @default(false)
+  stripeCustomerId String? @unique
+  
+  // Subscription tracking
+  stripeSubscriptionId   String?            @unique
+  subscriptionStatus     SubscriptionStatus @default(NONE)
+  subscriptionPeriodEnd  DateTime?
+  billingPeriod          BillingPeriod?
   
   // Admin
   isAdmin       Boolean   @default(false)
@@ -38,6 +50,7 @@ model User {
   sessions      Session[]
   projects      Project[]
   usageLogs     UsageLog[]
+  notifications Notification[]
   
   @@index([email])
 }
@@ -90,6 +103,34 @@ enum Plan {
   PRO_PLUS
 }
 
+enum SubscriptionStatus {
+  NONE
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+}
+
+enum BillingPeriod {
+  MONTHLY
+  YEARLY
+}
+
+// ============ PAYMENT IDEMPOTENCY ============
+
+// Tracks processed Stripe checkout sessions to prevent double-crediting
+model ProcessedPayment {
+  id                String   @id @default(cuid())
+  stripeSessionId   String   @unique // Stripe checkout session ID
+  userId            String
+  creditsAdded      Int
+  type              String   // 'CREDIT_PACK' or 'SUBSCRIPTION'
+  processedAt       DateTime @default(now())
+  
+  @@index([userId])
+  @@index([stripeSessionId])
+}
+
 // ============ PROJECTS ============
 
 model Project {
@@ -106,6 +147,7 @@ model Project {
   colorStyle  ColorStyle    @default(ANIME)
   targetLang  String        @default("en")
   resolution  Resolution    @default(HD)
+  aiModel     AIModel       @default(FLASH)  // Which AI model to use
   
   // Stats
   totalPages  Int           @default(0)
@@ -120,6 +162,12 @@ model Project {
   pages       Page[]
   
   @@index([userId])
+}
+
+// AI Model selection
+enum AIModel {
+  FLASH     // Gemini Flash - faster, cheaper
+  PRO       // Gemini Pro - better quality
 }
 
 enum ProjectStatus {
@@ -258,4 +306,68 @@ enum SecurityEventType {
   CAPTCHA_REQUIRED
   CAPTCHA_FAILED
   BLOCKED
+}
+
+// ============ NOTIFICATIONS ============
+
+enum NotificationType {
+  // Processing
+  PROCESSING_STARTED
+  PROCESSING_PROGRESS
+  PROCESSING_COMPLETED
+  PROCESSING_FAILED
+  
+  // Credits
+  CREDITS_LOW          // < 10 remaining
+  CREDITS_HALF_USED    // 50% of purchased used
+  CREDITS_DEPLETED     // 0 remaining
+  CREDITS_ADDED        // Purchase/refill
+  
+  // Downloads
+  DOWNLOAD_READY
+  DOWNLOAD_FAILED
+  
+  // System
+  WELCOME
+  ANNOUNCEMENT
+  SUBSCRIPTION_CHANGED
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL  // Triggers email
+}
+
+model Notification {
+  id          String               @id @default(cuid())
+  userId      String
+  type        NotificationType
+  priority    NotificationPriority @default(MEDIUM)
+  
+  title       String
+  message     String
+  
+  // Optional metadata (JSON for flexibility)
+  metadata    Json?                // { projectId, pageCount, creditsUsed, etc. }
+  
+  // Action URL (optional - where to navigate on click)
+  actionUrl   String?
+  
+  // Status
+  read        Boolean              @default(false)
+  dismissed   Boolean              @default(false)
+  emailSent   Boolean              @default(false)
+  
+  // Timestamps
+  createdAt   DateTime             @default(now())
+  readAt      DateTime?
+  
+  // Relations
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, read])
+  @@index([userId, createdAt])
+  @@index([type])
 }

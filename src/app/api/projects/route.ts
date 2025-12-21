@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
-import { Plan } from '@prisma/client';
+import { checkRateLimit } from '@/lib/security';
 
 const CreateProjectSchema = z.object({
     name: z.string().min(1).max(100),
@@ -11,6 +11,7 @@ const CreateProjectSchema = z.object({
     colorStyle: z.enum(['ANIME', 'REALISTIC', 'SOFT', 'CUSTOM']),
     targetLang: z.string().optional(),
     resolution: z.enum(['HD', 'HD_PLUS', 'FOUR_K']),
+    aiModel: z.enum(['FLASH', 'PRO']).optional().default('FLASH'),
 });
 
 // Create a new project
@@ -25,6 +26,19 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        // Rate limiting based on plan
+        const plan = session.user.plan || 'FREE';
+        const tier = plan === 'PRO_PLUS' ? 'proPlus' : plan === 'PRO' ? 'pro' : 'authenticated';
+        
+        const { allowed, resetAt } = await checkRateLimit(`project:${session.user.id}`, tier);
+
+        if (!allowed) {
+            return NextResponse.json(
+                { error: 'Rate limit exceeded. Please try again later.' },
+                { status: 429, headers: { 'Retry-After': Math.ceil((resetAt.getTime() - Date.now()) / 1000).toString() } }
+            );
+        }
+
         const body = await request.json();
         const result = CreateProjectSchema.safeParse(body);
 
@@ -35,7 +49,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const { name, colorize, translate, colorStyle, targetLang, resolution } = result.data;
+        const { name, colorize, translate, colorStyle, targetLang, resolution, aiModel } = result.data;
 
         // Check user credits
         const user = await prisma.user.findUnique({
@@ -60,6 +74,7 @@ export async function POST(request: NextRequest) {
                 colorStyle,
                 targetLang: targetLang ?? 'en',
                 resolution,
+                aiModel, // Now validated by schema
             },
         });
 
@@ -127,6 +142,8 @@ export async function GET() {
                     status: p.status,
                     doColorize: p.doColorize,
                     doTranslate: p.doTranslate,
+                    resolution: p.resolution,
+                    targetLang: p.targetLang,
                     pageCount: p._count.pages,
                     createdAt: p.createdAt,
                     updatedAt: p.updatedAt,

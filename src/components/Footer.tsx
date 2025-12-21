@@ -26,6 +26,15 @@ export function Footer() {
                     </Link>
                 </div>
 
+                <div className="flex gap-4 text-sm">
+                    <Link href="/privacy" className="hover:text-primary transition-colors">
+                        Privacy Policy
+                    </Link>
+                    <Link href="/terms" className="hover:text-primary transition-colors">
+                        Terms of Service
+                    </Link>
+                </div>
+
                 <div className="text-sm flex items-center gap-1.5 opacity-80">
                     Made with <Heart size={14} fill="currentColor" className="text-red-500 animate-pulse" /> by MangaLab Team
                 </div>
