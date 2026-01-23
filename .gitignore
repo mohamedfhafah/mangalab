@@ -32,6 +32,7 @@ node_modules/
 
 # docs
 *.md
+!/README.md
 
 # debug
 npm-debug.log*
