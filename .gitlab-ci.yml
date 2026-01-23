@@ -7,11 +7,12 @@ stages:
 cache:
   key: ${CI_COMMIT_REF_SLUG}
   paths:
-    - node_modules/
+    - .npm/
 
 variables:
   NODE_ENV: test
   NEXT_TELEMETRY_DISABLED: "1"
+  NPM_CONFIG_CACHE: ".npm"
   NEXTAUTH_URL: http://localhost:3000
   NEXTAUTH_SECRET: ci-secret
   GOOGLE_CLIENT_ID: ci
@@ -27,7 +28,7 @@ variables:
   RESEND_API_KEY: ci
 
 before_script:
-  - npm ci
+  - npm ci --prefer-offline
 
 lint:
   stage: lint
