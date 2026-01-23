@@ -30,6 +30,9 @@ node_modules/
 *.swo
 *.swn
 
+# docs
+*.md
+
 # debug
 npm-debug.log*
 yarn-debug.log*
