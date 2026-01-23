@@ -5,19 +5,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { CreditsButton } from '@/components/CreditsButton';
 import { NotificationCenter } from '@/components/NotificationCenter';
-import { Sparkles, Sun, Moon, LogOut, Settings, User, Menu, X, ChevronRight, CreditCard } from 'lucide-react';
+import { GlobalSearch } from '@/components/GlobalSearch';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { Sparkles, Sun, Moon, LogOut, Settings, User, Menu, X, ChevronRight, CreditCard, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const navLinks = [
-    { href: '/dashboard', label: 'Dashboard' },
-    { href: '/projects', label: 'Projects' },
-    { href: '/pricing', label: 'Pricing' },
-    { href: '/contact', label: 'Contact' },
-];
+const navLinkKeys = ['dashboard', 'projects', 'pricing', 'contact'] as const;
 
 export function Header() {
     const pathname = usePathname();
@@ -26,6 +24,9 @@ export function Header() {
     const [scrolled, setScrolled] = useState(false);
     const [mounted, setMounted] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const t = useTranslations('nav');
+    const tHeader = useTranslations('header');
+
 
     // Handle mounting - use microtask to avoid synchronous setState cascade
     useEffect(() => {
@@ -80,33 +81,44 @@ export function Header() {
 
                     {/* Desktop Nav */}
                     <nav className="hidden md:flex items-center gap-2">
-                        {navLinks.map((link) => (
-                            <Link
-                                key={link.href}
-                                href={link.href}
-                                className={cn(
-                                    "relative px-4 py-2 text-sm font-medium transition-colors rounded-full hover:text-foreground",
-                                    isActive(link.href) ? "text-foreground" : "text-muted-foreground"
-                                )}
-                            >
-                                {link.label}
-                                {isActive(link.href) && (
-                                    <motion.div
-                                        layoutId="navbar-indicator"
-                                        className="absolute inset-0 bg-primary/10 rounded-full -z-10"
-                                        transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                                    />
-                                )}
-                            </Link>
-                        ))}
+                        {navLinkKeys.map((key) => {
+                            const href = `/${key}`;
+                            return (
+                                <Link
+                                    key={key}
+                                    href={href}
+                                    className={cn(
+                                        "relative px-4 py-2 text-sm font-medium transition-colors rounded-full hover:text-foreground",
+                                        isActive(href) ? "text-foreground" : "text-muted-foreground"
+                                    )}
+                                >
+                                    {t(key)}
+                                    {isActive(href) && (
+                                        <motion.div
+                                            layoutId="navbar-indicator"
+                                            className="absolute inset-0 bg-primary/10 rounded-full -z-10"
+                                            transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                                        />
+                                    )}
+                                </Link>
+                            );
+                        })}
                     </nav>
 
                     {/* Actions */}
                     <div className="flex items-center gap-3">
+                        {/* Global Search */}
+                        <GlobalSearch />
+
+                        {/* Language Switcher */}
+                        <div className="hidden md:block">
+                            <LanguageSwitcher />
+                        </div>
+
                         <button
                             onClick={toggleTheme}
                             className="hidden md:flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/50 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground hover:border-primary/50"
-                            aria-label="Toggle theme"
+                            aria-label={tHeader('toggleTheme')}
                         >
                             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
                         </button>
@@ -151,21 +163,25 @@ export function Header() {
 
                                             <Link href="/profile" className="flex items-center gap-3 px-3 py-2.5 text-sm text-foreground/80 rounded-xl hover:bg-muted/50 hover:text-foreground transition-all group/item">
                                                 <User size={16} className="text-muted-foreground group-hover/item:text-primary transition-colors" />
-                                                Profile
+                                                {t('profile')}
+                                            </Link>
+                                            <Link href="/characters" className="flex items-center gap-3 px-3 py-2.5 text-sm text-foreground/80 rounded-xl hover:bg-muted/50 hover:text-foreground transition-all group/item">
+                                                <Users size={16} className="text-muted-foreground group-hover/item:text-primary transition-colors" />
+                                                {t('characters')}
                                             </Link>
                                             <Link href="/settings" className="flex items-center gap-3 px-3 py-2.5 text-sm text-foreground/80 rounded-xl hover:bg-muted/50 hover:text-foreground transition-all group/item">
                                                 <Settings size={16} className="text-muted-foreground group-hover/item:text-primary transition-colors" />
-                                                Settings
+                                                {t('settings')}
                                             </Link>
                                             <Link href="/billing" className="flex items-center gap-3 px-3 py-2.5 text-sm text-foreground/80 rounded-xl hover:bg-muted/50 hover:text-foreground transition-all group/item">
                                                 <CreditCard size={16} className="text-muted-foreground group-hover/item:text-primary transition-colors" />
-                                                Billing
+                                                {t('billing')}
                                             </Link>
                                             <button
                                                 onClick={() => signOut({ callbackUrl: '/' })}
                                                 className="flex w-full items-center gap-3 px-3 py-2.5 text-sm text-red-500 rounded-xl hover:bg-red-500/10 hover:text-red-500 transition-all mt-1"
                                             >
-                                                <LogOut size={16} /> Sign Out
+                                                <LogOut size={16} /> {t('signOut')}
                                             </button>
                                         </div>
                                     </div>
@@ -173,10 +189,10 @@ export function Header() {
                             ) : (
                                 <div className="flex items-center gap-3">
                                     <Link href="/login">
-                                        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">Log In</Button>
+                                        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">{t('logIn')}</Button>
                                     </Link>
                                     <Link href="/register">
-                                        <Button variant="cosmic" size="sm" className="shadow-lg shadow-primary/20">Get Started</Button>
+                                        <Button variant="cosmic" size="sm" className="shadow-lg shadow-primary/20">{t('getStarted')}</Button>
                                     </Link>
                                 </div>
                             )}
@@ -196,40 +212,48 @@ export function Header() {
                         className="fixed inset-0 z-40 bg-background/95 backdrop-blur-3xl pt-24 px-6 md:hidden flex flex-col gap-8 overflow-y-auto"
                     >
                         <nav className="flex flex-col gap-2">
-                            {navLinks.map((link, i) => (
-                                <Link
-                                    key={link.href}
-                                    href={link.href}
-                                    onClick={() => setMobileMenuOpen(false)}
-                                >
-                                    <motion.div
-                                        initial={{ opacity: 0, x: -20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        transition={{ delay: i * 0.1 }}
-                                        className={cn(
-                                            "flex items-center justify-between p-4 rounded-xl border transition-all",
-                                            isActive(link.href)
-                                                ? "bg-primary/10 border-primary/30 text-primary"
-                                                : "bg-muted/50 border-border text-muted-foreground"
-                                        )}
+                            {navLinkKeys.map((key, i) => {
+                                const href = `/${key}`;
+                                return (
+                                    <Link
+                                        key={key}
+                                        href={href}
+                                        onClick={() => setMobileMenuOpen(false)}
                                     >
-                                        <span className="text-lg font-medium">{link.label}</span>
-                                        <ChevronRight size={16} className={isActive(link.href) ? "opacity-100" : "opacity-0"} />
-                                    </motion.div>
-                                </Link>
-                            ))}
+                                        <motion.div
+                                            initial={{ opacity: 0, x: -20 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            transition={{ delay: i * 0.1 }}
+                                            className={cn(
+                                                "flex items-center justify-between p-4 rounded-xl border transition-all",
+                                                isActive(href)
+                                                    ? "bg-primary/10 border-primary/30 text-primary"
+                                                    : "bg-muted/50 border-border text-muted-foreground"
+                                            )}
+                                        >
+                                            <span className="text-lg font-medium">{t(key)}</span>
+                                            <ChevronRight size={16} className={isActive(href) ? "opacity-100" : "opacity-0"} />
+                                        </motion.div>
+                                    </Link>
+                                );
+                            })}
                         </nav>
 
                         <div className="border-t border-border/50 pt-8 space-y-6">
                             <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium text-muted-foreground">Theme</span>
+                                <span className="text-sm font-medium text-muted-foreground">{tHeader('theme')}</span>
                                 <button
                                     onClick={toggleTheme}
                                     className="flex items-center gap-2 px-4 py-2 rounded-full border border-border bg-input text-foreground"
                                 >
                                     {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                                    <span className="text-sm">{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+                                    <span className="text-sm">{theme === 'dark' ? tHeader('lightMode') : tHeader('darkMode')}</span>
                                 </button>
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm font-medium text-muted-foreground">{tHeader('language')}</span>
+                                <LanguageSwitcher />
                             </div>
 
                             {session ? (
@@ -256,16 +280,16 @@ export function Header() {
                                         onClick={() => signOut()}
                                         className="w-full flex items-center justify-center gap-2 p-4 rounded-xl bg-red-500/10 text-red-500 font-medium border border-red-500/20"
                                     >
-                                        <LogOut size={18} /> Sign Out
+                                        <LogOut size={18} /> {t('signOut')}
                                     </button>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-2 gap-4">
                                     <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
-                                        <Button variant="secondary" className="w-full" size="lg">Log In</Button>
+                                        <Button variant="secondary" className="w-full" size="lg">{t('logIn')}</Button>
                                     </Link>
                                     <Link href="/register" onClick={() => setMobileMenuOpen(false)}>
-                                        <Button variant="cosmic" className="w-full" size="lg">Get Started</Button>
+                                        <Button variant="cosmic" className="w-full" size="lg">{t('getStarted')}</Button>
                                     </Link>
                                 </div>
                             )}

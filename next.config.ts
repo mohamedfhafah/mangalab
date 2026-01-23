@@ -1,10 +1,15 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from 'next-intl/plugin';
 
 const nextConfig: NextConfig = {
   // Allow large file uploads through middleware/proxy
   // Default is 10MB, we increase to 100MB for manga PDFs
   experimental: {
-    middlewareClientMaxBodySize: '100mb',
+    proxyClientMaxBodySize: '100mb',
+  },
+  // Fix workspace root detection (silence lockfile warning)
+  turbopack: {
+    root: import.meta.dirname,
   },
   images: {
     // Allow images from Google Cloud Storage, Vercel Blob Storage, and local uploads
@@ -30,6 +35,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: '*.public.blob.vercel-storage.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+      },
     ],
     // Enable modern formats
     formats: ['image/avif', 'image/webp'],
@@ -38,6 +47,42 @@ const nextConfig: NextConfig = {
     // Image sizes for thumbnails
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
   },
+  outputFileTracingExcludes: {
+    '*': ['public/uploads/**'],
+  },
+  // Security Headers
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'X-XSS-Protection',
+            value: '1; mode=block',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=63072000; includeSubDomains; preload',
+          },
+        ],
+      },
+    ];
+  },
 };
 
-export default nextConfig;
+// Create next-intl plugin with custom path to i18n config
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+
+export default withNextIntl(nextConfig);

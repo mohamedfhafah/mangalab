@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { PaymentSuccessModal } from './PaymentSuccessModal';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('payment-verifier');
 
 /**
  * PaymentVerifier Component
@@ -31,18 +34,7 @@ export function PaymentVerifier() {
         planName?: string;
     } | null>(null);
 
-    useEffect(() => {
-        const success = searchParams.get('success');
-        const sessionId = searchParams.get('session_id');
-
-        // Only verify once per page load
-        if (success === 'true' && sessionId && !hasVerified.current) {
-            hasVerified.current = true;
-            verifyPayment(sessionId);
-        }
-    }, [searchParams]);
-
-    async function refreshSessionFromBilling(fallback?: { credits?: number; plan?: string; isUnlimited?: boolean }) {
+    const refreshSessionFromBilling = useCallback(async (fallback?: { credits?: number; plan?: string; isUnlimited?: boolean }) => {
         try {
             const res = await fetch('/api/user/billing', { cache: 'no-store' });
             const billing = res.ok ? await res.json() : null;
@@ -56,7 +48,7 @@ export function PaymentVerifier() {
                 credits,
                 plan,
                 isUnlimited,
-            }).catch((e) => console.error('[PaymentVerifier] Session update failed:', e));
+            }).catch((e) => logger.error('Session update failed', e));
 
             // Re-render server components (dashboard, header) with fresh session/token
             // Also drop query params so we don’t re-verify on manual refresh
@@ -67,20 +59,20 @@ export function PaymentVerifier() {
 
             return billing ?? { credits, plan, isUnlimited };
         } catch (error) {
-            console.error('[PaymentVerifier] Billing refresh error:', error);
+            logger.error('Billing refresh error', error);
             return null;
         }
-    }
+    }, [updateSession, router]);
 
-    async function verifyPayment(sessionId: string) {
+    const verifyPayment = useCallback(async (sessionId: string) => {
         try {
-            console.log('🔄 [PaymentVerifier] Verifying payment...');
+            logger.info('Verifying payment');
 
             const res = await fetch(`/api/verify-payment?session_id=${sessionId}`);
             const data = await res.json();
 
             if (!res.ok) {
-                console.error('[PaymentVerifier] Verification failed:', data.error);
+                logger.error('Payment verification failed', data.error);
                 return;
             }
 
@@ -92,14 +84,17 @@ export function PaymentVerifier() {
                 });
 
                 if (data.alreadyProcessed) {
-                    console.log('✅ [PaymentVerifier] Payment was already processed by webhook');
+                    logger.info('Payment already processed by webhook');
                     setPaymentData({
                         creditsAdded: 0, // Already added
                         newBalance: billing?.credits ?? data.credits ?? data.newBalance ?? 0,
                         type: 'credits',
                     });
                 } else {
-                    console.log(`✅ [PaymentVerifier] Payment fulfilled! +${data.creditsAdded} credits. New balance: ${data.newBalance}`);
+                    logger.info('Payment fulfilled', {
+                        creditsAdded: data.creditsAdded,
+                        newBalance: data.newBalance,
+                    });
                     setPaymentData({
                         creditsAdded: data.creditsAdded,
                         newBalance: billing?.credits ?? data.newBalance ?? 0,
@@ -109,12 +104,25 @@ export function PaymentVerifier() {
                 }
                 setShowModal(true);
             } else {
-                console.warn('[PaymentVerifier] Payment not fulfilled:', data.reason);
+                logger.warn('Payment not fulfilled', data.reason);
             }
         } catch (error) {
-            console.error('[PaymentVerifier] Verification error:', error);
+            logger.error('Payment verification error', error);
         }
-    }
+    }, [refreshSessionFromBilling]);
+
+    useEffect(() => {
+        const success = searchParams.get('success');
+        const sessionId = searchParams.get('session_id');
+
+        // Only verify once per page load
+        if (success === 'true' && sessionId && !hasVerified.current) {
+            hasVerified.current = true;
+            queueMicrotask(() => {
+                verifyPayment(sessionId);
+            });
+        }
+    }, [searchParams, verifyPayment]);
 
     function handleCloseModal() {
         setShowModal(false);

@@ -3,6 +3,9 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { Notification } from '@prisma/client';
 import { useSession } from 'next-auth/react';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('notifications');
 
 // ============ TYPES ============
 
@@ -60,7 +63,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             setNotifications(data.notifications || []);
             setUnreadCount(data.unreadCount || 0);
         } catch (err) {
-            console.error('Error fetching notifications:', err);
+            logger.error('Failed to fetch notifications', err);
             setError('Failed to load notifications');
         } finally {
             setLoading(false);
@@ -93,7 +96,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             );
             setUnreadCount(prev => Math.max(0, prev - 1));
         } catch (err) {
-            console.error('Error marking as read:', err);
+            logger.error('Failed to mark notification as read', err);
         }
     }, []);
 
@@ -110,7 +113,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             );
             setUnreadCount(0);
         } catch (err) {
-            console.error('Error marking all as read:', err);
+            logger.error('Failed to mark all notifications as read', err);
         }
     }, []);
 
@@ -131,7 +134,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
                 setUnreadCount(prev => Math.max(0, prev - 1));
             }
         } catch (err) {
-            console.error('Error dismissing notification:', err);
+            logger.error('Failed to dismiss notification', err);
         }
     }, [notifications]);
 
@@ -148,7 +151,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
                 try {
                     const data = JSON.parse(event.data);
                     if (data.type === 'connected') {
-                        console.log('[SSE] Connected to notification stream');
+                        logger.info('Notification stream connected');
                     } else if (data.id) {
                         // It's a notification
                         addNotification(data as Notification);
@@ -159,7 +162,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             };
 
             eventSource.onerror = () => {
-                console.log('[SSE] Connection error, will reconnect...');
+                logger.warn('Notification stream error; reconnecting');
                 eventSource.close();
                 eventSourceRef.current = null;
 
@@ -169,7 +172,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
                 }, 5000);
             };
         } catch (err) {
-            console.error('Error connecting to SSE:', err);
+            logger.error('Failed to connect to notification stream', err);
         }
     }, [status, addNotification]);
 

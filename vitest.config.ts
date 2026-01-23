@@ -9,6 +9,11 @@ export default defineConfig({
         include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
         exclude: ['node_modules', '.next'],
         globals: true,
+        server: {
+            deps: {
+                inline: ['next-auth'],
+            },
+        },
         coverage: {
             provider: 'v8',
             reporter: ['text', 'json', 'html'],
@@ -18,6 +23,7 @@ export default defineConfig({
     resolve: {
         alias: {
             '@': path.resolve(__dirname, './src'),
+            'next/server': 'next/server.js',
         },
     },
 });

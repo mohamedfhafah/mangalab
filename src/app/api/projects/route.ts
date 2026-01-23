@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('projects');
 import { checkRateLimit } from '@/lib/security';
 
 const CreateProjectSchema = z.object({
@@ -90,7 +93,7 @@ export async function POST(request: NextRequest) {
             },
         });
     } catch (error) {
-        console.error('Project creation error:', error);
+        logger.error('Project creation error', error);
         return NextResponse.json(
             { error: 'Failed to create project' },
             { status: 500 }
@@ -152,11 +155,10 @@ export async function GET() {
             }),
         });
     } catch (error) {
-        console.error('Get projects error:', error);
+        logger.error('Get projects error', error);
         return NextResponse.json(
             { error: 'Failed to get projects' },
             { status: 500 }
         );
     }
 }
-

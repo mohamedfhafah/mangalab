@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('admin-logs');
 
 // GET /api/admin/logs - Paginated usage logs
 export async function GET(request: NextRequest) {
@@ -74,7 +77,7 @@ export async function GET(request: NextRequest) {
             },
         });
     } catch (error) {
-        console.error('Usage logs error:', error);
+        logger.error('Usage logs error', error);
         return NextResponse.json(
             { error: 'Failed to fetch usage logs' },
             { status: 500 }

@@ -11,11 +11,11 @@ export function ClientDashboardLayout({ children }: { children: React.ReactNode 
                 <PaymentVerifier />
             </Suspense>
 
-            <main className="flex-1 w-full bg-transparent relative">
+            <div className="flex-1 w-full bg-transparent relative">
                 <div className="w-full h-full p-4 md:p-8">
                     {children}
                 </div>
-            </main>
+            </div>
         </div>
     );
 }

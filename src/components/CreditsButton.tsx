@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap, Clock, Palette, Infinity } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+import { useTranslations } from 'next-intl';
+
+const logger = createLogger('credits-button');
 
 interface LastUsage {
     action: string;
@@ -27,10 +31,19 @@ const actionLabels: Record<string, string> = {
 };
 
 export function CreditsButton({ credits, isUnlimited = false, className }: CreditsButtonProps) {
+    const t = useTranslations('credits');
     const [isHovered, setIsHovered] = useState(false);
     const [lastUsage, setLastUsage] = useState<LastUsage | null>(null);
     const [liveCredits, setLiveCredits] = useState(credits);
     const [liveUnlimited, setLiveUnlimited] = useState(isUnlimited);
+    const [prevProps, setPrevProps] = useState({ credits, isUnlimited });
+
+    // Sync props to state during render (React 19 recommended pattern over useEffect for sync)
+    if (credits !== prevProps.credits || isUnlimited !== prevProps.isUnlimited) {
+        setPrevProps({ credits, isUnlimited });
+        setLiveCredits(credits);
+        setLiveUnlimited(isUnlimited);
+    }
 
     // Check if unlimited (explicit flag)
     // Negative credits now strictly indicate debt/error, not unlimited status
@@ -38,14 +51,8 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
     const displayCredits = liveUnlimited ? '∞' : liveCredits;
 
     if (isDebt && !isUnlimited) {
-        console.warn('⚠️ Negative credit balance detected (Debt):', credits);
+        logger.warn('Negative credit balance detected', { credits });
     }
-
-    // Keep local state in sync with props
-    useEffect(() => {
-        setLiveCredits(credits);
-        setLiveUnlimited(isUnlimited);
-    }, [credits, isUnlimited]);
 
     // Fetch latest billing to avoid session cache delays
     useEffect(() => {
@@ -60,7 +67,7 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                     setLiveUnlimited(data.isUnlimited);
                 }
             } catch (error) {
-                console.error('Failed to refresh credits badge:', error);
+                logger.error('Failed to refresh credits badge', error);
             }
         };
 
@@ -106,7 +113,7 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                     }
                 }
             } catch (error) {
-                console.error('Failed to fetch last usage:', error);
+                logger.error('Failed to fetch last usage', error);
             }
         };
         fetchLastUsage();
@@ -121,10 +128,10 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
         const diffHours = Math.floor(diffMs / 3600000);
         const diffDays = Math.floor(diffMs / 86400000);
 
-        if (diffMins < 1) return 'Just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
-        if (diffHours < 24) return `${diffHours}h ago`;
-        if (diffDays < 7) return `${diffDays}d ago`;
+        if (diffMins < 1) return t('time.justNow');
+        if (diffMins < 60) return t('time.minutesAgo', { count: diffMins });
+        if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
+        if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
         return date.toLocaleDateString();
     };
 
@@ -164,12 +171,12 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                         className="absolute top-full mt-2 right-0 w-56 p-3 bg-card/95 backdrop-blur-xl border border-border rounded-xl shadow-xl z-50 pointer-events-none"
                     >
                         <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">
-                            Last Credit Usage
+                            {t('lastUsage')}
                         </div>
                         <div className="flex items-center gap-2">
                             <Palette size={14} className="text-primary" />
                             <span className="text-sm text-foreground font-medium">
-                                {actionLabels[lastUsage.action] || lastUsage.action}
+                                {t(`actions.${lastUsage.action}` as any)}
                             </span>
                         </div>
                         <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
@@ -177,10 +184,10 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                                 <Clock size={10} />
                                 {formatDate(lastUsage.createdAt)}
                             </span>
-                            <span className="text-secondary font-semibold">-{lastUsage.credits} credits</span>
+                            <span className="text-secondary font-semibold">{t('usage', { count: lastUsage.credits })}</span>
                         </div>
                         <div className="text-[10px] text-primary mt-2 pt-2 border-t border-border">
-                            Click to see full history →
+                            {t('viewHistory')}
                         </div>
                     </motion.div>
                 )}

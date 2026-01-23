@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('admin-stats');
 
 // GET /api/admin/stats - Get dashboard statistics
 export async function GET(_request: NextRequest) {
@@ -106,7 +109,7 @@ export async function GET(_request: NextRequest) {
             latestSecurityEvents,
         });
     } catch (error) {
-        console.error('Admin stats error:', error);
+        logger.error('Admin stats error', error);
         return NextResponse.json(
             { error: 'Failed to fetch statistics' },
             { status: 500 }

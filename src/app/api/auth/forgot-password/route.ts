@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit, getClientIp, logSecurityEvent } from '@/lib/security';
 import { createPasswordResetToken, sendPasswordResetEmail } from '@/lib/email';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('forgot-password');
 
 const forgotPasswordSchema = z.object({
     email: z.string().email('Invalid email address'),
@@ -53,10 +56,10 @@ export async function POST(req: NextRequest) {
         if (result.token && result.name) {
             // Send the email
             await sendPasswordResetEmail(email, result.name, result.token);
-            console.log(`[FORGOT_PASSWORD] Reset email sent to ${email}`);
+            logger.info(`Password reset email sent to ${email}`);
         } else {
             // User not found or OAuth-only, log but don't reveal to client
-            console.log(`[FORGOT_PASSWORD] No action for ${email} (not found or OAuth)`);
+            logger.debug(`No action for ${email} (not found or OAuth)`);
         }
 
         // Always return success to prevent email enumeration
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[FORGOT_PASSWORD_ERROR]', error);
+        logger.error('Forgot password error', error);
         return NextResponse.json(
             { error: 'Failed to process request' },
             { status: 500 }

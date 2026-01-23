@@ -13,10 +13,10 @@ AI-powered manga colorization and translation platform built with Next.js, Prism
 
 ## Tech Stack
 
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS
 - **Backend**: Next.js API Routes, Prisma ORM
 - **Database**: PostgreSQL (Neon recommended)
-- **AI**: Google Vertex AI (Gemini 2.5 Flash / Gemini 3 Pro)
+- **AI**: Google Gemini / Vertex AI (configurable via env vars)
 - **Payments**: Stripe (subscriptions + one-time purchases)
 - **Auth**: NextAuth.js v5 (credentials + OAuth)
 - **Storage**: Vercel Blob Storage
@@ -151,6 +151,10 @@ src/
 ├── hooks/             # Custom React hooks
 └── types/             # TypeScript types
 ```
+
+## Documentation
+
+See full documentation in `docs/README.md`.
 
 ## License
 

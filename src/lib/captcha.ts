@@ -2,6 +2,9 @@
  * Server-side reCAPTCHA v3 verification
  */
 
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('captcha');
 const RECAPTCHA_SECRET_KEY = process.env.RECAPTCHA_SECRET_KEY;
 const RECAPTCHA_VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify';
 
@@ -20,7 +23,7 @@ export interface CaptchaVerificationResult {
  */
 export async function verifyCaptcha(token: string): Promise<CaptchaVerificationResult> {
     if (!RECAPTCHA_SECRET_KEY) {
-        console.warn('RECAPTCHA_SECRET_KEY not configured, skipping verification');
+        logger.warn('RECAPTCHA_SECRET_KEY not configured, skipping verification');
         return { success: true, score: 1.0 };
     }
 
@@ -45,7 +48,7 @@ export async function verifyCaptcha(token: string): Promise<CaptchaVerificationR
             errorCodes: data['error-codes'],
         };
     } catch (error) {
-        console.error('CAPTCHA verification failed:', error);
+        logger.error('CAPTCHA verification failed', error);
         return {
             success: false,
             score: 0,

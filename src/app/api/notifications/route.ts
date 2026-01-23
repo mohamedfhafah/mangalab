@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { getUserNotifications, createNotification } from '@/lib/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('notifications-api');
 
 // GET /api/notifications - Fetch user's notifications
 export async function GET(request: NextRequest) {
@@ -24,7 +27,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json(result);
     } catch (error) {
-        console.error('Error fetching notifications:', error);
+        logger.error('Error fetching notifications', error);
         return NextResponse.json(
             { error: 'Failed to fetch notifications' },
             { status: 500 }
@@ -73,7 +76,7 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ success: true, notification });
     } catch (error) {
-        console.error('Error creating notification:', error);
+        logger.error('Error creating notification', error);
         return NextResponse.json(
             { error: 'Failed to create notification' },
             { status: 500 }

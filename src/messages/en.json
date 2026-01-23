@@ -1,0 +1,1393 @@
+{
+    "common": {
+        "loading": "Loading...",
+        "error": "An error occurred",
+        "success": "Success",
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "edit": "Edit",
+        "create": "Create",
+        "back": "Back",
+        "next": "Next",
+        "previous": "Previous",
+        "search": "Search",
+        "close": "Close",
+        "confirm": "Confirm",
+        "yes": "Yes",
+        "no": "No"
+    },
+    "errors": {
+        "help": {
+            "quota": {
+                "title": "Rate limit or quota reached",
+                "description": "Try again in a few minutes or reduce concurrency. If this persists, check your API plan."
+            },
+            "credentials": {
+                "title": "Missing or invalid credentials",
+                "description": "Verify your API keys in `.env` and restart the server."
+            },
+            "network": {
+                "title": "Network or provider issue",
+                "description": "Check connectivity and provider status, then retry."
+            }
+        }
+    },
+    "nav": {
+        "dashboard": "Dashboard",
+        "projects": "Projects",
+        "characters": "Characters",
+        "pricing": "Pricing",
+        "contact": "Contact",
+        "profile": "Profile",
+        "settings": "Settings",
+        "billing": "Billing",
+        "signOut": "Sign Out",
+        "logIn": "Log In",
+        "getStarted": "Get Started"
+    },
+    "notifications": {
+        "title": "Notifications",
+        "markAllAsRead": "Mark all as read",
+        "noNotifications": "No notifications yet",
+        "viewAll": "View all notifications",
+        "loading": "Loading notifications...",
+        "time": {
+            "justNow": "Just now",
+            "minutesAgo": "{count}m ago",
+            "hoursAgo": "{count}h ago",
+            "daysAgo": "{count}d ago"
+        }
+    },
+    "credits": {
+        "lastUsage": "Last Credit Usage",
+        "viewHistory": "Click to see full history →",
+        "actions": {
+            "colorize": "Colorization",
+            "translate": "Translation",
+            "colorize_translate": "Colorize + Translate",
+            "process": "Page Processing",
+            "process_project": "Project Processing"
+        },
+        "time": {
+            "justNow": "Just now",
+            "minutesAgo": "{count}m ago",
+            "hoursAgo": "{count}h ago",
+            "daysAgo": "{count}d ago"
+        },
+        "usage": "-{count} credits"
+    },
+    "header": {
+        "toggleTheme": "Toggle theme",
+        "lightMode": "Light Mode",
+        "darkMode": "Dark Mode",
+        "theme": "Theme",
+        "language": "Language",
+        "search": {
+            "placeholder": "Search projects, characters...",
+            "noResults": "No results found",
+            "hint": "Type at least 2 characters to search",
+            "navigateHint": "↑↓ to navigate",
+            "selectHint": "to select"
+        }
+    },
+    "settings": {
+        "title": "Settings",
+        "subtitle": "Manage your preferences and account information",
+        "profile": {
+            "title": "Profile",
+            "subtitle": "Update your personal information",
+            "displayName": "Display Name",
+            "email": "Email Address",
+            "emailHint": "Email address cannot be changed",
+            "saveChanges": "Save Changes",
+            "updateSuccess": "Profile updated successfully!",
+            "updateError": "Failed to update profile"
+        },
+        "security": {
+            "title": "Security",
+            "subtitle": "Update your password and security settings",
+            "currentPassword": "Current Password",
+            "newPassword": "New Password",
+            "confirmPassword": "Confirm New Password",
+            "changePassword": "Change Password",
+            "passwordMismatch": "Passwords do not match",
+            "passwordMinLength": "Password must be at least 8 characters",
+            "passwordSuccess": "Password changed successfully!",
+            "passwordError": "Failed to change password"
+        },
+        "preferences": {
+            "title": "Preferences",
+            "subtitle": "Customize your MangaLab experience",
+            "language": "Language & Translation",
+            "interfaceLanguage": "Interface Language",
+            "defaultTranslation": "Default Translation",
+            "imageProcessing": "Image Processing",
+            "defaultResolution": "Default Resolution",
+            "autoColorize": "Auto-colorize",
+            "autoColorizeDesc": "Automatically colorize after upload",
+            "notifications": "Notifications",
+            "notificationSound": "Notification Sound",
+            "notificationSoundDesc": "Play a sound for notifications",
+            "display": "Display",
+            "compactView": "Compact View",
+            "compactViewDesc": "Display projects in compact mode"
+        },
+        "subscription": {
+            "title": "Subscription",
+            "subtitle": "Manage your current plan and credits",
+            "currentPlan": "Current Plan",
+            "unlimited": "Unlimited credits",
+            "creditsRemaining": "{count} credits remaining",
+            "upgradePlan": "Upgrade Plan",
+            "free": "Free"
+        },
+        "appearance": {
+            "title": "Appearance",
+            "subtitle": "Customize the application interface",
+            "currentTheme": "Current Theme",
+            "dark": "Dark (Default)",
+            "light": "Light",
+            "switchTo": "Switch to {mode} Mode"
+        },
+        "diagnostics": {
+            "title": "Diagnostics",
+            "subtitle": "Verify your AI setup and credentials.",
+            "runTitle": "Pipeline test",
+            "runDesc": "Run a sample page through analysis and colorization.",
+            "runButton": "Open Diagnostics"
+        },
+        "dangerZone": {
+            "title": "Danger Zone",
+            "subtitle": "Irreversible actions for your account",
+            "deleteAccount": "Delete Account",
+            "deleteWarning": "Permanently delete your account and all associated data. This action cannot be undone."
+        }
+    },
+    "auth": {
+        "login": {
+            "title": "Welcome Back",
+            "subtitle": "Sign in to continue to MangaLab",
+            "email": "Email",
+            "password": "Password",
+            "forgotPassword": "Forgot password?",
+            "signIn": "Sign In",
+            "noAccount": "Don't have an account?",
+            "register": "Sign up",
+            "google": "Continue with Google",
+            "github": "Continue with GitHub",
+            "emailSeparator": "or continue with email",
+            "errorInvalid": "Invalid email or password",
+            "errorSomething": "Something went wrong. Please try again."
+        },
+        "register": {
+            "title": "Create your account",
+            "subtitle": "Start transforming your manga today",
+            "name": "Full Name",
+            "email": "Email",
+            "password": "Password",
+            "confirmPassword": "Confirm Password",
+            "createAccount": "Create Account",
+            "hasAccount": "Already have an account?",
+            "login": "Sign in",
+            "google": "Continue with Google",
+            "github": "Continue with GitHub",
+            "emailSeparator": "or continue with email",
+            "age": "Age",
+            "gender": "Gender",
+            "genderPlaceholder": "Prefer not to say",
+            "genderMale": "Male",
+            "genderFemale": "Female",
+            "genderOther": "Other",
+            "optionalInfo": "Optional Information",
+            "termsPrefix": "By creating an account, you agree to our",
+            "termsAnd": "and",
+            "passwordRequirements": {
+                "length": "At least 8 characters",
+                "uppercase": "One uppercase letter",
+                "lowercase": "One lowercase letter",
+                "number": "One number",
+                "special": "One special character (@$!%*?&)"
+            },
+            "errorName": "Name is required",
+            "errorEmail": "Please enter a valid email",
+            "errorPassword": "Password does not meet requirements",
+            "errorMismatch": "Passwords do not match",
+            "errorCaptcha": "Security verification failed. Please try again.",
+            "errorGeneral": "Registration failed"
+        },
+        "forgotPassword": {
+            "title": "Forgot password?",
+            "subtitle": "No worries! Enter your email and we'll send you a reset link.",
+            "email": "Email",
+            "sendLink": "Send reset link",
+            "backToLogin": "Back to login",
+            "successTitle": "Check your email",
+            "successSubtitle": "If an account exists with {email}, we've sent a password reset link.",
+            "successSent": "Email sent!",
+            "successDetail": "Check your inbox and spam folder. The link expires in 1 hour.",
+            "errorSend": "Failed to send reset email",
+            "errorGeneric": "Something went wrong. Please try again."
+        },
+        "resetPassword": {
+            "title": "Reset password",
+            "subtitle": "Create a new secure password for your account",
+            "newPassword": "New Password",
+            "confirmPassword": "Confirm Password",
+            "passwordHint": "Password must be at least 8 characters with uppercase, lowercase, number, and special character.",
+            "resetButton": "Reset Password",
+            "successTitle": "Password reset",
+            "successSubtitle": "Your password has been successfully reset. You can now sign in with your new password.",
+            "backToLogin": "Back to login",
+            "errorReset": "Failed to reset password",
+            "errorToken": "Invalid or expired token. Please request a new link.",
+            "errorGeneric": "Something went wrong. Please try again."
+        },
+        "verifyEmail": {
+            "title": "Verifying your email...",
+            "subtitle": "Please wait a moment",
+            "successTitle": "Email Verified! 🎉",
+            "creditsAdded": "+3 Free Credits Added",
+            "continue": "Continue to Login",
+            "failedTitle": "Verification Failed",
+            "goLogin": "Go to Login",
+            "needNewLink": "Need a new verification link?",
+            "resend": "Resend email",
+            "errorNoToken": "No verification token provided",
+            "errorFailed": "Verification failed",
+            "errorGeneric": "Something went wrong. Please try again."
+        }
+    },
+    "home": {
+        "hero": {
+            "badge": "Powered by Advanced AI",
+            "badgeNew": "NEW",
+            "title1": "Relive Your Favorite",
+            "title2": "Manga in Full",
+            "words": [
+                "Color",
+                "Life",
+                "Magic"
+            ],
+            "description": "Instantly transform black & white chapters into <vibrant>vibrant masterpieces</vibrant> using advanced AI. Translate text seamlessly while preserving the original art style.",
+            "ctaCreate": "Create New Project",
+            "ctaStart": "Start for Free",
+            "ctaExamples": "See Examples",
+            "statsPages": "Pages Colored",
+            "statsRating": "User Rating",
+            "statsLanguages": "Languages"
+        },
+        "features": {
+            "title": "Everything You Need to <br />",
+            "subtitle": "Upgrade Your Library",
+            "smartColor": "Smart Colorization",
+            "smartColorDesc": "Our AI understands context, skin tones, and lighting to produce professional-grade colors.",
+            "translation": "Translation",
+            "translationDesc": "Read in your native language. Supports JP, KR, CN to EN, ES, FR and more.",
+            "upscaling": "4K Upscaling",
+            "upscalingDesc": "Turn grainy scans into crisp, printable high-definition pages.",
+            "layers": "Layer Preservation",
+            "layersDesc": "Text bubbles remain crisp. We only color the art, not the text.",
+            "batch": "Batch Export",
+            "batchDesc": "Process entire chapters at once and download as ZIP or PDF."
+        },
+        "howItWorks": {
+            "badge": "Simple Process",
+            "title": "How It Works",
+            "subtitle": "Transform your manga in three simple steps",
+            "step1": "01",
+            "step1Title": "Upload Your Manga",
+            "step1Desc": "Drop your black & white manga pages. We support PNG, JPG, and PDF files up to 50 pages at once.",
+            "step2": "02",
+            "step2Title": "AI Works Its Magic",
+            "step2Desc": "Our advanced AI analyzes each panel, understands context, and applies professional-grade colorization.",
+            "step3": "03",
+            "step3Title": "Download & Enjoy",
+            "step3Desc": "Get your colored manga in HD quality. Edit translations, adjust colors, and export as PDF or ZIP."
+        },
+        "showcase": {
+            "badge": "Showcase",
+            "title1": "Before & After",
+            "title2": "Transformations",
+            "subtitle": "See the magic in action. Hover to reveal the original.",
+            "original": "Original B&W",
+            "colored": "AI Colored",
+            "hover": "👆 Hover to see original"
+        },
+        "testimonials": {
+            "badge": "Testimonials",
+            "title": "Loved by Manga Fans",
+            "subtitle": "Join thousands of happy users transforming their manga experience",
+            "kenjiRole": "Manga Artist",
+            "kenjiText": "The colorization quality is breathtaking. It's like seeing my favorite chapters for the first time again.",
+            "elenaRole": "Translator",
+            "elenaText": "The translation tool saves me hours of work while maintaining perfect layout and artistic style.",
+            "marcusRole": "Collector",
+            "marcusText": "4K upscaling is a game-changer for digital reading. The level of detail preserved is incredible."
+        },
+        "cta": {
+            "title": "Ready to see the magic?",
+            "subtitleLogged": "Create a new project and transform your manga today!",
+            "subtitleGuest": "Join thousands of manga fans and creators. Start transforming your library today with 3 free credits.",
+            "buttonLogged": "Go to Dashboard",
+            "buttonGuest": "Get Started Free"
+        }
+    },
+    "pricing": {
+        "title": "Simple and",
+        "titleTransparent": "Transparent Pricing",
+        "subtitle": "Choose the plan that fits your reading needs. Change your mind anytime.",
+        "monthly": "Monthly",
+        "yearly": "Yearly",
+        "saveYearly": "-17%",
+        "mostPopular": "MOST POPULAR",
+        "savePercentage": "Save {count}%",
+        "billedYearly": "Billed ${price}/year",
+        "perMonth": "/month",
+        "currentPlan": "Current Plan",
+        "manageInBilling": "Manage in Billing",
+        "getStarted": "Get Started",
+        "choosePlan": "Choose {name}",
+        "switchTo": "Switch to {period}",
+        "saveSuffix": " (Save 17%)",
+        "includedInPlan": "Included in Your Plan",
+        "upgradeTo": "Upgrade to {name}",
+        "tiers": {
+            "free": {
+                "name": "Free",
+                "desc": "Perfect to discover MangaLab",
+                "features": [
+                    "3 free credits",
+                    "HD Resolution (1080p)",
+                    "All coloring styles",
+                    "Translation (10+ languages)",
+                    "Priority support",
+                    "4K Resolution"
+                ]
+            },
+            "pro": {
+                "name": "Pro",
+                "desc": "For manga enthusiasts",
+                "features": [
+                    "55 credits / month",
+                    "HD+ Resolution (1440p)",
+                    "All coloring styles",
+                    "Translation (10+ languages)",
+                    "No watermark",
+                    "4K Resolution"
+                ]
+            },
+            "pro_plus": {
+                "name": "Pro Plus",
+                "desc": "The ultimate power for your mangas",
+                "features": [
+                    "150 credits / month",
+                    "4K Resolution (2160p)",
+                    "Custom style (Prompt)",
+                    "Instant translation",
+                    "VIP Support",
+                    "API Access (Coming Soon)"
+                ]
+            }
+        },
+        "creditPacks": {
+            "titleBadge": "Credit Packs",
+            "title": "Need More Credits?",
+            "subtitle": "Purchase additional credits anytime. The more you buy, the more you save!",
+            "bestValue": "BEST VALUE",
+            "off": "{count}% OFF",
+            "credits": "credits",
+            "perCredit": "{price} / credit",
+            "buy": "Buy"
+        },
+        "faq": {
+            "title": "Frequently Asked Questions",
+            "q1": "How do credits work?",
+            "a1": "One credit allows you to process one manga page (colorization or translation). Subscription credits renew monthly, while purchased credits never expire.",
+            "q2": "Can I cancel anytime?",
+            "a2": "Yes, absolutely. You can cancel your subscription in one click from your dashboard. No commitment required.",
+            "q3": "What is the image quality?",
+            "a3": "Free/Pro offer HD (1080p). Pro offers HD+ (1440p). Pro+ reaches 4K (2160p) via AI upscaling for perfect sharpness.",
+            "q4": "Do purchased credits expire?",
+            "a4": "No! Credits you purchase never expire. Subscription credits reset monthly, but purchased credits stay in your account forever.",
+            "q5": "What's the difference between monthly and yearly?",
+            "a5": "Yearly plans give you 2 months FREE (17% off). You get the same features, just at a better price when paid annually."
+        }
+    },
+    "dashboard": {
+        "welcome": "Welcome, {name}!",
+        "ready": "Ready to transform your manga?",
+        "newProject": "New Project",
+        "stats": {
+            "creditsRemaining": "Credits Remaining",
+            "currentPlan": "Current Plan",
+            "projects": "Projects"
+        },
+        "quickActions": {
+            "title": "Quick Actions",
+            "colorizeManga": "Colorize Manga",
+            "colorizeMangaDesc": "Upload a black and white chapter to instantly transform it into full color.",
+            "translateManga": "Translate Manga",
+            "translateMangaDesc": "Seamlessly translate manga text into over 10 languages while preserving formatting.",
+            "colorizeTranslate": "Colorize & Translate",
+            "colorizeTranslateDesc": "Perform both operations in a single workflow for the ultimate experience."
+        },
+        "recentProjects": {
+            "title": "Recent Projects",
+            "viewAll": "View All",
+            "noProjects": "No Projects Yet",
+            "noProjectsDesc": "Create your first project to start your manga transformation journey.",
+            "createFirst": "Create First Project"
+        },
+        "processingQueue": {
+            "title": "Processing Queue",
+            "loading": "Loading jobs...",
+            "error": "Failed to load processing jobs",
+            "empty": "No active jobs",
+            "pagesProgress": "{completed}/{total} pages",
+            "eta": "~{minutes}m remaining"
+        },
+        "usageStats": {
+            "title": "Credit Usage",
+            "last7Days": "7 Days",
+            "last30Days": "30 Days",
+            "creditsUsed": "{count} credits used",
+            "noData": "No usage data yet"
+        }
+    },
+    "projects": {
+        "title": "Your Projects",
+        "subtitle": "Manage your manga colorization and translation projects",
+        "createNew": "New Project",
+        "loading": "Loading projects...",
+        "search": "Search for a project...",
+        "filters": {
+            "all": "All",
+            "draft": "Draft",
+            "processing": "Processing",
+            "completed": "Completed",
+            "error": "Error"
+        },
+        "noProjects": "No projects",
+        "noResults": "No results found",
+        "noProjectsDesc": "Create your first project to start colorizing and translating mangas",
+        "noResultsDesc": "No projects match your search criteria",
+        "lastModified": "Last modified {date}",
+        "pages": "{count} pages",
+        "read": "Read",
+        "status": {
+            "COMPLETED": "Completed",
+            "FAILED": "Failed",
+            "PROCESSING": "Processing",
+            "ANALYZING": "Analyzing",
+            "DRAFT": "Draft"
+        },
+        "new": {
+            "title": "Create New Project",
+            "subtitle": "Transform your manga with AI-powered colorization and translation.",
+            "steps": {
+                "upload": "Upload",
+                "settings": "Settings",
+                "characters": "Characters",
+                "review": "Preview"
+            },
+            "guide": {
+                "title": "First project guide",
+                "subtitle": "Character profiles → Preview → Process",
+                "steps": {
+                    "profiles": {
+                        "title": "Character profiles",
+                        "desc": "Define hair, eyes, and skin for consistent colors."
+                    },
+                    "preview": {
+                        "title": "Preview",
+                        "desc": "Confirm settings, cost, and time before launch."
+                    },
+                    "process": {
+                        "title": "Process",
+                        "desc": "Start processing and track progress in the editor."
+                    }
+                }
+            },
+            "upload": {
+                "title": "Upload Manga Pages",
+                "subtitle": "Select the images you want to process. High quality images yield best results.",
+                "processing": "Processing your images...",
+                "selected": "{count, plural, =1 {# page selected} other {# pages selected}}",
+                "selectAll": "Select All",
+                "deselectAll": "Deselect All",
+                "continue": "Continue",
+                "cancel": "Cancel"
+            },
+            "settings": {
+                "title": "Project Settings",
+                "subtitle": "Configure how you want your manga to be processed.",
+                "projectName": "Project Name",
+                "projectPlaceholder": "e.g. My Awesome Manga Project",
+                "presets": {
+                    "title": "Presets",
+                    "subtitle": "Pick a starting point and fine-tune if needed.",
+                    "fast": {
+                        "title": "Fast Preview",
+                        "desc": "HD + Flash for quick color checks."
+                    },
+                    "hq": {
+                        "title": "HQ Print",
+                        "desc": "4K + Pro for print-ready detail."
+                    },
+                    "clean": {
+                        "title": "Clean Translation",
+                        "desc": "Translation-first with Pro accuracy."
+                    },
+                    "active": "Active",
+                    "upgrade": "Upgrade required"
+                },
+                "operations": "Operations",
+                "colorize": {
+                    "title": "Colorize",
+                    "desc": "Add vibrant AI colors to your black & white pages."
+                },
+                "translate": {
+                    "title": "Translate",
+                    "desc": "Detect text and translate to your target language."
+                },
+                "colorStyle": "Color Style",
+                "customPrompt": "Pro Custom Prompt",
+                "customPromptPlaceholder": "Describe your style... e.g. 'Cyberpunk neon colors with high contrast and glowing effects'",
+                "targetLang": "Target Language",
+                "customLangTitle": "Pro+ Custom Language",
+                "useCustomLang": "Use Custom Language",
+                "usingCustom": "✓ Using Custom",
+                "customLangPlaceholder": "e.g. Vietnamese, Thai, Korean...",
+                "outputResolution": "Output Resolution",
+                "proModelTitle": "Pro Model Selected",
+                "proModelDesc": "Pro model uses more credits and takes longer to process, but provides superior quality results.",
+                "upgradeRequired": "Upgrade Required",
+                "creditsPerPage": "{count, plural, =1 {# credit/page} other {# credits/page}}",
+                "estimate": {
+                    "title": "Estimate",
+                    "creditsLabel": "Estimated credits",
+                    "timeLabel": "Estimated time",
+                    "caption": "Based on {count} selected pages.",
+                    "none": "—",
+                    "minutes": "~{count} min",
+                    "hours": "~{count}h",
+                    "hoursMinutes": "~{hours}h {minutes}m"
+                },
+                "next": "Characters",
+                "cancel": "Cancel",
+                "languages": {
+                    "en": "English",
+                    "zh": "Mandarin Chinese",
+                    "es": "Spanish",
+                    "hi": "Hindi",
+                    "ar": "Arabic",
+                    "bn": "Bengali",
+                    "pt": "Portuguese",
+                    "ru": "Russian",
+                    "ja": "Japanese",
+                    "fr": "French",
+                    "de": "German",
+                    "it": "Italian"
+                },
+                "styles": {
+                    "ANIME": {
+                        "label": "Anime",
+                        "desc": "Vibrant, saturated colors with cel-shading"
+                    },
+                    "REALISTIC": {
+                        "label": "Realistic",
+                        "desc": "Cinematic colors with naturalistic lighting"
+                    },
+                    "SOFT": {
+                        "label": "Soft Pastel",
+                        "desc": "Gentle, dreamy aesthetic with pastel tones"
+                    },
+                    "CUSTOM": {
+                        "label": "Custom",
+                        "desc": "Define your own color style"
+                    }
+                },
+                "resolutions": {
+                    "HD": {
+                        "label": "HD (1080p)",
+                        "desc": "Fast processing, good quality"
+                    },
+                    "HD_PRO": {
+                        "label": "HD Pro (1080p)",
+                        "desc": "Best quality at 1080p"
+                    },
+                    "HD_PLUS": {
+                        "label": "HD+ (1440p)",
+                        "desc": "High resolution output"
+                    },
+                    "FOUR_K": {
+                        "label": "4K (2160p)",
+                        "desc": "Maximum detail"
+                    }
+                }
+            },
+            "review": {
+                "title": "Preview & Launch",
+                "subtitle": "Confirm settings, cost, and time before processing",
+                "insufficientTitle": "Insufficient Credits",
+                "insufficientDesc": "This project requires {required} credits, but you only have {available}.",
+                "getCredits": "Get More Credits",
+                "fewerPages": "Select Fewer Pages",
+                "projectName": "Project Name",
+                "operations": "Operations",
+                "pagesSelected": "Pages Selected",
+                "pagesCount": "{count} pages",
+                "colorStyle": "Color Style",
+                "targetLang": "Target Language",
+                "resolution": "Resolution",
+                "costBreakdown": "Cost Breakdown",
+                "creditsPerPageLabel": "Credits per page:",
+                "pagesSelectedLabel": "Pages selected:",
+                "estimatedTime": "Estimated time:",
+                "totalCost": "Total Cost:",
+                "totalCostValue": "{count} credits",
+                "start": "Start Processing"
+            },
+            "errorPage": "Please select at least one page",
+            "errorCredits": "Insufficient credits. You need {cost} but have {credits}.",
+            "errorCreate": "Failed to create project",
+            "errorUpload": "Failed to upload pages",
+            "back": "Back"
+        },
+        "detail": {
+            "back": "Projects",
+            "pagesCount": "{count} pages",
+            "editor": "Editor",
+            "reader": "Book Reader",
+            "download": "Download",
+            "archiveZip": "Archive ZIP",
+            "documentPdf": "Document PDF",
+            "archiveZipCompleted": "Completed Pages ZIP",
+            "documentPdfCompleted": "Completed Pages PDF",
+            "startProcessing": "Start Processing",
+            "processing": "Processing... ({current}/{total})",
+            "completed": "Completed",
+            "tabs": {
+                "pages": "Pages",
+                "characters": "Colors",
+                "original": "Original",
+                "colorized": "Color",
+                "translated": "Translated",
+                "combined": "Final"
+            },
+            "status": {
+                "PENDING": "Pending",
+                "PROCESSING": "Processing",
+                "COMPLETED": "Completed",
+                "SKIPPED": "Skipped",
+                "FAILED": "Failed",
+                "DRAFT": "Draft"
+            },
+            "selectPage": "Select a page to display",
+            "notFound": "Project not found",
+            "notFoundDesc": "The project you are looking for does not exist or an error occurred.",
+            "backToProjects": "Back to projects",
+            "loading": "Loading project...",
+            "recolorizing": "Re-colorizing pages with updated profiles...",
+            "insufficientCredits": "Insufficient credits. You need {required} but have {available}.",
+            "toast": {
+                "insufficient": "Insufficient credits! Please upgrade or top up.",
+                "preparing": "Preparing {format} download...",
+                "downloadComplete": "Download complete!",
+                "downloadFailed": "Download failed. Please try again.",
+                "recolorFailed": "Failed to re-colorize"
+            }
+        },
+        "editor": {
+            "loading": "Loading editor...",
+            "back": "Back to Project",
+            "download": "Download",
+            "startProcessing": "Start Processing",
+            "pause": "Pause",
+            "resumeProcessing": "Resume Processing",
+            "retryFailed": "Retry Failed Pages",
+            "completed": "Completed",
+            "sidebar": {
+                "pages": "Pages"
+            },
+            "options": {
+                "title": "Page Options",
+                "model": "Model",
+                "rerunSettings": "Rerun Settings",
+                "characterColors": "Character Colors",
+                "regenerate": "Regenerate Base",
+                "delete": "Delete Page"
+            },
+            "canvas": {
+                "versions": "Versions",
+                "restore": "Restore",
+                "currentVersion": "Current Version",
+                "noPage": "Select a page to display",
+                "processing": "Processing active content...",
+                "reprocessing": "Re-processing...",
+                "failed": "Failed to process page",
+                "error": {
+                    "title": "Processing error: {code}"
+                },
+                "compare": "Compare",
+                "noVersions": "No previous versions found",
+                "currentSummary": "Last stable output",
+                "processingSummary": "Processing active content...",
+                "view": {
+                    "original": "Original",
+                    "processed": "Processed",
+                    "split": "Split",
+                    "overlay": "Overlay",
+                    "diff": "Diff",
+                    "compareWith": "Compare with",
+                    "version": "Version {number}",
+                    "versionFallback": "Version",
+                    "current": "Current",
+                    "opacity": "Opacity"
+                },
+                "qa": {
+                    "button": "QA",
+                    "title": "QA Review",
+                    "flags": "{count} flags",
+                    "none": "No QA flags yet.",
+                    "detection": "Detection confidence",
+                    "color": "Color validation",
+                    "text": "Text check",
+                    "language": "Detected language",
+                    "lastCheck": "Last check: {time}",
+                    "status": {
+                        "notRun": "Not run",
+                        "skipped": "Skipped",
+                        "passed": "Passed",
+                        "issues": "Issues found",
+                        "textMissing": "No text detected",
+                        "textDetected": "Text detected"
+                    }
+                },
+                "text": {
+                    "button": "Text",
+                    "title": "Text Layers",
+                    "add": "Add Bubble",
+                    "empty": "No text layers yet.",
+                    "apply": "Apply Text",
+                    "applyHint": "Save text layers to this page",
+                    "saving": "Applying text...",
+                    "saved": "Text applied",
+                    "failed": "Failed to apply text",
+                    "placeholder": "Type translation here...",
+                    "layerLabel": "Bubble {number}",
+                    "fields": {
+                        "text": "Text",
+                        "font": "Font",
+                        "size": "Size",
+                        "lineHeight": "Line",
+                        "align": "Align",
+                        "color": "Text",
+                        "background": "Background",
+                        "x": "X",
+                        "y": "Y",
+                        "width": "W",
+                        "height": "H"
+                    },
+                    "align": {
+                        "left": "Left",
+                        "center": "Center",
+                        "right": "Right"
+                    },
+                    "fonts": {
+                        "sans": "Sans",
+                        "serif": "Serif",
+                        "mono": "Mono"
+                    }
+                }
+            },
+            "modals": {
+                "magic": {
+                    "title": "Magic Fix",
+                    "subtitle": "Describe how AI should fix this page",
+                    "placeholder": "E.g., 'Make the background darker', 'Fix the text in the top bubble', 'Enhance the contrast'...",
+                    "apply": "Applying Magic"
+                },
+                "style": {
+                    "title": "Change Style",
+                    "apply": "Apply Style",
+                    "options": {
+                        "ANIME": "Anime Vibrant",
+                        "REALISTIC": "Cinematic",
+                        "SOFT": "Soft Pastel",
+                        "BW": "B&W Denoise"
+                    }
+                },
+                "settings": {
+                    "title": "Rerun Settings",
+                    "subtitle": "Override settings for this page only",
+                    "style": "Style",
+                    "resolution": "Resolution",
+                    "apply": "Re-run Page",
+                    "customStyleNote": "Custom styles require Pro+"
+                },
+                "colors": {
+                    "title": "Character Palette",
+                    "subtitle": "Adjust hair, eyes, and skin tones",
+                    "applyTitle": "Apply palette updates",
+                    "applyHint": "Re-run pages to propagate color changes",
+                    "applyAll": "Apply to All Pages",
+                    "loadFailed": "Failed to load characters",
+                    "saveFailed": "Failed to save colors",
+                    "empty": "No character profiles found for this project.",
+                    "paletteHint": "Update tones for consistent colorization",
+                    "hair": "Hair",
+                    "eyes": "Eyes",
+                    "skin": "Skin",
+                    "save": "Save",
+                    "saving": "Saving..."
+                },
+                "translate": {
+                    "title": "Translate Page",
+                    "target": "Target Language",
+                    "apply": "Translate Now"
+                },
+                "upgrade": {
+                    "title": "Upgrade to Pro+",
+                    "subtitle": "Unlock the full power of MangaLab AI",
+                    "features": [
+                        "Magic Fix with Custom Prompts",
+                        "Page-by-page Style Control",
+                        "Separate Translate/Colorize Actions",
+                        "Priority Processing Speed"
+                    ],
+                    "later": "Maybe Later",
+                    "cta": "Get Pro+"
+                },
+                "delete": {
+                    "confirm": "Are you sure you want to delete this page? This cannot be undone."
+                }
+            },
+            "toast": {
+                "deleting": "Deleting page...",
+                "deleted": "Page deleted",
+                "deleteFailed": "Failed to delete page",
+                "restoring": "Restoring version...",
+                "restored": "Version restored",
+                "restoreFailed": "Failed to restore version",
+                "starting": "Starting processing...",
+                "started": "Processing started",
+                "paused": "Processing paused",
+                "resumed": "Processing resumed",
+                "retrying": "Retrying failed pages...",
+                "failed": "Regeneration failed",
+                "recolorizing": "Re-colorizing pages with updated palettes...",
+                "recolorStarted": "Re-colorize jobs queued",
+                "recolorFailed": "Failed to re-colorize pages",
+                "recolorNone": "No processed pages to re-colorize yet"
+            }
+        }
+    },
+    "admin": {
+        "title": "Admin Dashboard",
+        "subtitle": "Platform monitoring and security",
+        "back": "Back",
+        "backToDashboard": "Back to dashboard",
+        "accessDenied": "Access Denied",
+        "accessDeniedDesc": "You must be an administrator to access this page",
+        "loading": "Loading admin dashboard...",
+        "unauthorized": "Unauthorized access",
+        "tabs": {
+            "overview": "Overview",
+            "users": "Users ({count})",
+            "blocked": "Blocked Entities ({count})",
+            "logs": "Events"
+        },
+        "stats": {
+            "users": "Users",
+            "newToday": "+{count} today",
+            "projects": "Projects",
+            "blocked": "Blocked Entities",
+            "requests": "Requests (24h)",
+            "success": "{rate}% success"
+        },
+        "security": {
+            "recentEvents": "Recent security events",
+            "noEvents": "No recent security events",
+            "unblock": "Unblock",
+            "unblockConfirm": "Are you sure you want to unblock this entity?",
+            "types": {
+                "SUSPICIOUS_ACTIVITY": "Suspicious Activity",
+                "RATE_LIMIT_EXCEEDED": "Rate Limit Exceeded",
+                "BLOCKED": "Blocked",
+                "UNKNOWN": "Unknown"
+            }
+        },
+        "users": {
+            "search": "Search by email or name...",
+            "count": "{current} of {total} users",
+            "table": {
+                "user": "User",
+                "plan": "Plan",
+                "credits": "Credits",
+                "projects": "Projects",
+                "joined": "Joined",
+                "actions": "Actions"
+            },
+            "actions": {
+                "addCredits": "Add 10 credits",
+                "removeCredits": "Remove 10 credits",
+                "makeAdmin": "Make admin",
+                "removeAdmin": "Remove admin",
+                "ban": "Ban",
+                "banReason": "Ban reason:"
+            },
+            "notFound": "No users found",
+            "pagination": {
+                "previous": "Previous",
+                "next": "Next",
+                "page": "Page {current} of {total}"
+            }
+        },
+        "blocked": {
+            "table": {
+                "type": "Type",
+                "value": "Value",
+                "reason": "Reason",
+                "date": "Date"
+            },
+            "notFound": "No blocked entities found"
+        }
+    },
+    "characters": {
+        "wizard": {
+            "title": "Character Colors",
+            "subtitle": "Define character colors for consistent colorization across all pages.",
+            "addedCount": "Added Characters ({count})",
+            "addMore": "+ Add More",
+            "ultra": {
+                "title": "Ultra Analysis",
+                "accuracy": "95% accuracy",
+                "desc": "AI-powered, multi-source verification"
+            },
+            "orFree": "or use free methods",
+            "recommended": "Recommended",
+            "methods": {
+                "search": {
+                    "label": "Search by Name",
+                    "desc": "Find by anime/manga title"
+                },
+                "images": {
+                    "label": "Reference Images",
+                    "desc": "Upload colored refs"
+                },
+                "text": {
+                    "label": "Text Description",
+                    "desc": "Describe characters"
+                },
+                "manual": {
+                    "label": "Manual Entry",
+                    "desc": "Add one by one"
+                },
+                "library": {
+                    "label": "Library",
+                    "desc": "Reuse saved characters",
+                    "confirm": "Add from Library"
+                }
+            },
+            "back": "Back",
+            "parse": {
+                "title": "Describe Characters",
+                "placeholder": "Example:\nNaruto: blonde spiky hair #FFD700, blue eyes, orange jacket\nSasuke: black hair, dark eyes, blue shirt\nSakura: pink hair, green eyes, red outfit",
+                "button": "Parse Characters",
+                "parsing": "Parsing..."
+            },
+            "skip": "Skip (Auto-detect)",
+            "continue": "Continue"
+        },
+        "form": {
+            "titleAdd": "Add Character",
+            "titleUpdate": "Update Character",
+            "name": "Character Name *",
+            "namePlaceholder": "e.g. Naruto Uzumaki",
+            "description": "Description",
+            "descPlaceholder": "Brief physical description...",
+            "hairColor": "Hair Color *",
+            "eyeColor": "Eye Color *",
+            "skinTone": "Skin Tone *",
+            "outfitPrimary": "Outfit Primary",
+            "features": "Distinguishing Features",
+            "featuresPlaceholder": "e.g. Scar on left cheek, always wears headband",
+            "featuresHint": "Helps distinguish from similar characters (twins, siblings)",
+            "cancel": "Cancel",
+            "save": "Save",
+            "add": "Add Character",
+            "update": "Update",
+            "saving": "Saving...",
+            "errors": {
+                "nameRequired": "Name is required",
+                "invalidHex": "Invalid hex color"
+            }
+        },
+        "card": {
+            "hair": "Hair",
+            "eyes": "Eyes",
+            "skin": "Skin",
+            "outfit": "Outfit",
+            "sources": "Sources",
+            "edit": "Edit",
+            "delete": "Delete"
+        },
+        "search": {
+            "placeholder": "Enter manga/anime name (e.g., Naruto, One Piece)",
+            "button": "Search",
+            "searching": "Searching...",
+            "error": "Failed to search",
+            "artStyle": "Art Style: {style}",
+            "foundCount": "Found {count} characters",
+            "selectTitle": "Select characters to add ({count} selected)",
+            "confirm": "{count, plural, =1 {Add # Character} other {Add # Characters}}",
+            "imageColors": {
+                "label": "Use image-based colors",
+                "hint": "Samples colors from reference images when available (slower, more accurate)."
+            }
+        },
+        "images": {
+            "title": "Upload Reference Images",
+            "subtitle": "Colored screenshots, cover art, anime stills",
+            "count": "{count, plural, =1 {# image} other {# images}}",
+            "extracted": "{count} extracted",
+            "chars": "{count} chars",
+            "error": "Error",
+            "extract": "{count, plural, =1 {Extract Characters from # Image} other {Extract Characters from # Images}}"
+        },
+        "ultraModal": {
+            "title": "Ultra Analysis",
+            "premium": "Premium AI character detection • {cost}",
+            "whatYouGet": "What you get:",
+            "features": [
+                "AI searches anime databases for character info",
+                "Cross-validates colors from multiple sources",
+                "Analyzes your uploaded pages for characters",
+                "Uses Gemini Pro for 95%+ accuracy",
+                "Auto-detects art style for better colorization"
+            ],
+            "mangaName": "Manga/Anime Name",
+            "mangaPlaceholder": "e.g., Naruto, One Piece, Attack on Titan",
+            "description": "Additional Description (optional)",
+            "descPlaceholder": "Any specific characters or details to focus on...",
+            "costInfo": "Cost: {count} credits ({price})",
+            "start": "Start Analysis",
+            "analyzing": "Analyzing...",
+            "complete": "Analysis Complete!",
+            "completeSubtitle": "{count} characters • {confidence}% confidence",
+            "reanalyze": "Re-analyze",
+            "confirm": "Use These Characters",
+            "failed": "Analysis Failed",
+            "tryAgain": "Try Again",
+            "errorInput": "Please provide a manga/anime name or description",
+            "steps": [
+                "Searching anime database...",
+                "Analyzing character colors...",
+                "Processing reference images...",
+                "Cross-validating with AI...",
+                "Merging and deduplicating...",
+                "Finalizing profiles..."
+            ]
+        },
+        "library": {
+            "title": "Character Library",
+            "subtitle": "Reuse profiles across projects and keep them consistent.",
+            "searchPlaceholder": "Search your library...",
+            "empty": "No saved characters yet.",
+            "emptyHint": "Create profiles here or import from projects.",
+            "selectedCount": "{count, plural, =0 {No characters selected} =1 {# character selected} other {# characters selected}}",
+            "cancel": "Cancel",
+            "confirm": "Import",
+            "import": "Import",
+            "importing": "Importing...",
+            "importFailed": "Failed to import characters",
+            "importSkipped": "{count, plural, =1 {Skipped # duplicate} other {Skipped # duplicates}}",
+            "refresh": "Refresh",
+            "add": "Add",
+            "deleteConfirm": "Delete this library character?",
+            "mergeTitle": "Possible duplicates found",
+            "mergeSubtitle": "Review these characters and merge if they represent the same person.",
+            "mergeLabel": "Merge into {name}",
+            "mergeButton": "Merge",
+            "editTitle": "Edit Library Character"
+        }
+    },
+    "diagnostics": {
+        "title": "Diagnostics",
+        "subtitle": "Run a sample page through analysis and colorization to verify your setup.",
+        "error": "Diagnostics failed",
+        "run": {
+            "title": "Run a diagnostics check",
+            "subtitle": "This uses a built-in sample page and tests both analysis and colorization.",
+            "button": "Run Diagnostics",
+            "running": "Running...",
+            "failed": "Diagnostics failed",
+            "success": "Diagnostics completed"
+        },
+        "sample": {
+            "title": "Sample input",
+            "subtitle": "The page used for the diagnostics run.",
+            "alt": "Sample manga page"
+        },
+        "output": {
+            "title": "Colorized output",
+            "subtitle": "Generated by the colorization pipeline.",
+            "alt": "Colorized sample output",
+            "placeholder": "Run diagnostics to generate output."
+        },
+        "analysis": {
+            "title": "Analysis results",
+            "subtitle": "Summary from the analysis step.",
+            "placeholder": "Run diagnostics to see analysis details.",
+            "isMangaPage": "Manga page detected",
+            "isBlankPage": "Blank page",
+            "hasText": "Text detected",
+            "textLanguage": "Text language",
+            "unknown": "Unknown",
+            "confidence": "Confidence",
+            "description": "Description"
+        },
+        "timings": {
+            "title": "Timings",
+            "subtitle": "Approximate time spent in each step.",
+            "analysis": "Analysis time",
+            "colorize": "Colorization time",
+            "notRun": "Not run",
+            "placeholder": "Run diagnostics to view timings."
+        }
+    },
+    "resolutions": {
+        "SD": "SD (1x) — Fast",
+        "HD": "HD (2x) — Recommended",
+        "HD_PLUS": "HD+ (3x) — Pro",
+        "FOUR_K": "4K (4x) — Ultra"
+    },
+    "footer": {
+        "tagline": "Transform black & white manga into vibrant color masterpieces with the power of AI.",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Service",
+        "madeWith": "Made with",
+        "by": "by MangaLab Team"
+    },
+    "legal": {
+        "backToHome": "Back to home",
+        "lastUpdated": "Last updated: {date}",
+        "privacy": {
+            "title": "Privacy Policy",
+            "desc": "Privacy Policy for MangaLab manga translation platform",
+            "s1_title": "1. Introduction",
+            "s1_p1": "MangaLab (\"we\", \"our\", or \"us\") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our manga translation platform.",
+            "s2_title": "2. Information We Collect",
+            "s2_sub1": "Account Information",
+            "s2_sub1_items": [
+                "Name and email address",
+                "Profile picture (if using social login)",
+                "Password (encrypted)"
+            ],
+            "s2_sub2": "Usage Information",
+            "s2_sub2_items": [
+                "Projects and pages you create",
+                "Credit usage and transaction history",
+                "IP address and browser information for security"
+            ],
+            "s2_sub3": "Payment Information",
+            "s2_sub3_p1": "Payment processing is handled by Stripe. We do not store your credit card details. Stripe's privacy policy applies to payment data.",
+            "s3_title": "3. How We Use Your Information",
+            "s3_items": [
+                "To provide and maintain our service",
+                "To process payments and manage subscriptions",
+                "To send service-related notifications",
+                "To detect and prevent fraud or abuse",
+                "To improve our platform and user experience"
+            ],
+            "s4_title": "4. Data Storage and Security",
+            "s4_p1": "Your data is stored securely using industry-standard encryption. We use secure HTTPS connections, encrypted passwords (bcrypt), and implement rate limiting to protect against attacks.",
+            "s5_title": "5. Third-Party Services",
+            "s5_p1": "We use the following third-party services:",
+            "s5_items": [
+                "Stripe - Payment processing",
+                "Google Cloud / Gemini AI - Image processing and translation",
+                "Google OAuth - Social login (optional)",
+                "GitHub OAuth - Social login (optional)",
+                "Resend - Email delivery"
+            ],
+            "s6_title": "6. Your Rights",
+            "s6_p1": "You have the right to:",
+            "s6_items": [
+                "Access your personal data",
+                "Correct inaccurate data",
+                "Delete your account and associated data",
+                "Export your data",
+                "Opt out of marketing communications"
+            ],
+            "s7_title": "7. Cookies",
+            "s7_p1": "We use essential cookies for authentication and session management. No tracking cookies are used without your consent.",
+            "s8_title": "8. Children's Privacy",
+            "s8_p1": "Our service is not intended for users under 13 years of age. We do not knowingly collect personal information from children.",
+            "s9_title": "9. Changes to This Policy",
+            "s9_p1": "We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new policy on this page and updating the \"Last updated\" date.",
+            "s10_title": "10. Contact Us",
+            "s10_p1": "If you have questions about this Privacy Policy, please contact us at:"
+        },
+        "terms": {
+            "title": "Terms of Service",
+            "desc": "Terms of Service for MangaLab manga translation platform",
+            "s1_title": "1. Acceptance of Terms",
+            "s1_p1": "By accessing or using MangaLab (\"the Service\"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Service.",
+            "s2_title": "2. Description of Service",
+            "s2_p1": "MangaLab is a platform that uses AI technology to assist with manga translation and text editing. The Service includes:",
+            "s2_items": [
+                "AI-powered text detection and translation",
+                "Image text removal and replacement",
+                "Project management for manga pages",
+                "Credit-based and subscription payment models"
+            ],
+            "s3_title": "3. Account Registration",
+            "s3_p1": "To use certain features, you must create an account. You agree to:",
+            "s3_items": [
+                "Provide accurate and complete information",
+                "Maintain the security of your account credentials",
+                "Notify us immediately of any unauthorized access",
+                "Be responsible for all activities under your account"
+            ],
+            "s4_title": "4. Payments and Subscriptions",
+            "s4_sub1": "Credits",
+            "s4_sub1_p1": "Credits are used to process manga pages. Credits are non-refundable once used. Unused credits do not expire.",
+            "s4_sub2": "Subscriptions",
+            "s4_sub2_p1": "Subscriptions renew automatically unless canceled. You can cancel anytime from your billing settings. Refunds are handled on a case-by-case basis.",
+            "s4_sub3": "Payment Processing",
+            "s4_sub3_p1": "All payments are processed securely by Stripe. By making a purchase, you agree to Stripe's terms of service.",
+            "s5_title": "5. Acceptable Use",
+            "s5_p1": "You agree NOT to:",
+            "s5_items": [
+                "Upload content you do not have rights to use",
+                "Use the Service for illegal purposes",
+                "Attempt to circumvent security measures",
+                "Share account credentials with others",
+                "Use automated tools to abuse the Service",
+                "Upload malicious files or content"
+            ],
+            "s6_title": "6. Intellectual Property",
+            "s6_p1": "You retain ownership of content you upload. By using the Service, you grant us a limited license to process your content for the purpose of providing the Service. We do not claim ownership of your translated manga.",
+            "s7_title": "7. AI-Generated Content",
+            "s7_p1": "Translations and text processing are performed by AI. While we strive for accuracy, we do not guarantee the quality or correctness of AI-generated content. You are responsible for reviewing and editing translations.",
+            "s8_title": "8. Limitation of Liability",
+            "s8_p1": "The Service is provided \"as is\" without warranties. We are not liable for:",
+            "s8_items": [
+                "Errors or inaccuracies in translations",
+                "Service interruptions or downtime",
+                "Loss of data or content",
+                "Indirect or consequential damages"
+            ],
+            "s9_title": "9. Account Termination",
+            "s9_p1": "We reserve the right to suspend or terminate accounts that violate these terms. You may delete your account at any time from your profile settings.",
+            "s10_title": "10. Changes to Terms",
+            "s10_p1": "We may modify these terms at any time. Continued use of the Service after changes constitutes acceptance of the new terms.",
+            "s11_title": "11. Governing Law",
+            "s11_p1": "These terms are governed by applicable laws. Any disputes shall be resolved through appropriate legal channels.",
+            "s12_title": "12. Contact",
+            "s12_p1": "For questions about these Terms, contact us at:"
+        }
+    },
+    "contact": {
+        "badge": "Get in Touch",
+        "title": "Contact Us",
+        "subtitle": "Have a question, suggestion, or need help? We'd love to hear from you. Fill out the form below and we'll respond as soon as possible.",
+        "success": {
+            "title": "Message Sent!",
+            "subtitle": "Thank you for reaching out. We'll get back to you as soon as possible.",
+            "button": "Send Another Message"
+        },
+        "info": {
+            "emailTitle": "Email Us",
+            "emailDesc": "For general inquiries and support",
+            "featureTitle": "Feature Requests",
+            "featureDesc": "Share your ideas for new features and improvements. We're always looking to make MangaLab better!"
+        },
+        "tips": {
+            "title": "Quick Tips",
+            "item1": "Include your account email for faster support",
+            "item2": "For bugs, describe steps to reproduce",
+            "item3": "We typically respond within 24-48 hours"
+        },
+        "form": {
+            "name": "Your Name",
+            "email": "Email Address",
+            "subject": "Subject",
+            "message": "Message",
+            "placeholderName": "John Doe",
+            "placeholderEmail": "you@example.com",
+            "placeholderMessage": "Tell us what's on your mind...",
+            "send": "Send Message",
+            "sending": "Sending...",
+            "privacyNotice": "By submitting this form, you agree to our privacy policy. We'll never share your information.",
+            "errorGeneric": "Something went wrong",
+            "errorSend": "Failed to send message"
+        },
+        "subjects": {
+            "select": "Select a subject",
+            "general": "General Inquiry",
+            "support": "Technical Support",
+            "billing": "Billing Question",
+            "feature": "Feature Request",
+            "bug": "Bug Report",
+            "partnership": "Partnership",
+            "other": "Other"
+        }
+    },
+    "profile": {
+        "title": "My Profile",
+        "subtitle": "Manage your information and view your statistics",
+        "settings": "Settings",
+        "upgrade": "Upgrade",
+        "memberSince": "Member since",
+        "accountAge": "{count} days",
+        "loading": "Loading profile...",
+        "badges": {
+            "veteran": "Veteran",
+            "faithful": "Faithful",
+            "active": "Active",
+            "new": "New"
+        },
+        "stats": {
+            "creditsRemaining": "Credits Remaining",
+            "projectsCreated": "Projects Created",
+            "pagesProcessed": "Pages Processed",
+            "creditsUsed": "Credits Used (30d)",
+            "projects": "Projects"
+        },
+        "usage": {
+            "title": "Usage by Action",
+            "totalConsumption": "Total consumption",
+            "count": "{count} times",
+            "noActivity": "No recent activity",
+            "actions": {
+                "colorize": "Colorization",
+                "translate": "Translation",
+                "analyze": "Analysis",
+                "process": "Processing"
+            }
+        },
+        "projectStatus": {
+            "title": "Project Status",
+            "noProjects": "No projects created",
+            "createBtn": "Create a project"
+        }
+    },
+    "reader": {
+        "pageIndicator": "Page {current} / {total}",
+        "bookMode": "Book Mode",
+        "singlePage": "Single Page",
+        "scrollMode": "Webtoon/Scroll",
+        "exit": "Exit Reader",
+        "direction": "Reading Direction",
+        "help": "Help",
+        "keyboard": "Keyboard: Arrows, Space",
+        "loading": "Loading project...",
+        "fullscreen": "Fullscreen",
+        "ltr": "LTR",
+        "rtl": "RTL"
+    }
+}

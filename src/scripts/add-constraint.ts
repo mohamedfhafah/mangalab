@@ -16,9 +16,10 @@ async function main() {
     `;
         console.log('✅ Constraint successfully applied!');
     } catch (error) {
-        if ((error as any).message?.includes('already exists')) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('already exists')) {
             console.log('⚠️ Constraint already exists. Skipping.');
-        } else if ((error as any).message?.includes('check constraint "credits_min_value" is violated')) {
+        } else if (message.includes('check constraint "credits_min_value" is violated')) {
             console.error('❌ FAILED: Existing data violates the constraint (users with < -1 credits).');
             console.error('   Please fix negative balances manually before applying constraint.');
         } else {

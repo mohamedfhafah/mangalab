@@ -1,0 +1,269 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Button, Input } from '@/components/ui';
+import { Sparkles, X, CheckCircle2, AlertCircle, Diamond } from 'lucide-react';
+import { CharacterCard, CharacterProfileData } from './CharacterCard';
+import { useTranslations } from 'next-intl';
+
+interface UltraAnalysisModalProps {
+    projectId: string;
+    onComplete: (profiles: CharacterProfileData[]) => void;
+    onCancel: () => void;
+}
+
+type AnalysisStep = 'input' | 'analyzing' | 'results' | 'error';
+
+export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAnalysisModalProps) {
+    const t = useTranslations('characters.ultraModal');
+    const [step, setStep] = useState<AnalysisStep>('input');
+    const [mangaName, setMangaName] = useState('');
+    const [textDescription, setTextDescription] = useState('');
+    const [profiles, setProfiles] = useState<CharacterProfileData[]>([]);
+    const [artStyle, setArtStyle] = useState('');
+    const [confidence, setConfidence] = useState(0);
+    const [error, setError] = useState('');
+    const [progress, setProgress] = useState('');
+
+    const handleAnalyze = async () => {
+        if (!mangaName.trim() && !textDescription.trim()) {
+            setError(t('errorInput'));
+            return;
+        }
+
+        setStep('analyzing');
+        setError('');
+
+        const steps = [
+            t('steps.0'),
+            t('steps.1'),
+            t('steps.2'),
+            t('steps.3'),
+            t('steps.4'),
+            t('steps.5'),
+        ];
+
+        let currentStep = 0;
+        const progressInterval = setInterval(() => {
+            if (currentStep < steps.length) {
+                setProgress(steps[currentStep]);
+                currentStep++;
+            }
+        }, 1500);
+
+        try {
+            const response = await fetch(`/api/projects/${projectId}/characters/ultra-analysis`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mangaName: mangaName.trim() || undefined,
+                    textDescription: textDescription.trim() || undefined,
+                }),
+            });
+
+            clearInterval(progressInterval);
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || t('errorInput'));
+            }
+
+            const parsedProfiles = Array.isArray(data.profiles) ? (data.profiles as CharacterProfileData[]) : [];
+            setProfiles(parsedProfiles.map((p, i) => ({
+                ...p,
+                id: p.id || `ultra-${Date.now()}-${i}`
+            })));
+            setArtStyle(data.artStyle || '');
+            setConfidence(data.confidence || 0.9);
+            setStep('results');
+        } catch (err) {
+            clearInterval(progressInterval);
+            setError(err instanceof Error ? err.message : t('errorInput'));
+            setStep('error');
+        }
+    };
+
+    const handleConfirm = () => {
+        onComplete(profiles);
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-2xl bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
+                {/* Header */}
+                <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-gradient-to-r from-purple-500/10 via-pink-500/10 to-amber-500/10">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+                            <Diamond className="w-5 h-5 text-white" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-semibold text-foreground">💎 {t('title')}</h2>
+                            <p className="text-xs text-muted-foreground">{t('premium', { cost: '$1.00' })}</p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={onCancel}
+                        className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                        <X size={20} />
+                    </button>
+                </div>
+
+                {/* Content */}
+                <div className="p-6">
+                    {step === 'input' && (
+                        <div className="space-y-6">
+                            <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/5 via-pink-500/5 to-amber-500/5 border border-primary/20">
+                                <h3 className="font-medium text-foreground mb-2">{t('whatYouGet')}</h3>
+                                <ul className="text-sm text-muted-foreground space-y-1">
+                                    {['0', '1', '2', '3', '4'].map(key => (
+                                        <li key={key}>✓ {t(`features.${key}`)}</li>
+                                    ))}
+                                </ul>
+                            </div>
+
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-foreground">
+                                        {t('mangaName')}
+                                    </label>
+                                    <Input
+                                        value={mangaName}
+                                        onChange={(e) => setMangaName(e.target.value)}
+                                        placeholder={t('mangaPlaceholder')}
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-foreground">
+                                        {t('description')}
+                                    </label>
+                                    <textarea
+                                        value={textDescription}
+                                        onChange={(e) => setTextDescription(e.target.value)}
+                                        placeholder={t('descPlaceholder')}
+                                        className="w-full h-20 px-3 py-2 bg-input border border-border rounded-lg text-sm resize-none"
+                                    />
+                                </div>
+                            </div>
+
+                            {error && (
+                                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-2">
+                                    <AlertCircle size={16} />
+                                    {error}
+                                </div>
+                            )}
+
+                            <div className="flex justify-between items-center pt-4 border-t border-border">
+                                <p className="text-sm text-muted-foreground">
+                                    {t('costInfo', { count: 100, price: '$1.00' })}
+                                </p>
+                                <div className="flex gap-3">
+                                    <Button variant="ghost" onClick={onCancel}>
+                                        {useTranslations('projects.new.upload')('cancel')}
+                                    </Button>
+                                    <Button
+                                        variant="cosmic"
+                                        onClick={handleAnalyze}
+                                        className="bg-gradient-to-r from-purple-500 to-pink-500 border-0"
+                                    >
+                                        <Sparkles className="w-4 h-4 mr-2" />
+                                        {t('start')}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'analyzing' && (
+                        <div className="py-12 text-center space-y-6">
+                            <div className="relative w-20 h-20 mx-auto">
+                                <div className="absolute inset-0 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 animate-spin" style={{ animationDuration: '3s' }} />
+                                <div className="absolute inset-1 rounded-full bg-card flex items-center justify-center">
+                                    <Sparkles className="w-8 h-8 text-primary animate-pulse" />
+                                </div>
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-semibold text-foreground">{t('analyzing')}</h3>
+                                <p className="text-sm text-muted-foreground mt-2 animate-pulse">{progress}</p>
+                            </div>
+                            <div className="flex justify-center gap-1">
+                                {[0, 1, 2, 3, 4].map((i) => (
+                                    <div
+                                        key={i}
+                                        className="w-2 h-2 rounded-full bg-primary animate-bounce"
+                                        style={{ animationDelay: `${i * 0.1}s` }}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'results' && (
+                        <div className="space-y-6">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
+                                        <CheckCircle2 className="w-5 h-5 text-green-500" />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-semibold text-foreground">{t('complete')}</h3>
+                                        <p className="text-xs text-muted-foreground">
+                                            {t('completeSubtitle', {
+                                                count: profiles.length,
+                                                confidence: Math.round(confidence * 100)
+                                            })}
+                                        </p>
+                                    </div>
+                                </div>
+                                {artStyle && (
+                                    <div className="px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                                        {artStyle}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="grid gap-3 max-h-64 overflow-y-auto p-1">
+                                {profiles.map((profile) => (
+                                    <CharacterCard key={profile.id} character={profile} compact />
+                                ))}
+                            </div>
+
+                            <div className="flex justify-end gap-3 pt-4 border-t border-border">
+                                <Button variant="ghost" onClick={() => setStep('input')}>
+                                    {t('reanalyze')}
+                                </Button>
+                                <Button variant="cosmic" onClick={handleConfirm}>
+                                    {t('confirm')}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'error' && (
+                        <div className="py-12 text-center space-y-6">
+                            <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
+                                <AlertCircle className="w-8 h-8 text-destructive" />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-semibold text-foreground">{t('failed')}</h3>
+                                <p className="text-sm text-muted-foreground mt-2">{error}</p>
+                            </div>
+                            <div className="flex justify-center gap-3">
+                                <Button variant="ghost" onClick={onCancel}>
+                                    {useTranslations('projects.new.upload')('cancel')}
+                                </Button>
+                                <Button variant="outline" onClick={() => setStep('input')}>
+                                    {t('tryAgain')}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default UltraAnalysisModal;

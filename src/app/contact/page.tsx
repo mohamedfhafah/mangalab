@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import { Button, Card } from '@/components/ui';
 import { Send, Mail, MessageSquare, User, Sparkles, CheckCircle, AlertCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 export default function ContactPage() {
+    const t = useTranslations('contact');
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -33,27 +35,27 @@ export default function ContactPage() {
 
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.error || 'Failed to send message');
+                throw new Error(data.error || t('form.errorSend'));
             }
 
             setSubmitted(true);
             setFormData({ name: '', email: '', subject: '', message: '' });
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Something went wrong');
+            setError(err instanceof Error ? err.message : t('form.errorGeneric'));
         } finally {
             setIsSubmitting(false);
         }
     };
 
     const subjects = [
-        { value: '', label: 'Select a subject' },
-        { value: 'general', label: 'General Inquiry' },
-        { value: 'support', label: 'Technical Support' },
-        { value: 'billing', label: 'Billing Question' },
-        { value: 'feature', label: 'Feature Request' },
-        { value: 'bug', label: 'Bug Report' },
-        { value: 'partnership', label: 'Partnership' },
-        { value: 'other', label: 'Other' },
+        { value: '', label: t('subjects.select') },
+        { value: 'general', label: t('subjects.general') },
+        { value: 'support', label: t('subjects.support') },
+        { value: 'billing', label: t('subjects.billing') },
+        { value: 'feature', label: t('subjects.feature') },
+        { value: 'bug', label: t('subjects.bug') },
+        { value: 'partnership', label: t('subjects.partnership') },
+        { value: 'other', label: t('subjects.other') },
     ];
 
     if (submitted) {
@@ -64,9 +66,9 @@ export default function ContactPage() {
                         <CheckCircle className="w-10 h-10 text-green-500" />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-bold text-foreground mb-2">Message Sent!</h2>
+                        <h2 className="text-2xl font-bold text-foreground mb-2">{t('success.title')}</h2>
                         <p className="text-muted-foreground">
-                            Thank you for reaching out. We'll get back to you as soon as possible.
+                            {t('success.subtitle')}
                         </p>
                     </div>
                     <Button
@@ -74,7 +76,7 @@ export default function ContactPage() {
                         onClick={() => setSubmitted(false)}
                         className="mt-4"
                     >
-                        Send Another Message
+                        {t('success.button')}
                     </Button>
                 </Card>
             </div>
@@ -87,14 +89,13 @@ export default function ContactPage() {
             <div className="text-center mb-12 space-y-4">
                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/20 rounded-full text-primary text-sm font-medium mb-4">
                     <MessageSquare size={16} />
-                    Get in Touch
+                    {t('badge')}
                 </div>
                 <h1 className="text-4xl md:text-5xl font-bold font-display bg-gradient-to-r from-foreground via-foreground to-foreground/60 bg-clip-text text-transparent">
-                    Contact Us
+                    {t('title')}
                 </h1>
                 <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-                    Have a question, suggestion, or need help? We'd love to hear from you.
-                    Fill out the form below and we'll respond as soon as possible.
+                    {t('subtitle')}
                 </p>
             </div>
 
@@ -107,12 +108,12 @@ export default function ContactPage() {
                                 <Mail size={24} />
                             </div>
                             <div>
-                                <h3 className="font-semibold text-foreground mb-1">Email Us</h3>
+                                <h3 className="font-semibold text-foreground mb-1">{t('info.emailTitle')}</h3>
                                 <p className="text-muted-foreground text-sm mb-2">
-                                    For general inquiries and support
+                                    {t('info.emailDesc')}
                                 </p>
-                                <a href="mailto:support@mangalab.ai" className="text-primary hover:underline text-sm font-medium">
-                                    support@mangalab.ai
+                                <a href="mailto:support@mangalab.dev" className="text-primary hover:underline text-sm font-medium">
+                                    support@mangalab.dev
                                 </a>
                             </div>
                         </div>
@@ -124,9 +125,9 @@ export default function ContactPage() {
                                 <Sparkles size={24} />
                             </div>
                             <div>
-                                <h3 className="font-semibold text-foreground mb-1">Feature Requests</h3>
+                                <h3 className="font-semibold text-foreground mb-1">{t('info.featureTitle')}</h3>
                                 <p className="text-muted-foreground text-sm">
-                                    Share your ideas for new features and improvements. We're always looking to make MangaLab better!
+                                    {t('info.featureDesc')}
                                 </p>
                             </div>
                         </div>
@@ -134,20 +135,20 @@ export default function ContactPage() {
 
                     <Card className="p-6 bg-gradient-to-br from-primary/5 to-purple-500/5 border-primary/20">
                         <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
-                            <span className="text-xl">⚡</span> Quick Tips
+                            <span className="text-xl">⚡</span> {t('tips.title')}
                         </h3>
                         <ul className="text-sm text-muted-foreground space-y-2">
                             <li className="flex items-start gap-2">
                                 <span className="text-primary">•</span>
-                                Include your account email for faster support
+                                {t('tips.item1')}
                             </li>
                             <li className="flex items-start gap-2">
                                 <span className="text-primary">•</span>
-                                For bugs, describe steps to reproduce
+                                {t('tips.item2')}
                             </li>
                             <li className="flex items-start gap-2">
                                 <span className="text-primary">•</span>
-                                We typically respond within 24-48 hours
+                                {t('tips.item3')}
                             </li>
                         </ul>
                     </Card>
@@ -168,7 +169,7 @@ export default function ContactPage() {
                             <div className="space-y-2">
                                 <label className="text-sm font-medium text-foreground flex items-center gap-2">
                                     <User size={14} className="text-muted-foreground" />
-                                    Your Name
+                                    {t('form.name')}
                                 </label>
                                 <input
                                     type="text"
@@ -176,7 +177,7 @@ export default function ContactPage() {
                                     value={formData.name}
                                     onChange={handleChange}
                                     required
-                                    placeholder="John Doe"
+                                    placeholder={t('form.placeholderName')}
                                     className="w-full px-4 py-3 bg-background border border-border rounded-xl text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent transition-all"
                                 />
                             </div>
@@ -185,7 +186,7 @@ export default function ContactPage() {
                             <div className="space-y-2">
                                 <label className="text-sm font-medium text-foreground flex items-center gap-2">
                                     <Mail size={14} className="text-muted-foreground" />
-                                    Email Address
+                                    {t('form.email')}
                                 </label>
                                 <input
                                     type="email"
@@ -193,7 +194,7 @@ export default function ContactPage() {
                                     value={formData.email}
                                     onChange={handleChange}
                                     required
-                                    placeholder="you@example.com"
+                                    placeholder={t('form.placeholderEmail')}
                                     className="w-full px-4 py-3 bg-background border border-border rounded-xl text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent transition-all"
                                 />
                             </div>
@@ -203,7 +204,7 @@ export default function ContactPage() {
                         <div className="space-y-2">
                             <label className="text-sm font-medium text-foreground flex items-center gap-2">
                                 <MessageSquare size={14} className="text-muted-foreground" />
-                                Subject
+                                {t('form.subject')}
                             </label>
                             <select
                                 name="subject"
@@ -223,7 +224,7 @@ export default function ContactPage() {
                         {/* Message */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium text-foreground">
-                                Message
+                                {t('form.message')}
                             </label>
                             <textarea
                                 name="message"
@@ -231,7 +232,7 @@ export default function ContactPage() {
                                 onChange={handleChange}
                                 required
                                 rows={6}
-                                placeholder="Tell us what's on your mind..."
+                                placeholder={t('form.placeholderMessage')}
                                 className="w-full px-4 py-3 bg-background border border-border rounded-xl text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent transition-all resize-none"
                             />
                         </div>
@@ -245,11 +246,11 @@ export default function ContactPage() {
                             isLoading={isSubmitting}
                             icon={Send}
                         >
-                            {isSubmitting ? 'Sending...' : 'Send Message'}
+                            {isSubmitting ? t('form.sending') : t('form.send')}
                         </Button>
 
                         <p className="text-xs text-muted-foreground text-center">
-                            By submitting this form, you agree to our privacy policy. We'll never share your information.
+                            {t('form.privacyNotice')}
                         </p>
                     </form>
                 </Card>

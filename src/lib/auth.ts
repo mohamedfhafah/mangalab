@@ -6,7 +6,7 @@ import Google from 'next-auth/providers/google';
 import GitHub from 'next-auth/providers/github';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
-import type { Plan } from '@prisma/client';
+import { authConfig } from './auth.config';
 
 // Password validation regex
 // At least 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char
@@ -23,17 +23,10 @@ export async function verifyPassword(password: string, hashedPassword: string): 
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+    ...authConfig,
     // PrismaAdapter types are compatible but TypeScript needs explicit assertion
     // due to minor version differences between @auth/prisma-adapter and next-auth
     adapter: PrismaAdapter(prisma) as unknown as typeof PrismaAdapter extends (client: unknown) => infer R ? R : never,
-    session: {
-        strategy: 'jwt',
-        maxAge: 30 * 24 * 60 * 60, // 30 days
-    },
-    pages: {
-        signIn: '/login',
-        error: '/login',
-    },
     providers: [
         Google({
             clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -89,6 +82,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }),
     ],
     callbacks: {
+        ...authConfig.callbacks,
         async jwt({ token, user, trigger, session }) {
             // Initial login - populate token with user data
             if (user) {
@@ -153,16 +147,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             }
 
             return token;
-        },
-        async session({ session, token }) {
-            if (token && session.user) {
-                session.user.id = token.id as string;
-                session.user.plan = token.plan as Plan;
-                session.user.credits = token.credits as number;
-                session.user.isUnlimited = token.isUnlimited as boolean;
-                session.user.isAdmin = token.isAdmin as boolean;
-            }
-            return session;
         },
     },
     events: {

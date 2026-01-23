@@ -49,6 +49,7 @@ model User {
   accounts      Account[]
   sessions      Session[]
   projects      Project[]
+  characterLibrary CharacterLibraryEntry[]
   usageLogs     UsageLog[]
   notifications Notification[]
   
@@ -160,8 +161,19 @@ model Project {
   // Relations
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   pages       Page[]
+  characterProfiles CharacterProfile[]
+  references        ProjectReference[]
+  processingJobs    ProcessingJob[]
   
   @@index([userId])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
 }
 
 // AI Model selection
@@ -190,6 +202,26 @@ enum Resolution {
   HD          // 1080p - Free & Pro
   HD_PLUS     // 1440p - Pro+ only
   FOUR_K      // 4K - Pro+ only
+}
+
+model ProcessingJob {
+  id             String    @id @default(cuid())
+  projectId      String
+  status         JobStatus @default(QUEUED)
+  totalPages     Int
+  processedPages Int       @default(0)
+  failedPages    Int       @default(0)
+  metadata       Json?
+  lastError      String?
+  lastErrorCode  String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
 }
 
 model Page {
@@ -231,6 +263,88 @@ enum PageStatus {
   COMPLETED
   SKIPPED
   FAILED
+}
+
+// ============ CHARACTER PROFILES (Color Consistency) ============
+
+model CharacterProfile {
+  id          String   @id @default(cuid())
+  projectId   String
+  
+  // Character identity
+  name        String
+  description String?  // "Spiky blonde hair, whisker marks on cheeks"
+  
+  // Core colors (hex codes)
+  hairColor   String   // e.g. "#FFD700"
+  eyeColor    String   // e.g. "#3B82F6"
+  skinTone    String   // e.g. "#FDE68A"
+  
+  // Multiple outfits support
+  outfits     Json     // [{ name: "Default", primary: "#FF6B00", secondary: "#1E3A8A" }]
+  
+  // Distinguishing features for similar characters (twins, etc.)
+  features    String?  // "Scar on left cheek", "Always wears green ribbon"
+  
+  // Reference image (cropped face for visual matching)
+  referenceImageUrl String?
+  sources     Json?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model CharacterLibraryEntry {
+  id          String   @id @default(cuid())
+  userId      String
+
+  // Character identity
+  name        String
+  description String?
+
+  // Core colors (hex codes)
+  hairColor   String
+  eyeColor    String
+  skinTone    String
+
+  outfits     Json
+  features    String?
+  referenceImageUrl String?
+  sources     Json?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ProjectReference {
+  id          String   @id @default(cuid())
+  projectId   String
+  
+  // Reference image
+  imageUrl    String
+  label       String?  // "Cover art", "Anime screenshot", "Official art"
+  
+  // Cached extraction results
+  extractedData Json?  // Cached character data from this image
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  @@index([projectId])
 }
 
 // ============ SECURITY & ABUSE PREVENTION ============

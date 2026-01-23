@@ -4,9 +4,11 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { createLogger } from '@/lib/logger';
 
 // Lazy-initialized Gemini client
 let genAI: GoogleGenerativeAI | null = null;
+const logger = createLogger('analysis');
 
 function getGenAI(): GoogleGenerativeAI {
     if (!genAI) {
@@ -33,7 +35,7 @@ export interface PageAnalysisResult {
  * Analyze a manga page using Gemini Vision
  */
 export async function analyzePage(imageBase64: string): Promise<PageAnalysisResult> {
-    const model = getGenAI().getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+    const model = getGenAI().getGenerativeModel({ model: 'gemini-3-flash-preview' });
 
     const prompt = `Analyze this image and respond in JSON format only with these fields:
 {
@@ -69,7 +71,7 @@ Only respond with the JSON object, no other text.`;
         const analysis = JSON.parse(jsonMatch[0]) as PageAnalysisResult;
         return analysis;
     } catch (error) {
-        console.error('Page analysis error:', error);
+        logger.error('Page analysis error', error);
         // Return default values on error
         return {
             isBlankPage: false,

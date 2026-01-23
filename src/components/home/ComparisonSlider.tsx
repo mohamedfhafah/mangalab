@@ -16,6 +16,7 @@ export function ComparisonSlider({ beforeImage, afterImage, alt, className }: Co
     const [sliderPosition, setSliderPosition] = useState(50);
     const [isDragging, setIsDragging] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    const isRemote = beforeImage.startsWith('http') || afterImage.startsWith('http');
 
     const handleMove = (event: React.MouseEvent | React.TouchEvent | PointerEvent) => {
         if (!containerRef.current) return;
@@ -83,6 +84,8 @@ export function ComparisonSlider({ beforeImage, afterImage, alt, className }: Co
                     fill
                     className="object-cover object-center"
                     priority
+                    sizes="100vw"
+                    unoptimized={isRemote}
                 />
                 <div className="absolute top-6 right-6 px-4 py-1.5 bg-black/60 backdrop-blur-md text-white text-xs font-bold uppercase tracking-widest rounded-full pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                     After
@@ -100,6 +103,8 @@ export function ComparisonSlider({ beforeImage, afterImage, alt, className }: Co
                     fill
                     className="object-cover object-center grayscale contrast-110"
                     priority
+                    sizes="100vw"
+                    unoptimized={isRemote}
                 />
                 <div className="absolute top-6 left-6 px-4 py-1.5 bg-black/60 backdrop-blur-md text-white text-xs font-bold uppercase tracking-widest rounded-full pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                     Before

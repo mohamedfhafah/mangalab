@@ -1,5 +1,20 @@
 import { prisma } from '@/lib/prisma';
 import { NotificationType, NotificationPriority, Notification, Prisma } from '@prisma/client';
+import { Resend } from 'resend';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('notifications');
+const EMAIL_FROM = process.env.EMAIL_FROM || 'MangaLab <noreply@mangalab.dev>';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+let resend: Resend | null = null;
+
+function getResendClient(): Resend | null {
+    if (!process.env.RESEND_API_KEY) return null;
+    if (!resend) {
+        resend = new Resend(process.env.RESEND_API_KEY);
+    }
+    return resend;
+}
 
 // ============ TYPES ============
 
@@ -318,26 +333,59 @@ export async function sendWelcomeNotification(userId: string, userName: string):
  */
 async function sendEmailNotification(notification: Notification): Promise<boolean> {
     try {
+        const resendClient = getResendClient();
+        if (!resendClient) {
+            logger.warn('RESEND_API_KEY not configured; skipping notification email', {
+                notificationId: notification.id,
+            });
+            return false;
+        }
+
         // Get user email
         const user = await prisma.user.findUnique({
             where: { id: notification.userId },
             select: { email: true, name: true },
         });
 
-        if (!user?.email) return false;
+        if (!user?.email) {
+            logger.warn('Missing user email for notification', {
+                notificationId: notification.id,
+                userId: notification.userId,
+            });
+            return false;
+        }
 
-        // TODO: Implement actual email sending with Resend/SendGrid
-        // For now, just mark as sent and log
-        console.log(`[EMAIL] Would send to ${user.email}: ${notification.title}`);
+        const actionUrl = notification.actionUrl
+            ? `${APP_URL}${notification.actionUrl}`
+            : null;
+
+        const html = `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111827;">
+  <h2 style="margin: 0 0 12px;">${notification.title}</h2>
+  <p style="margin: 0 0 16px;">${notification.message}</p>
+  ${actionUrl ? `<a href="${actionUrl}" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px;">View</a>` : ''}
+</div>`;
+
+        const result = await resendClient.emails.send({
+            from: EMAIL_FROM,
+            to: user.email,
+            subject: notification.title,
+            html,
+        });
 
         await prisma.notification.update({
             where: { id: notification.id },
             data: { emailSent: true },
         });
 
+        logger.info('Notification email sent', {
+            notificationId: notification.id,
+            resendId: result?.data?.id,
+        });
+
         return true;
     } catch (error) {
-        console.error('Failed to send email notification:', error);
+        logger.error('Failed to send email notification', error);
         return false;
     }
 }
@@ -409,10 +457,10 @@ export function unregisterSSEConnection(userId: string, controller: ReadableStre
  */
 export function pushToSSE(userId: string, notification: Notification): void {
     const connections = activeConnections.get(userId) || [];
-    console.log(`[SSE] Pushing notification to ${connections.length} connections for user ${userId}`);
+    logger.debug(`[SSE] Pushing notification to ${connections.length} connections for user ${userId}`);
 
     if (connections.length === 0) {
-        console.log(`[SSE] No active connections for user ${userId} - notification will appear on next page load`);
+        logger.debug(`[SSE] No active connections for user ${userId} - notification will appear on next page load`);
         return;
     }
 
@@ -422,10 +470,10 @@ export function pushToSSE(userId: string, notification: Notification): void {
     for (const controller of connections) {
         try {
             controller.enqueue(encoder.encode(data));
-            console.log(`[SSE] Successfully pushed notification to client`);
+            logger.debug('[SSE] Successfully pushed notification to client');
         } catch (error) {
             // Connection closed, will be cleaned up
-            console.error('[SSE] Push error:', error);
+            logger.error('[SSE] Push error', error);
         }
     }
 }

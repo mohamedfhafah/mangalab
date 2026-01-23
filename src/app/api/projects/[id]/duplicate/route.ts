@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('project-duplicate');
 
 // POST /api/projects/[id]/duplicate - Duplicate a project
 export async function POST(
@@ -77,11 +80,10 @@ export async function POST(
             },
         });
     } catch (error) {
-        console.error('Duplicate project error:', error);
+        logger.error('Duplicate project error', error);
         return NextResponse.json(
             { error: 'Failed to duplicate project' },
             { status: 500 }
         );
     }
 }
-

@@ -8,6 +8,10 @@ import {
     ArrowLeft, ArrowRight, HelpCircle, Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+import { useTranslations } from 'next-intl';
+
+const logger = createLogger('read-page');
 
 type ReadingMode = 'book' | 'scroll' | 'single';
 type ReadingDirection = 'ltr' | 'rtl';
@@ -30,6 +34,7 @@ interface Project {
 }
 
 export default function ReadPage() {
+    const t = useTranslations('reader');
     const params = useParams();
     const router = useRouter();
     const containerRef = useRef<HTMLDivElement>(null);
@@ -53,7 +58,7 @@ export default function ReadPage() {
                     setProject(data.project);
                 }
             } catch (error) {
-                console.error('Failed to fetch project:', error);
+                logger.error('Failed to fetch project', error);
             } finally {
                 setIsLoading(false);
             }
@@ -155,7 +160,10 @@ export default function ReadPage() {
 
     if (isLoading) return (
         <div className="min-h-screen bg-black flex items-center justify-center">
-            <Loader2 className="w-8 h-8 text-zinc-500 animate-spin" />
+            <div className="flex flex-col items-center gap-4">
+                <Loader2 className="w-8 h-8 text-zinc-500 animate-spin" />
+                <p className="text-zinc-500 text-sm animate-pulse">{t('loading')}</p>
+            </div>
         </div>
     );
     if (!project) return null;
@@ -304,7 +312,7 @@ export default function ReadPage() {
                 {/* Page Indicator Bubble */}
                 {mode !== 'scroll' && (
                     <div className="bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-full text-xs text-white/80 border border-white/5 tabular-nums">
-                        Page {currentPage + 1} / {totalPages}
+                        {t('pageIndicator', { current: currentPage + 1, total: totalPages })}
                     </div>
                 )}
 
@@ -312,19 +320,19 @@ export default function ReadPage() {
                     {/* Mode Switchers */}
                     <button
                         className={cn("w-10 h-10 rounded-full flex items-center justify-center transition-all hover:bg-white/10 hover:text-white hover:scale-105", mode === 'book' ? "bg-white/90 text-black shadow-sm" : "text-white/60")}
-                        onClick={() => setMode('book')} title="Book Mode"
+                        onClick={() => setMode('book')} title={t('bookMode')}
                     >
                         <BookOpen size={18} />
                     </button>
                     <button
                         className={cn("w-10 h-10 rounded-full flex items-center justify-center transition-all hover:bg-white/10 hover:text-white hover:scale-105", mode === 'single' ? "bg-white/90 text-black shadow-sm" : "text-white/60")}
-                        onClick={() => setMode('single')} title="Single Page"
+                        onClick={() => setMode('single')} title={t('singlePage')}
                     >
                         <ImageIcon size={18} />
                     </button>
                     <button
                         className={cn("w-10 h-10 rounded-full flex items-center justify-center transition-all hover:bg-white/10 hover:text-white hover:scale-105", mode === 'scroll' ? "bg-white/90 text-black shadow-sm" : "text-white/60")}
-                        onClick={() => setMode('scroll')} title="Webtoon/Scroll"
+                        onClick={() => setMode('scroll')} title={t('scrollMode')}
                     >
                         <Scroll size={18} />
                     </button>
@@ -343,26 +351,26 @@ export default function ReadPage() {
                         {/* Settings Popup Menu */}
                         {showSettings && (
                             <div className="absolute bottom-full right-0 mb-4 bg-[#141414]/95 backdrop-blur-xl border border-white/10 rounded-2xl p-4 min-w-[220px] shadow-2xl animate-in slide-in-from-bottom-2 duration-200">
-                                <div className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-3">Reading Direction</div>
+                                <div className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-3">{t('direction')}</div>
                                 <div className="flex items-center justify-between mb-2">
                                     <div className="flex bg-white/5 rounded-lg p-0.5">
                                         <div
                                             className={cn("px-3 py-1.5 text-xs rounded-md cursor-pointer transition-all flex items-center gap-1", direction === 'ltr' ? "bg-white/15 text-white font-medium" : "text-white/60 hover:text-white")}
                                             onClick={() => setDirection('ltr')}
                                         >
-                                            LTR <ArrowRight size={12} />
+                                            {t('ltr')} <ArrowRight size={12} />
                                         </div>
                                         <div
                                             className={cn("px-3 py-1.5 text-xs rounded-md cursor-pointer transition-all flex items-center gap-1", direction === 'rtl' ? "bg-white/15 text-white font-medium" : "text-white/60 hover:text-white")}
                                             onClick={() => setDirection('rtl')}
                                         >
-                                            <ArrowLeft size={12} /> RTL
+                                            <ArrowLeft size={12} /> {t('rtl')}
                                         </div>
                                     </div>
                                 </div>
-                                <div className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-3 mt-4">Help</div>
+                                <div className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-3 mt-4">{t('help')}</div>
                                 <div className="flex items-center justify-between text-xs text-zinc-500">
-                                    <span>Keyboard: Arrows, Space</span>
+                                    <span>{t('keyboard')}</span>
                                     <HelpCircle size={14} />
                                 </div>
                             </div>
@@ -372,6 +380,7 @@ export default function ReadPage() {
                     <button
                         className="w-10 h-10 rounded-full flex items-center justify-center text-white/60 transition-all hover:bg-white/10 hover:text-white hover:scale-105"
                         onClick={toggleFullscreen}
+                        title={t('fullscreen')}
                     >
                         {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
                     </button>
@@ -381,7 +390,7 @@ export default function ReadPage() {
                     <button
                         className="w-10 h-10 rounded-full flex items-center justify-center text-white/60 transition-all hover:bg-white/10 hover:text-white hover:scale-105"
                         onClick={() => router.push(`/projects/${project.id}`)}
-                        title="Exit Reader"
+                        title={t('exit')}
                     >
                         <X size={18} />
                     </button>

@@ -4,34 +4,38 @@ import { motion } from 'framer-motion';
 import { Upload, Wand2, Download, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const steps = [
-    {
-        number: '01',
-        icon: Upload,
-        title: 'Upload Your Manga',
-        description: 'Drop your black & white manga pages. We support PNG, JPG, and PDF files up to 50 pages at once.',
-        color: 'from-violet-500 to-purple-600',
-        iconBg: 'bg-violet-500/10 text-violet-500 border-violet-500/20'
-    },
-    {
-        number: '02',
-        icon: Wand2,
-        title: 'AI Works Its Magic',
-        description: 'Our advanced AI analyzes each panel, understands context, and applies professional-grade colorization.',
-        color: 'from-cyan-500 to-blue-600',
-        iconBg: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20'
-    },
-    {
-        number: '03',
-        icon: Download,
-        title: 'Download & Enjoy',
-        description: 'Get your colored manga in HD quality. Edit translations, adjust colors, and export as PDF or ZIP.',
-        color: 'from-pink-500 to-rose-600',
-        iconBg: 'bg-pink-500/10 text-pink-500 border-pink-500/20'
-    }
-];
+import { useTranslations } from 'next-intl';
 
 export function HowItWorks() {
+    const t = useTranslations('home.howItWorks');
+
+    const steps = [
+        {
+            number: t('step1'),
+            icon: Upload,
+            title: t('step1Title'),
+            description: t('step1Desc'),
+            color: 'from-violet-500 to-purple-600',
+            iconBg: 'bg-violet-500/10 text-violet-500 border-violet-500/20'
+        },
+        {
+            number: t('step2'),
+            icon: Wand2,
+            title: t('step2Title'),
+            description: t('step2Desc'),
+            color: 'from-cyan-500 to-blue-600',
+            iconBg: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20'
+        },
+        {
+            number: t('step3'),
+            icon: Download,
+            title: t('step3Title'),
+            description: t('step3Desc'),
+            color: 'from-pink-500 to-rose-600',
+            iconBg: 'bg-pink-500/10 text-pink-500 border-pink-500/20'
+        }
+    ];
+
     return (
         <section className="py-32 relative overflow-hidden" id="how-it-works">
             {/* Background decoration */}
@@ -45,7 +49,7 @@ export function HowItWorks() {
                         viewport={{ once: true }}
                         className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6"
                     >
-                        Simple Process
+                        {t('badge')}
                     </motion.span>
                     <motion.h2
                         initial={{ opacity: 0, y: 20 }}
@@ -54,7 +58,7 @@ export function HowItWorks() {
                         transition={{ delay: 0.1 }}
                         className="text-4xl md:text-5xl font-bold mb-6"
                     >
-                        How It Works
+                        {t('title')}
                     </motion.h2>
                     <motion.p
                         initial={{ opacity: 0, y: 20 }}
@@ -63,7 +67,7 @@ export function HowItWorks() {
                         transition={{ delay: 0.2 }}
                         className="text-xl text-muted-foreground max-w-2xl mx-auto"
                     >
-                        Transform your manga in three simple steps
+                        {t('subtitle')}
                     </motion.p>
                 </div>
 
@@ -114,3 +118,4 @@ export function HowItWorks() {
         </section>
     );
 }
+

@@ -4,6 +4,9 @@ import { stripe } from '@/lib/stripe';
 import { prisma } from '@/lib/prisma';
 import { notifyCreditsAdded } from '@/lib/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('verify-payment');
 
 /**
  * Fallback Payment Verification API
@@ -28,7 +31,7 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: 'Missing session_id' }, { status: 400 });
         }
 
-        console.log(`🔍 [VERIFY] Checking payment for session: ${sessionId}`);
+        logger.info(`Checking payment for session: ${sessionId}`);
 
         // ========== IDEMPOTENCY CHECK ==========
         // Check if this session was already processed
@@ -37,7 +40,7 @@ export async function GET(req: NextRequest) {
         });
 
         if (existingPayment) {
-            console.log(`✅ [VERIFY] Session already processed: ${sessionId}`);
+            logger.info(`Session already processed: ${sessionId}`);
             return NextResponse.json({
                 fulfilled: true,
                 alreadyProcessed: true,
@@ -52,7 +55,7 @@ export async function GET(req: NextRequest) {
 
         // Verify payment status
         if (checkoutSession.payment_status !== 'paid') {
-            console.log(`⚠️ [VERIFY] Session not paid: ${checkoutSession.payment_status}`);
+            logger.warn(`Session not paid: ${checkoutSession.payment_status}`);
             return NextResponse.json({
                 fulfilled: false,
                 reason: 'Payment not completed',
@@ -68,7 +71,7 @@ export async function GET(req: NextRequest) {
 
         // Security: Ensure the session belongs to the logged-in user
         if (userId !== session.user.id) {
-            console.error(`🚨 [VERIFY] User mismatch: ${userId} vs ${session.user.id}`);
+            logger.warn(`User mismatch: ${userId} vs ${session.user.id}`);
             return NextResponse.json({ error: 'Session does not belong to user' }, { status: 403 });
         }
 
@@ -117,7 +120,7 @@ export async function GET(req: NextRequest) {
             });
 
             if (result.alreadyProcessed) {
-                console.log(`✅ [VERIFY] Session already processed (race): ${sessionId}`);
+                logger.info(`Session already processed (race): ${sessionId}`);
                 return NextResponse.json({
                     fulfilled: true,
                     alreadyProcessed: true,
@@ -125,11 +128,11 @@ export async function GET(req: NextRequest) {
                 });
             }
 
-            console.log(`💰 [VERIFY] Fulfilled payment: +${creditsToAdd} credits for user ${userId}`);
+            logger.info(`Fulfilled payment: +${creditsToAdd} credits for user ${userId}`);
 
             // Send notification (non-blocking)
             notifyCreditsAdded(userId, creditsToAdd).catch(e =>
-                console.error('Failed to send notification:', e)
+                logger.warn('Failed to send notification', e)
             );
 
             if (type === 'SUBSCRIPTION') {
@@ -141,7 +144,7 @@ export async function GET(req: NextRequest) {
                         message: `You are now on the ${planId} plan. Enjoy your new features!`,
                         priority: NotificationPriority.HIGH,
                     }
-                }).catch(e => console.error('Failed to send subscription notification:', e));
+                }).catch(e => logger.warn('Failed to send subscription notification', e));
             }
 
             return NextResponse.json({
@@ -159,7 +162,7 @@ export async function GET(req: NextRequest) {
         } catch (error) {
             // If we get a unique constraint error, session was already processed
             if ((error as Error).message?.includes('Unique constraint')) {
-                console.log(`✅ [VERIFY] Session already processed (unique constraint): ${sessionId}`);
+                logger.info(`Session already processed (unique constraint): ${sessionId}`);
                 return NextResponse.json({
                     fulfilled: true,
                     alreadyProcessed: true,
@@ -170,7 +173,7 @@ export async function GET(req: NextRequest) {
         }
 
     } catch (error) {
-        console.error('[VERIFY_PAYMENT_ERROR]', error);
+        logger.error('Verify payment error', error);
         return NextResponse.json({ error: 'Verification failed' }, { status: 500 });
     }
 }

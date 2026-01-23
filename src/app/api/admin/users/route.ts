@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('admin-users');
 
 /**
  * GET /api/admin/users
@@ -80,7 +83,7 @@ export async function GET(req: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[ADMIN_USERS_ERROR]', error);
+        logger.error('Admin users error', error);
         return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
     }
 }
@@ -198,7 +201,7 @@ export async function PATCH(req: NextRequest) {
             });
         }
 
-        console.log(`✅ [ADMIN] ${session.user.id} performed ${action} on user ${userId}: ${message}`);
+        logger.info(`Admin ${session.user.id} performed ${action} on user ${userId}: ${message}`);
 
         return NextResponse.json({
             success: true,
@@ -207,7 +210,7 @@ export async function PATCH(req: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[ADMIN_USERS_PATCH_ERROR]', error);
+        logger.error('Admin users patch error', error);
         return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
     }
 }

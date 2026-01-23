@@ -1,0 +1,324 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+import { getTextGenAI, getVisionGenAI } from '@/lib/gemini';
+import { withRateLimit } from '@/lib/rate-limit';
+import { getFileAsBase64 } from '@/lib/storage';
+import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterProfile } from '@/lib/character-profile';
+import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/character-detection/support';
+
+const logger = createLogger('character-ultra-analysis');
+
+const CharacterEnvelopeSchema = z.object({
+    characters: z.array(CharacterInputSchema).optional(),
+    artStyle: z.string().optional(),
+});
+const MergeSchema = z.object({
+    characters: z.array(
+        CharacterInputSchema.extend({ confidence: z.number().min(0).max(1).optional() })
+    ).optional(),
+    artStyle: z.string().optional(),
+});
+type MergeCharacter = NonNullable<z.infer<typeof MergeSchema>['characters']>[number];
+type MergeEntry = { raw: MergeCharacter; normalized: NormalizedCharacterProfile | null; confidence?: number };
+
+// Ultra Analysis costs 100 credits ($1.00)
+const ULTRA_ANALYSIS_COST = 100;
+
+/**
+ * POST /api/projects/[id]/characters/ultra-analysis
+ * Premium comprehensive analysis combining all methods
+ * Cost: $1.00 (100 credits)
+ */
+export async function POST(
+    req: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
+    const rateLimitError = await withRateLimit('/api/projects/characters/ultra-analysis');
+    if (rateLimitError) return rateLimitError;
+
+    try {
+        const session = await auth();
+        if (!session?.user?.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        const { id: projectId } = await context.params;
+        const isTemp = projectId === 'temp';
+
+        // Get user and verify credits
+        const user = await prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { credits: true, isUnlimited: true },
+        });
+
+        if (!user) {
+            return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        }
+
+        if (!user.isUnlimited && user.credits < ULTRA_ANALYSIS_COST) {
+            return NextResponse.json(
+                { error: `Insufficient credits. Need ${ULTRA_ANALYSIS_COST}, have ${user.credits}` },
+                { status: 402 }
+            );
+        }
+
+        // For temp projects, skip project lookup
+        let project = null;
+        if (!isTemp) {
+            project = await prisma.project.findFirst({
+                where: { id: projectId, userId: session.user.id },
+                include: {
+                    pages: { take: 5, orderBy: { pageNumber: 'asc' } },
+                    references: true,
+                },
+            });
+
+            if (!project) {
+                return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+            }
+        }
+
+        const { mangaName, textDescription } = await req.json();
+
+        const allCharacters: Record<string, unknown>[] = [];
+        const sourcesUsed: string[] = [];
+        let artStyleHint: string | undefined;
+
+        // Step 1: Search by manga name
+        if (mangaName) {
+            sourcesUsed.push('search');
+            const searchPrompt = `For the manga/anime "${mangaName}", provide color profiles for main characters.
+Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }`;
+
+            try {
+                const result = await withRetry(
+                    () => getTextGenAI().models.generateContent({
+                        model: 'gemini-3-flash-preview',
+                        contents: searchPrompt,
+                    }),
+                    'Ultra analysis search',
+                    logger
+                );
+                const text = result.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
+                const jsonStr = extractJsonObject(text);
+                const parsed = CharacterEnvelopeSchema.safeParse(JSON.parse(jsonStr));
+                if (parsed.success) {
+                    artStyleHint = artStyleHint || parsed.data.artStyle;
+                    const normalized = (parsed.data.characters || [])
+                        .map(profile => normalizeProfileInput(profile))
+                        .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
+                    allCharacters.push(...normalized);
+                }
+            } catch (e) {
+                logger.error('[ULTRA_SEARCH_ERROR]', e);
+            }
+        }
+
+        // Step 2: Parse text description
+        if (textDescription) {
+            sourcesUsed.push('text');
+            const textPrompt = `Parse character descriptions: "${textDescription}"
+Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }`;
+
+            try {
+                const result = await withRetry(
+                    () => getTextGenAI().models.generateContent({
+                        model: 'gemini-3-flash-preview',
+                        contents: textPrompt,
+                    }),
+                    'Ultra analysis text',
+                    logger
+                );
+                const text = result.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
+                const jsonStr = extractJsonObject(text);
+                const parsed = CharacterEnvelopeSchema.safeParse(JSON.parse(jsonStr));
+                if (parsed.success) {
+                    artStyleHint = artStyleHint || parsed.data.artStyle;
+                    const normalized = (parsed.data.characters || [])
+                        .map(profile => normalizeProfileInput(profile))
+                        .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
+                    allCharacters.push(...normalized);
+                }
+            } catch (e) {
+                logger.error('[ULTRA_TEXT_ERROR]', e);
+            }
+        }
+
+        // Step 3: Analyze reference images (only for real projects)
+        if (project?.references?.length) {
+            sourcesUsed.push('references');
+            for (const ref of project.references) {
+                if (ref.extractedData) {
+                    const extracted = ref.extractedData as { characters?: unknown[] };
+                    if (extracted.characters) {
+                        allCharacters.push(...(extracted.characters as Record<string, unknown>[]));
+                    }
+                }
+            }
+        }
+
+        // Step 4: Analyze sample pages (only for real projects)
+        if (project?.pages?.length) {
+            sourcesUsed.push('pages');
+            for (const page of project.pages.slice(0, 3)) {
+                try {
+                    const base64 = await getFileAsBase64(page.originalUrl);
+                    const mimeType = detectMimeType(base64);
+
+                    const pagePrompt = `Analyze this manga page and identify characters with their likely colors.
+Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "features" }] }`;
+
+                    const result = await withVisionSlot(() =>
+                        withRetry(
+                            () => getVisionGenAI().models.generateContent({
+                                model: 'gemini-3-flash-preview',
+                                contents: [
+                                    { text: pagePrompt },
+                                    { inlineData: { data: base64, mimeType } },
+                                ],
+                            }),
+                            'Ultra analysis page',
+                            logger
+                        )
+                    );
+                    const text = result.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
+                    const jsonStr = extractJsonObject(text);
+                    const parsed = CharacterEnvelopeSchema.safeParse(JSON.parse(jsonStr));
+                    if (parsed.success) {
+                        const normalized = (parsed.data.characters || [])
+                            .map(profile => normalizeProfileInput(profile))
+                            .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
+                        allCharacters.push(...normalized);
+                    }
+                } catch (e) {
+                    logger.error('[ULTRA_PAGE_ERROR]', e);
+                }
+            }
+        }
+
+        // Step 5: Merge and deduplicate
+        const mergePrompt = `Merge these character profiles into a single accurate list, combining duplicates:
+${JSON.stringify(allCharacters)}
+
+Return JSON with merged, deduplicated characters:
+{
+  "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features", "confidence": 0-1 }],
+  "artStyle": "description for colorization prompts"
+}`;
+
+        const mergeResult = await withRetry(
+            () => getTextGenAI().models.generateContent({
+                model: 'gemini-3-flash-preview',
+                contents: mergePrompt,
+            }),
+            'Ultra analysis merge',
+            logger
+        );
+
+        const mergeText = mergeResult.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
+        const mergeJson = extractJsonObject(mergeText);
+        const mergedParsed = MergeSchema.safeParse(JSON.parse(mergeJson));
+        if (!mergedParsed.success) {
+            return NextResponse.json(
+                { error: 'Failed to parse merge result', details: mergedParsed.error.issues },
+                { status: 500 }
+            );
+        }
+
+        const mergedEntries: MergeEntry[] = (mergedParsed.data.characters || [])
+            .map(entry => ({
+                raw: entry,
+                normalized: normalizeProfileInput(entry),
+                confidence: entry.confidence,
+            }));
+
+        const merged = {
+            artStyle: mergedParsed.data.artStyle || artStyleHint,
+            characters: mergedEntries.filter((entry): entry is MergeEntry & { normalized: NormalizedCharacterProfile } => Boolean(entry.normalized)),
+        };
+
+        const sourceCitations = [...sourcesUsed, 'merge'].map(source => ({ source }));
+
+        // For temp project, return profiles without saving
+        if (isTemp) {
+            return NextResponse.json({
+                success: true,
+                cost: ULTRA_ANALYSIS_COST,
+                artStyle: merged.artStyle,
+                profiles: merged.characters.map(entry => ({
+                    ...entry.normalized,
+                    sources: sourceCitations,
+                })),
+                confidence: merged.characters[0]?.confidence || 0.9,
+                sources: [...sourcesUsed, 'merge'],
+            });
+        }
+
+        if (!user.isUnlimited) {
+            await prisma.user.update({
+                where: { id: session.user.id },
+                data: { credits: { decrement: ULTRA_ANALYSIS_COST } },
+            });
+        }
+
+        // Step 6: Save profiles (only for real projects)
+        const created = [];
+        for (const entry of merged.characters) {
+            try {
+                const char = entry.normalized;
+                const existing = await prisma.characterProfile.findUnique({
+                    where: { projectId_name: { projectId, name: char.name } },
+                });
+
+                if (existing) {
+                    // Update existing
+                    const updated = await prisma.characterProfile.update({
+                        where: { id: existing.id },
+                        data: {
+                            hairColor: char.hairColor,
+                            eyeColor: char.eyeColor,
+                            skinTone: char.skinTone,
+                            outfits: char.outfits,
+                            features: char.features || existing.features,
+                            sources: sourceCitations,
+                        },
+                    });
+                    created.push(updated);
+                } else {
+                    // Create new
+                    const profile = await prisma.characterProfile.create({
+                        data: {
+                            projectId,
+                            name: char.name,
+                            description: char.description,
+                            hairColor: char.hairColor,
+                            eyeColor: char.eyeColor,
+                            skinTone: char.skinTone,
+                            outfits: char.outfits,
+                            features: char.features,
+                            sources: sourceCitations,
+                        },
+                    });
+                    created.push(profile);
+                }
+            } catch (e) {
+                logger.error('[ULTRA_SAVE_ERROR]', e);
+            }
+        }
+
+        return NextResponse.json({
+            success: true,
+            cost: ULTRA_ANALYSIS_COST,
+            artStyle: merged.artStyle,
+            profiles: created,
+            confidence: merged.characters?.[0]?.confidence || 0.9,
+            sources: [...sourcesUsed, 'merge'],
+        });
+    } catch (error) {
+        logger.error('[ULTRA_ANALYSIS_ERROR]', error);
+        return NextResponse.json({ error: 'Ultra analysis failed' }, { status: 500 });
+    }
+}

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { markAsRead, dismissNotification } from '@/lib/notifications';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('notification-detail');
 
 // PATCH /api/notifications/[id] - Mark as read or dismiss
 export async function PATCH(
@@ -40,7 +43,7 @@ export async function PATCH(
 
         return NextResponse.json({ success: true, notification });
     } catch (error) {
-        console.error('Error updating notification:', error);
+        logger.error('Error updating notification', error);
         return NextResponse.json(
             { error: 'Failed to update notification' },
             { status: 500 }
@@ -73,7 +76,7 @@ export async function DELETE(
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        console.error('Error deleting notification:', error);
+        logger.error('Error deleting notification', error);
         return NextResponse.json(
             { error: 'Failed to delete notification' },
             { status: 500 }

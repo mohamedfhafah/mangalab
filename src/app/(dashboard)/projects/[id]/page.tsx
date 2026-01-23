@@ -5,8 +5,13 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { Button, Card } from '@/components/ui';
-import { Download, Check, AlertTriangle, Zap, ArrowLeft, FileText, Image as ImageIcon, FolderDown, FileIcon } from 'lucide-react';
+import { CharacterList } from '@/components/CharacterProfile';
+import { Download, Check, AlertTriangle, Zap, ArrowLeft, FileText, Image as ImageIcon, FolderDown, FileIcon, Users, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+import { useTranslations } from 'next-intl';
+
+const logger = createLogger('project-page');
 
 interface Page {
     id: string;
@@ -37,6 +42,8 @@ interface Project {
 type ViewTab = 'original' | 'colorized' | 'translated' | 'combined';
 
 export default function ProjectPage() {
+    const t = useTranslations('projects.detail');
+    const tGlobal = useTranslations('projects.new.settings');
     const params = useParams();
     const router = useRouter();
     const { data: session } = useSession(); // Get user session for credits
@@ -52,6 +59,7 @@ export default function ProjectPage() {
     const selectedPageIdRef = useRef<string | null>(null);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
     const [loadedThumbnails, setLoadedThumbnails] = useState<Set<string>>(new Set());
+    const [sidebarView, setSidebarView] = useState<'pages' | 'characters'>('pages');
 
     // Update ref when selectedPage changes
     useEffect(() => {
@@ -74,7 +82,7 @@ export default function ProjectPage() {
                     router.push('/projects');
                     return;
                 }
-                throw new Error('Failed to fetch project');
+                throw new Error(t('notFound'));
             }
             const data = await res.json();
             setProject(data.project);
@@ -89,11 +97,11 @@ export default function ProjectPage() {
                 }
             }
         } catch {
-            setError('Failed to load project');
+            setError(t('notFound'));
         } finally {
             setIsLoading(false);
         }
-    }, [params.id, router]);
+    }, [params.id, router, t]);
 
     useEffect(() => {
         if (params.id) {
@@ -138,10 +146,10 @@ export default function ProjectPage() {
             const isUnlimited = session.user.isUnlimited;
 
             if (!isUnlimited && userCredits < estimatedCost) {
-                // Show blocking error - nicer than just a failed API call
-                setError(`Insufficient credits. You need ${estimatedCost} credits but have ${userCredits}.`);
+                const msg = t('insufficientCredits', { required: estimatedCost, available: userCredits });
+                setError(msg);
                 setToast({
-                    message: 'Insufficient credits! Please upgrade or top up.',
+                    message: t('toast.insufficient'),
                     type: 'error'
                 });
                 return; // Stop execution
@@ -199,30 +207,32 @@ export default function ProjectPage() {
         }
     };
 
-    const handleDownloadAll = async (output: 'zip' | 'pdf') => {
+    const handleDownloadAll = async (output: 'zip' | 'pdf', scope: 'all' | 'completed' = 'all') => {
         if (!project) return;
         setShowDownloadMenu(false);
         setIsDownloading(true);
-        setDownloadProgress(output === 'pdf' ? 'Generating PDF...' : 'Creating ZIP archive...');
-        setToast({ message: `Preparing ${output.toUpperCase()} download...`, type: 'info' });
+        setDownloadProgress(t('toast.preparing', { format: output.toUpperCase() }));
+        setToast({ message: t('toast.preparing', { format: output.toUpperCase() }), type: 'info' });
 
         try {
-            const response = await fetch(`/api/projects/${project.id}/download?output=${output}`);
+            const response = await fetch(`/api/projects/${project.id}/download?output=${output}&scope=${scope}`);
 
             if (!response.ok) {
-                throw new Error('Download failed');
+                const message = await response.text().catch(() => '');
+                throw new Error(message || 'Download failed');
             }
 
-            setDownloadProgress('Downloading...');
+            setDownloadProgress(t('download'));
 
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
 
+            const suffix = scope === 'completed' ? '_completed' : '';
             const filename = output === 'pdf'
-                ? `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
-                : `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}.zip`;
+                ? `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}${suffix}.pdf`
+                : `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}${suffix}.zip`;
 
             link.download = filename;
             document.body.appendChild(link);
@@ -230,10 +240,10 @@ export default function ProjectPage() {
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
 
-            setToast({ message: 'Download complete!', type: 'success' });
+            setToast({ message: t('toast.downloadComplete'), type: 'success' });
         } catch (err) {
-            console.error('Download error:', err);
-            setToast({ message: 'Download failed. Please try again.', type: 'error' });
+            logger.error('Download error', err);
+            setToast({ message: err instanceof Error ? err.message : t('toast.downloadFailed'), type: 'error' });
         } finally {
             setIsDownloading(false);
             setDownloadProgress('');
@@ -244,7 +254,7 @@ export default function ProjectPage() {
         return (
             <div className="min-h-screen pt-24 flex flex-col items-center justify-center gap-4">
                 <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                <p className="text-muted-foreground font-medium">Chargement du projet...</p>
+                <p className="text-muted-foreground font-medium">{t('loading')}</p>
             </div>
         );
     }
@@ -256,10 +266,10 @@ export default function ProjectPage() {
                     <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mx-auto border border-red-500/20">
                         <AlertTriangle className="text-red-500 w-8 h-8" />
                     </div>
-                    <h2 className="text-2xl font-bold">Projet introuvable</h2>
-                    <p className="text-muted-foreground">Le projet que vous recherchez n'existe pas ou une erreur est survenue.</p>
+                    <h2 className="text-2xl font-bold">{t('notFound')}</h2>
+                    <p className="text-muted-foreground">{t('notFoundDesc')}</p>
                     <Link href="/projects">
-                        <Button variant="primary" icon={ArrowLeft}>Retour aux projets</Button>
+                        <Button variant="primary" icon={ArrowLeft}>{t('backToProjects')}</Button>
                     </Link>
                 </Card>
             </div>
@@ -267,6 +277,8 @@ export default function ProjectPage() {
     }
 
     const canProcess = project.status === 'DRAFT' && project.pages.some(p => p.status === 'PENDING');
+    const canDownload = project.pages.some(p => p.status === 'COMPLETED');
+    const showAllDownloads = project.status === 'COMPLETED';
 
     return (
         <div className="flex flex-col h-[calc(100vh-8rem)] overflow-hidden space-y-6">
@@ -276,7 +288,7 @@ export default function ProjectPage() {
                     <Link href="/projects">
                         <Button variant="ghost" className="rounded-full hover:bg-muted border border-border hover:border-foreground/20 transition-all gap-2 px-4 group">
                             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-                            Projects
+                            {t('back')}
                         </Button>
                     </Link>
                     <div>
@@ -288,32 +300,32 @@ export default function ProjectPage() {
                                     project.status === 'PROCESSING' ? "bg-primary/10 text-primary border-primary/20 animate-pulse" :
                                         "bg-muted text-muted-foreground border-border"
                             )}>
-                                {project.status}
+                                {t(`status.${project.status}`)}
                             </span>
-                            <span>{project.pages.length} pages</span>
+                            <span>{t('pagesCount', { count: project.pages.length })}</span>
                             <span className="w-1 h-1 bg-border rounded-full" />
-                            <span>{project.colorStyle}</span>
+                            <span>{tGlobal(`styles.${project.colorStyle}.label`)}</span>
                             <span className="w-1 h-1 bg-border rounded-full" />
-                            <span>{project.resolution}</span>
+                            <span>{tGlobal(`resolutions.${project.resolution}.label`)}</span>
                         </div>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
                     <Link href={`/projects/${project.id}/editor`}>
                         <Button variant="secondary" className="bg-cyan-500/10 text-cyan-400 border-cyan-500/20 hover:bg-cyan-500/20 hover:text-cyan-300 backdrop-blur-sm" icon={ImageIcon}>
-                            Editor
+                            {t('editor')}
                         </Button>
                     </Link>
 
                     {project.status === 'COMPLETED' && (
                         <Link href={`/read/${project.id}`}>
                             <Button variant="secondary" className="bg-violet-500/10 text-violet-400 border-violet-500/20 hover:bg-violet-500/20 hover:text-violet-300 backdrop-blur-sm">
-                                Book Reader
+                                {t('reader')}
                             </Button>
                         </Link>
                     )}
 
-                    {project.status === 'COMPLETED' && (
+                    {canDownload && (
                         <div className="relative">
                             <Button
                                 variant="secondary"
@@ -323,25 +335,43 @@ export default function ProjectPage() {
                                 icon={Download}
                                 className="bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground backdrop-blur-sm"
                             >
-                                {isDownloading ? (downloadProgress || 'Preparing...') : 'Download'}
+                                {isDownloading ? (downloadProgress || 'Preparing...') : t('download')}
                             </Button>
                             {showDownloadMenu && !isDownloading && (
                                 <>
                                     <div className="fixed inset-0 z-40" onClick={() => setShowDownloadMenu(false)} />
-                                    <div className="absolute right-0 top-full mt-2 w-48 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                                    <div className="absolute right-0 top-full mt-2 w-52 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                                        {showAllDownloads && (
+                                            <>
+                                                <button
+                                                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/50 text-left text-sm transition-colors border-b border-border"
+                                                    onClick={() => handleDownloadAll('zip', 'all')}
+                                                >
+                                                    <FolderDown size={16} className="text-primary" />
+                                                    {t('archiveZip')}
+                                                </button>
+                                                <button
+                                                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 text-left text-sm transition-colors border-b border-border"
+                                                    onClick={() => handleDownloadAll('pdf', 'all')}
+                                                >
+                                                    <FileIcon size={16} className="text-secondary" />
+                                                    {t('documentPdf')}
+                                                </button>
+                                            </>
+                                        )}
                                         <button
                                             className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/50 text-left text-sm transition-colors border-b border-border"
-                                            onClick={() => handleDownloadAll('zip')}
+                                            onClick={() => handleDownloadAll('zip', 'completed')}
                                         >
                                             <FolderDown size={16} className="text-primary" />
-                                            Archive ZIP
+                                            {t('archiveZipCompleted')}
                                         </button>
                                         <button
                                             className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 text-left text-sm transition-colors"
-                                            onClick={() => handleDownloadAll('pdf')}
+                                            onClick={() => handleDownloadAll('pdf', 'completed')}
                                         >
                                             <FileIcon size={16} className="text-secondary" />
-                                            Document PDF
+                                            {t('documentPdfCompleted')}
                                         </button>
                                     </div>
                                 </>
@@ -361,10 +391,10 @@ export default function ProjectPage() {
                         )}
                     >
                         {project.status === 'PROCESSING'
-                            ? `Processing... (${project.processedPages}/${project.totalPages})`
+                            ? t('processing', { current: project.processedPages, total: project.totalPages })
                             : project.status === 'COMPLETED'
-                                ? '✓ Completed'
-                                : 'Start Processing'}
+                                ? `✓ ${t('completed')}`
+                                : t('startProcessing')}
                     </Button>
                 </div>
             </div>
@@ -377,66 +407,120 @@ export default function ProjectPage() {
             )}
 
             <div className="flex-1 max-w-7xl mx-auto w-full flex overflow-hidden px-4 md:px-6 pb-6 gap-6">
-                {/* Sidebar - Page Thumbnails */}
+                {/* Sidebar - Page Thumbnails / Characters */}
                 <div className="w-72 bg-card/50 border border-border rounded-2xl overflow-hidden flex flex-col shadow-xl">
-                    <div className="p-4 border-b border-white/5 bg-white/5">
-                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pages ({project.pages.length})</h3>
+                    <div className="p-3 border-b border-white/5 bg-white/5 flex items-center gap-2">
+                        <button
+                            onClick={() => setSidebarView('pages')}
+                            className={cn(
+                                "flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
+                                sidebarView === 'pages'
+                                    ? "bg-primary/20 text-primary"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
+                        >
+                            <Layers size={14} />
+                            {t('tabs.pages')}
+                        </button>
+                        <button
+                            onClick={() => setSidebarView('characters')}
+                            className={cn(
+                                "flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
+                                sidebarView === 'characters'
+                                    ? "bg-primary/20 text-primary"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
+                        >
+                            <Users size={14} />
+                            {t('tabs.characters')}
+                        </button>
                     </div>
-                    <div className="overflow-y-auto custom-scrollbar p-3 space-y-3 flex-1">
-                        {project.pages.map((page) => (
-                            <div
-                                key={page.id}
-                                className={cn(
-                                    "group relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transition-all duration-200 border-2",
-                                    selectedPage?.id === page.id
-                                        ? "border-primary ring-2 ring-primary/20 bg-zinc-800 shadow-lg shadow-primary/10"
-                                        : "border-transparent hover:border-border/50 bg-card"
-                                )}
-                                onClick={() => {
-                                    setSelectedPage(page);
-                                    if (page.colorizedUrl) setActiveTab('colorized');
-                                    else if (page.combinedUrl) setActiveTab('combined');
-                                    else setActiveTab('original');
-                                }}
-                            >
-                                {/* Skeleton loader - only show until THIS specific image URL loads */}
-                                {!loadedThumbnails.has(page.colorizedUrl || page.originalUrl) && (
-                                    <div className="absolute inset-0 bg-muted animate-pulse" />
-                                )}
-                                {/* Optimized thumbnail - key changes when URL changes to force reload */}
-                                <img
-                                    key={`${page.id}-${page.colorizedUrl || 'original'}`}
-                                    src={page.colorizedUrl || page.originalUrl}
-                                    alt={`Page ${page.pageNumber}`}
-                                    loading="lazy"
-                                    decoding="async"
-                                    onLoad={() => setLoadedThumbnails(prev => new Set([...prev, page.colorizedUrl || page.originalUrl]))}
+
+                    {sidebarView === 'pages' && (
+                        <div className="overflow-y-auto custom-scrollbar p-3 space-y-3 flex-1">
+                            {project.pages.map((page) => (
+                                <div
+                                    key={page.id}
                                     className={cn(
-                                        "w-full h-full object-cover transition-all duration-300",
-                                        loadedThumbnails.has(page.colorizedUrl || page.originalUrl)
-                                            ? "opacity-100 group-hover:scale-105"
-                                            : "opacity-0"
+                                        "group relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transition-all duration-200 border-2",
+                                        selectedPage?.id === page.id
+                                            ? "border-primary ring-2 ring-primary/20 bg-zinc-800 shadow-lg shadow-primary/10"
+                                            : "border-transparent hover:border-border/50 bg-card"
                                     )}
-                                    // CSS will resize, browser loads at display size
-                                    sizes="150px"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60" />
-                                <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end">
-                                    <span className="font-mono text-xs font-bold text-white bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-sm">
-                                        {page.pageNumber}
-                                    </span>
-                                    <span className="text-[10px]">
-                                        {page.status === 'PENDING' ? '⏳' :
-                                            page.status === 'COMPLETED' ? '✅' :
-                                                page.status === 'PROCESSING' ? '⚡' : '❌'}
-                                    </span>
+                                    onClick={() => {
+                                        setSelectedPage(page);
+                                        if (page.colorizedUrl) setActiveTab('colorized');
+                                        else if (page.combinedUrl) setActiveTab('combined');
+                                        else setActiveTab('original');
+                                    }}
+                                >
+                                    {/* Skeleton loader - only show until THIS specific image URL loads */}
+                                    {!loadedThumbnails.has(page.colorizedUrl || page.originalUrl) && (
+                                        <div className="absolute inset-0 bg-muted animate-pulse" />
+                                    )}
+                                    {/* Optimized thumbnail - key changes when URL changes to force reload */}
+                                    <img
+                                        key={`${page.id}-${page.colorizedUrl || 'original'}`}
+                                        src={page.colorizedUrl || page.originalUrl}
+                                        alt={`Page ${page.pageNumber}`}
+                                        loading="lazy"
+                                        decoding="async"
+                                        onLoad={() => setLoadedThumbnails(prev => new Set([...prev, page.colorizedUrl || page.originalUrl]))}
+                                        className={cn(
+                                            "w-full h-full object-cover transition-all duration-300",
+                                            loadedThumbnails.has(page.colorizedUrl || page.originalUrl)
+                                                ? "opacity-100 group-hover:scale-105"
+                                                : "opacity-0"
+                                        )}
+                                        // CSS will resize, browser loads at display size
+                                        sizes="150px"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60" />
+                                    <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end">
+                                        <span className="font-mono text-xs font-bold text-white bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-sm">
+                                            {page.pageNumber}
+                                        </span>
+                                        <span className="text-[10px]">
+                                            {page.status === 'PENDING' ? '⏳' :
+                                                page.status === 'COMPLETED' ? '✅' :
+                                                    page.status === 'PROCESSING' ? '⚡' : '❌'}
+                                        </span>
+                                    </div>
+                                    {selectedPage?.id === page.id && (
+                                        <div className="absolute inset-0 border-2 border-primary rounded-lg pointer-events-none" />
+                                    )}
                                 </div>
-                                {selectedPage?.id === page.id && (
-                                    <div className="absolute inset-0 border-2 border-primary rounded-lg pointer-events-none" />
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {sidebarView === 'characters' && (
+                        <div className="overflow-y-auto custom-scrollbar p-3 flex-1">
+                            <CharacterList
+                                projectId={project.id}
+                                hasColoredPages={project.pages.some(p => p.colorizedUrl)}
+                                onRecolorize={async () => {
+                                    // Re-process all pages with updated character profiles
+                                    setIsProcessing(true);
+                                    try {
+                                        for (const page of project.pages.filter(p => p.colorizedUrl)) {
+                                            await fetch(`/api/projects/${project.id}/pages/${page.id}/process`, {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ actions: { colorize: true } }),
+                                            });
+                                        }
+                                        setToast({ message: t('recolorizing'), type: 'info' });
+                                        fetchProject();
+                                    } catch {
+                                        setToast({ message: t('toast.recolorFailed'), type: 'error' });
+                                    } finally {
+                                        setIsProcessing(false);
+                                    }
+                                }}
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {/* Main Preview */}
@@ -453,7 +537,7 @@ export default function ProjectPage() {
                                     )}
                                     onClick={() => setActiveTab('original')}
                                 >
-                                    Original
+                                    {t('tabs.original')}
                                 </button>
                                 {project?.doColorize && !project?.doTranslate && (
                                     <button
@@ -467,7 +551,7 @@ export default function ProjectPage() {
                                         onClick={() => setActiveTab('colorized')}
                                         disabled={!selectedPage.colorizedUrl}
                                     >
-                                        Couleur
+                                        {t('tabs.colorized')}
                                     </button>
                                 )}
                                 {project?.doTranslate && !project?.doColorize && (
@@ -482,7 +566,7 @@ export default function ProjectPage() {
                                         onClick={() => setActiveTab('translated')}
                                         disabled={!selectedPage.translatedUrl}
                                     >
-                                        Traduit
+                                        {t('tabs.translated')}
                                     </button>
                                 )}
                                 {project?.doColorize && project?.doTranslate && (
@@ -497,14 +581,14 @@ export default function ProjectPage() {
                                         onClick={() => setActiveTab('combined')}
                                         disabled={!selectedPage.combinedUrl}
                                     >
-                                        Final
+                                        {t('tabs.combined')}
                                     </button>
                                 )}
                                 <div className="w-px h-4 bg-white/10 mx-1" />
                                 <button
                                     onClick={downloadCurrentPage}
                                     className="p-1.5 rounded-full hover:bg-white/10 text-muted-foreground hover:text-white transition-colors"
-                                    title="Télécharger l'image"
+                                    title={t('download')}
                                 >
                                     <Download size={14} />
                                 </button>
@@ -531,7 +615,7 @@ export default function ProjectPage() {
                             <div className="w-20 h-20 rounded-2xl bg-muted border border-border flex items-center justify-center rotate-3">
                                 <FileText size={40} className="opacity-50" />
                             </div>
-                            <p>Sélectionnez une page pour l'afficher</p>
+                            <p>{t('selectPage')}</p>
                         </div>
                     )}
                 </div>

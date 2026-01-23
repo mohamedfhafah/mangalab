@@ -4,6 +4,9 @@ import { useState } from 'react';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { MoreVertical, Edit2, Copy, Trash2, Check, X, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('project-actions');
 
 interface Project {
     id: string;
@@ -43,7 +46,7 @@ export default function ProjectActions({ project, onDeleted, onRenamed }: Projec
                 setIsRenaming(false);
             }
         } catch (error) {
-            console.error('Rename failed:', error);
+            logger.error('Rename failed', error);
         } finally {
             setIsLoading(false);
         }
@@ -61,7 +64,7 @@ export default function ProjectActions({ project, onDeleted, onRenamed }: Projec
                 window.location.reload();
             }
         } catch (error) {
-            console.error('Duplicate failed:', error);
+            logger.error('Duplicate failed', error);
         } finally {
             setIsLoading(false);
         }
@@ -80,7 +83,7 @@ export default function ProjectActions({ project, onDeleted, onRenamed }: Projec
                 onDeleted(project.id);
             }
         } catch (error) {
-            console.error('Delete failed:', error);
+            logger.error('Delete failed', error);
         } finally {
             setIsLoading(false);
         }

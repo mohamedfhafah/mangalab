@@ -4,8 +4,10 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Button, Input, Card } from '@/components/ui';
 import { Sparkles, AlertCircle, CheckCircle, Mail, ArrowLeft } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 export default function ForgotPasswordPage() {
+    const t = useTranslations('auth.forgotPassword');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
@@ -26,12 +28,12 @@ export default function ForgotPasswordPage() {
             const data = await res.json();
 
             if (!res.ok) {
-                setError(data.error || 'Failed to send reset email');
+                setError(data.error || t('errorSend'));
             } else {
                 setSuccess(true);
             }
         } catch {
-            setError('Something went wrong. Please try again.');
+            setError(t('errorGeneric'));
         } finally {
             setIsLoading(false);
         }
@@ -56,18 +58,17 @@ export default function ForgotPasswordPage() {
                                         <Mail size={32} className="text-green-500" />
                                     </div>
                                 </div>
-                                <h1 className="text-2xl font-bold mb-2">Check your email</h1>
+                                <h1 className="text-2xl font-bold mb-2">{t('successTitle')}</h1>
                                 <p className="text-sm text-muted-foreground">
-                                    If an account exists with <strong className="text-foreground">{email}</strong>,
-                                    we&apos;ve sent a password reset link.
+                                    {t.rich('successSubtitle', {
+                                        email: (chunks) => <strong className="text-foreground">{email}</strong>
+                                    })}
                                 </p>
                             </>
                         ) : (
                             <>
-                                <h1 className="text-2xl font-bold mb-2">Forgot password?</h1>
-                                <p className="text-sm text-muted-foreground">
-                                    No worries! Enter your email and we&apos;ll send you a reset link.
-                                </p>
+                                <h1 className="text-2xl font-bold mb-2">{t('title')}</h1>
+                                <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
                             </>
                         )}
                     </div>
@@ -78,17 +79,15 @@ export default function ForgotPasswordPage() {
                                 <div className="flex items-start gap-3">
                                     <CheckCircle size={20} className="text-green-500 mt-0.5" />
                                     <div className="text-sm">
-                                        <p className="text-foreground font-medium">Email sent!</p>
-                                        <p className="text-muted-foreground mt-1">
-                                            Check your inbox and spam folder. The link expires in 1 hour.
-                                        </p>
+                                        <p className="text-foreground font-medium">{t('successSent')}</p>
+                                        <p className="text-muted-foreground mt-1">{t('successDetail')}</p>
                                     </div>
                                 </div>
                             </div>
 
                             <Link href="/login">
                                 <Button variant="secondary" className="w-full" icon={<ArrowLeft size={16} />}>
-                                    Back to login
+                                    {t('backToLogin')}
                                 </Button>
                             </Link>
                         </div>
@@ -102,7 +101,7 @@ export default function ForgotPasswordPage() {
                             )}
 
                             <Input
-                                label="Email"
+                                label={t('email')}
                                 type="email"
                                 placeholder="you@example.com"
                                 value={email}
@@ -118,12 +117,12 @@ export default function ForgotPasswordPage() {
                                 className="w-full"
                                 isLoading={isLoading}
                             >
-                                Send reset link
+                                {t('sendLink')}
                             </Button>
 
                             <Link href="/login" className="text-center">
                                 <Button variant="ghost" className="w-full text-muted-foreground" icon={<ArrowLeft size={16} />}>
-                                    Back to login
+                                    {t('backToLogin')}
                                 </Button>
                             </Link>
                         </form>

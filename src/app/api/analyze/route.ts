@@ -3,6 +3,9 @@ import { auth } from '@/lib/auth';
 import { analyzePage } from '@/lib/analysis';
 import { withRateLimit } from '@/lib/rate-limit';
 import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('analyze');
 
 // Zod schema for analyze request
 const AnalyzeSchema = z.object({
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest) {
             analysis,
         });
     } catch (error) {
-        console.error('Analysis error:', error);
+        logger.error('Analysis error', error);
         return NextResponse.json(
             { error: 'Failed to analyze page' },
             { status: 500 }

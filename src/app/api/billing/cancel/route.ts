@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { stripe } from '@/lib/stripe';
+import { getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('billing-cancel');
 
 /**
  * Cancel user's subscription
@@ -43,14 +46,21 @@ export async function POST() {
             },
         });
 
+        const periodEnd = getSubscriptionPeriodEnd(subscription);
+        if (!periodEnd) {
+            return NextResponse.json({
+                error: 'Unable to determine billing period end'
+            }, { status: 500 });
+        }
+
         return NextResponse.json({
             success: true,
-            cancelAt: new Date(subscription.current_period_end * 1000).toISOString(),
+            cancelAt: new Date(periodEnd * 1000).toISOString(),
             message: 'Subscription will be canceled at the end of the billing period',
         });
 
     } catch (error) {
-        console.error('[CANCEL_SUBSCRIPTION_ERROR]', error);
+        logger.error('Cancel subscription error', error);
         return NextResponse.json({ error: 'Failed to cancel subscription' }, { status: 500 });
     }
 }

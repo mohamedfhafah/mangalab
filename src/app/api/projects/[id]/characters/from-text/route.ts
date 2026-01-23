@@ -1,0 +1,175 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+import { getTextGenAI } from '@/lib/gemini';
+import { withRateLimit } from '@/lib/rate-limit';
+import { CharacterInputSchema, normalizeProfileInput } from '@/lib/character-profile';
+
+const logger = createLogger('character-from-text');
+const CharacterArraySchema = z.array(CharacterInputSchema);
+
+/**
+ * POST /api/projects/[id]/characters/from-text
+ * Parse text description into character profiles
+ * Example: "Naruto: blonde hair #FFD700, blue eyes, orange jacket"
+ */
+export async function POST(
+    req: NextRequest,
+    context: { params: Promise<{ id: string }> }
+) {
+    const rateLimitError = await withRateLimit('/api/projects/characters/from-text');
+    if (rateLimitError) return rateLimitError;
+
+    try {
+        const session = await auth();
+        if (!session?.user?.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        const { id: projectId } = await context.params;
+        const isTemp = projectId === 'temp';
+
+        // For wizard: allow 'temp' projectId before project creation
+        if (!isTemp) {
+            const project = await prisma.project.findFirst({
+                where: { id: projectId, userId: session.user.id },
+                select: { id: true },
+            });
+
+            if (!project) {
+                return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+            }
+        }
+
+        const { description } = await req.json();
+
+        if (!description || typeof description !== 'string') {
+            return NextResponse.json({ error: 'Description required' }, { status: 400 });
+        }
+
+        // Use Gemini to parse the text
+        const prompt = `Parse this character description into structured JSON profiles:
+
+"${description}"
+
+For each character mentioned, extract:
+- name: Character name
+- description: Brief physical description
+- hairColor: Hex color code (e.g., "#FFD700" for blonde). If only color name given, convert to hex.
+- eyeColor: Hex color code
+- skinTone: Hex color code (default "#FDE68A" if not specified)
+- outfits: Array of { name: string, primary: string (hex), secondary: string (hex) }
+- features: Any distinguishing features
+
+Return ONLY valid JSON array, no markdown:
+[{ "name": "...", "hairColor": "#...", ... }]
+
+Color name to hex conversions:
+- blonde/yellow: #FFD700
+- black: #1A1A1A
+- brown: #8B4513
+- red: #DC143C
+- pink: #FFB6C1
+- blue: #3B82F6
+- green: #22C55E
+- white/silver: #C0C0C0
+- orange: #FF6B00
+- purple: #9333EA`;
+
+        const result = await getTextGenAI().models.generateContent({
+            model: 'gemini-3-flash-preview',
+            contents: prompt,
+        });
+
+        const text = result.text || '';
+
+        // Parse JSON from response
+        let profiles;
+        try {
+            // Remove markdown code blocks if present
+            const stripped = text.replace(/```json?\n?|\n?```/g, '').trim();
+            const arrayMatch = stripped.match(/\[[\s\S]*\]/);
+            const jsonStr = arrayMatch ? arrayMatch[0] : stripped;
+            profiles = JSON.parse(jsonStr);
+        } catch {
+            return NextResponse.json(
+                { error: 'Failed to parse AI response', raw: text },
+                { status: 500 }
+            );
+        }
+
+        if (!Array.isArray(profiles)) {
+            return NextResponse.json(
+                { error: 'Invalid response format' },
+                { status: 500 }
+            );
+        }
+
+        const parsedResult = CharacterArraySchema.safeParse(profiles);
+        if (!parsedResult.success) {
+            return NextResponse.json(
+                { error: 'Invalid response format', details: parsedResult.error.issues },
+                { status: 500 }
+            );
+        }
+
+        const normalizedProfiles = parsedResult.data
+            .map(profile => normalizeProfileInput(profile))
+            .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
+
+        // For temp project, just return parsed profiles without saving
+        if (isTemp) {
+            return NextResponse.json({
+                success: true,
+                parsed: normalizedProfiles,
+            });
+        }
+
+        // Validate and save each profile
+        const created = [];
+        const errors = [];
+
+        for (const p of normalizedProfiles) {
+            try {
+                // Check for existing
+                const existing = await prisma.characterProfile.findUnique({
+                    where: { projectId_name: { projectId, name: p.name } },
+                });
+
+                if (existing) {
+                    errors.push(`${p.name}: already exists`);
+                    continue;
+                }
+
+                const profile = await prisma.characterProfile.create({
+                    data: {
+                        projectId,
+                        name: p.name,
+                        description: p.description || null,
+                        hairColor: p.hairColor,
+                        eyeColor: p.eyeColor,
+                        skinTone: p.skinTone,
+                        outfits: p.outfits,
+                        features: p.features || null,
+                        sources: p.sources,
+                    },
+                });
+                created.push(profile);
+            } catch (err) {
+                errors.push(`${p.name}: ${err instanceof Error ? err.message : 'failed'}`);
+            }
+        }
+
+        return NextResponse.json({
+            success: true,
+            created,
+            errors: errors.length > 0 ? errors : undefined,
+            parsed: normalizedProfiles,
+        });
+    } catch (error) {
+        logger.error('From text error', error);
+        return NextResponse.json({ error: 'Failed to parse description' }, { status: 500 });
+    }
+}

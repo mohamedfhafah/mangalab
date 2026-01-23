@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { stripe } from '@/lib/stripe';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('billing-portal');
 
 /**
  * Stripe Customer Portal API
@@ -42,7 +45,7 @@ export async function POST() {
         return NextResponse.json({ url: portalSession.url });
 
     } catch (error) {
-        console.error('[BILLING_PORTAL_ERROR]', error);
+        logger.error('Billing portal error', error);
         return NextResponse.json({ error: 'Failed to create portal session' }, { status: 500 });
     }
 }

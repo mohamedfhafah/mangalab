@@ -4,40 +4,44 @@ import { motion } from 'framer-motion';
 import { Palette, Globe, Layers, Maximize2, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const features = [
-    {
-        icon: <Palette size={32} className="text-violet-500" />,
-        title: "Smart Colorization",
-        desc: "Our AI understands context, skin tones, and lighting to produce professional-grade colors.",
-        className: "md:col-span-2 lg:col-span-2 bg-gradient-to-br from-background via-background to-violet-500/5 hover:border-violet-500/50"
-    },
-    {
-        icon: <Globe size={32} className="text-cyan-500" />,
-        title: "Translation",
-        desc: "Read in your native language. Supports JP, KR, CN to EN, ES, FR and more.",
-        className: "md:col-span-1 bg-gradient-to-br from-background via-background to-cyan-500/5 hover:border-cyan-500/50"
-    },
-    {
-        icon: <Maximize2 size={32} className="text-pink-500" />,
-        title: "4K Upscaling",
-        desc: "Turn grainy scans into crisp, printable high-definition pages.",
-        className: "md:col-span-1 bg-gradient-to-br from-background via-background to-pink-500/5 hover:border-pink-500/50"
-    },
-    {
-        icon: <Layers size={32} className="text-emerald-500" />,
-        title: "Layer Preservation",
-        desc: "Text bubbles remain crisp. We only color the art, not the text.",
-        className: "md:col-span-1 bg-gradient-to-br from-background via-background to-emerald-500/5 hover:border-emerald-500/50"
-    },
-    {
-        icon: <Download size={32} className="text-amber-500" />,
-        title: "Batch Export",
-        desc: "Process entire chapters at once and download as ZIP or PDF.",
-        className: "md:col-span-1 lg:col-span-1 bg-gradient-to-br from-background via-background to-amber-500/5 hover:border-amber-500/50"
-    }
-];
+import { useTranslations } from 'next-intl';
 
 export function Features() {
+    const t = useTranslations('home.features');
+
+    const features = [
+        {
+            icon: <Palette size={32} className="text-violet-500" />,
+            title: t("smartColor"),
+            desc: t("smartColorDesc"),
+            className: "md:col-span-2 lg:col-span-2 bg-gradient-to-br from-background via-background to-violet-500/5 hover:border-violet-500/50"
+        },
+        {
+            icon: <Globe size={32} className="text-cyan-500" />,
+            title: t("translation"),
+            desc: t("translationDesc"),
+            className: "md:col-span-1 bg-gradient-to-br from-background via-background to-cyan-500/5 hover:border-cyan-500/50"
+        },
+        {
+            icon: <Maximize2 size={32} className="text-pink-500" />,
+            title: t("upscaling"),
+            desc: t("upscalingDesc"),
+            className: "md:col-span-1 bg-gradient-to-br from-background via-background to-pink-500/5 hover:border-pink-500/50"
+        },
+        {
+            icon: <Layers size={32} className="text-emerald-500" />,
+            title: t("layers"),
+            desc: t("layersDesc"),
+            className: "md:col-span-1 bg-gradient-to-br from-background via-background to-emerald-500/5 hover:border-emerald-500/50"
+        },
+        {
+            icon: <Download size={32} className="text-amber-500" />,
+            title: t("batch"),
+            desc: t("batchDesc"),
+            className: "md:col-span-1 lg:col-span-1 bg-gradient-to-br from-background via-background to-amber-500/5 hover:border-amber-500/50"
+        }
+    ];
+
     return (
         <section className="py-32 relative" id="features">
             <div className="container px-4 md:px-6 mx-auto max-w-7xl">
@@ -48,9 +52,11 @@ export function Features() {
                         viewport={{ once: true }}
                         className="text-4xl md:text-5xl font-bold mb-6"
                     >
-                        Everything You Need to <br />
+                        {t.rich('title', {
+                            br: () => <br />
+                        })}
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-500 to-cyan-400">
-                            Upgrade Your Library
+                            {t('subtitle')}
                         </span>
                     </motion.h2>
                 </div>
@@ -81,3 +87,4 @@ export function Features() {
         </section>
     );
 }
+

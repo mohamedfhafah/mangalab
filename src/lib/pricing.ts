@@ -5,7 +5,7 @@ export type Resolution = 'HD' | 'HD_PLUS' | 'FOUR_K';
 
 // Cost per credit by resolution (in USD)
 export const COST_PER_CREDIT = {
-    HD: 0.045,      // Gemini 2.5 Flash
+    HD: 0.045,      // Gemini 2.5 Flash Image
     HD_PLUS: 0.151, // Gemini 3 Pro 2K
     FOUR_K: 0.271,  // Gemini 3 Pro 4K
     WEIGHTED_AVG: 0.083, // 70% HD, 25% HD+, 5% 4K

@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { stripe } from '@/lib/stripe';
+import { getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
 import { SUBSCRIPTION_TIERS, getTierPrice, BillingPeriod } from '@/lib/pricing';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('billing-switch');
 
 /**
  * Switch Subscription Billing Period (Monthly ↔ Yearly)
@@ -89,7 +92,12 @@ export async function POST(req: NextRequest) {
         });
 
         // Get the period end from the subscription
-        const periodEnd = (updatedSubscription as unknown as { current_period_end: number }).current_period_end;
+        const periodEnd = getSubscriptionPeriodEnd(updatedSubscription);
+        if (!periodEnd) {
+            return NextResponse.json({
+                error: 'Unable to determine billing period end'
+            }, { status: 500 });
+        }
 
         // Update user's billing period in database
         await prisma.user.update({
@@ -105,7 +113,7 @@ export async function POST(req: NextRequest) {
             ? tier.monthlyPrice * 12 - tier.yearlyPrice
             : 0;
 
-        console.log(`✅ [SWITCH] User ${session.user.id} switched to ${targetPeriod} billing`);
+        logger.info(`User ${session.user.id} switched to ${targetPeriod} billing`);
 
         return NextResponse.json({
             success: true,
@@ -119,7 +127,7 @@ export async function POST(req: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[SWITCH_BILLING_ERROR]', error);
+        logger.error('Switch billing error', error);
         return NextResponse.json({
             error: error instanceof Error ? error.message : 'Failed to switch billing period'
         }, { status: 500 });

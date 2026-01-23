@@ -122,13 +122,9 @@ export async function withRateLimit(
  */
 export async function quickRateLimit(
     identifier: string,
-    maxRequests: number = 10,
-    windowMs: number = 60000
+    _maxRequests: number = 10,
+    _windowMs: number = 60000
 ): Promise<boolean> {
-    // Simple in-memory rate limit (for serverless, use Redis in production)
-    const now = Date.now();
-    const windowStart = now - windowMs;
-
     // This is a simplified version - in production use Redis or similar
     const rateLimitKey = `quick:${identifier}`;
     const rateLimit = await checkRateLimit(rateLimitKey, 'authenticated');

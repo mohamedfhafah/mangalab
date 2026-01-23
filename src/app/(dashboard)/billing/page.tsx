@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('billing-page');
 
 interface BillingInfo {
     plan: string;
@@ -44,7 +47,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: typeof 
 };
 
 export default function BillingPage() {
-    const { data: session, status } = useSession();
+    const { status } = useSession();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [portalLoading, setPortalLoading] = useState(false);
@@ -66,14 +69,14 @@ export default function BillingPage() {
             const res = await fetch('/api/user/billing', { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
-                console.log('[Billing] Fetched data:', data);
+                logger.debug('Fetched billing data', data);
                 setBillingInfo(data);
             } else {
                 const errorData = await res.json();
                 setError(errorData.error || 'Failed to fetch billing info');
             }
         } catch (err) {
-            console.error('Failed to fetch billing info:', err);
+            logger.error('Failed to fetch billing info', err);
             setError('Failed to load billing information');
         } finally {
             setLoading(false);
@@ -92,7 +95,7 @@ export default function BillingPage() {
                 alert(data.error || 'Failed to open billing portal');
             }
         } catch (err) {
-            console.error('Failed to open portal:', err);
+            logger.error('Failed to open portal', err);
             alert('Failed to open billing portal');
         } finally {
             setPortalLoading(false);
@@ -116,7 +119,7 @@ export default function BillingPage() {
                 alert(data.error || 'Failed to cancel subscription');
             }
         } catch (err) {
-            console.error('Failed to cancel:', err);
+            logger.error('Failed to cancel subscription', err);
             alert('Failed to cancel subscription');
         } finally {
             setCancelLoading(false);

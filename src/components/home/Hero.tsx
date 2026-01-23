@@ -8,6 +8,8 @@ import { ComparisonSlider } from './ComparisonSlider';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 
+import { useTranslations } from 'next-intl';
+
 const variants: Variants = {
     hidden: { opacity: 0, y: 30 },
     visible: (i: number) => ({
@@ -42,11 +44,12 @@ function useCounter(target: number, duration: number = 2000) {
 }
 
 export function Hero() {
+    const t = useTranslations('home.hero');
     const { data: session } = useSession();
     const ctaHref = session ? '/projects/new' : '/register';
     const pagesCount = useCounter(10000, 2500);
     const [activeWord, setActiveWord] = useState(0);
-    const words = ['Color', 'Life', 'Magic'];
+    const words = t.raw('words') as string[];
 
     // Rotate through words
     useEffect(() => {
@@ -114,8 +117,8 @@ export function Hero() {
                         className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/20 rounded-full text-primary text-sm font-medium mb-6 backdrop-blur-sm"
                     >
                         <Sparkles size={14} className="animate-pulse" />
-                        <span>Powered by Advanced AI</span>
-                        <span className="px-2 py-0.5 bg-primary/20 rounded-full text-xs font-bold">NEW</span>
+                        <span>{t('badge')}</span>
+                        <span className="px-2 py-0.5 bg-primary/20 rounded-full text-xs font-bold">{t('badgeNew')}</span>
                     </motion.div>
 
                     <motion.h1
@@ -125,10 +128,10 @@ export function Hero() {
                         variants={variants}
                         className="text-5xl md:text-6xl lg:text-7xl font-bold leading-[1.05] mb-6 tracking-tight"
                     >
-                        Relive Your Favorite{' '}
+                        {t('title1')}{' '}
                         <br className="hidden sm:block" />
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-cyan-400 to-pink-500 animate-gradient-x bg-[length:200%_auto]">
-                            Manga in Full{' '}
+                            {t('title2')}{' '}
                         </span>
                         <br className="hidden sm:block" />
                         {/* Animated rotating word */}
@@ -155,9 +158,9 @@ export function Hero() {
                         variants={variants}
                         className="text-lg md:text-xl text-muted-foreground leading-relaxed mb-10 max-w-lg"
                     >
-                        Instantly transform black & white chapters into{' '}
-                        <span className="text-foreground font-medium">vibrant masterpieces</span>{' '}
-                        using advanced AI. Translate text seamlessly while preserving the original art style.
+                        {t.rich('description', {
+                            vibrant: (chunks) => <span className="text-foreground font-medium">{chunks}</span>
+                        })}
                     </motion.p>
 
                     <motion.div
@@ -170,14 +173,14 @@ export function Hero() {
                         <Link href={ctaHref}>
                             <Button variant="cosmic" size="xl" className="group shadow-2xl shadow-primary/30">
                                 <Play size={16} className="mr-2" fill="currentColor" />
-                                {session ? 'Create New Project' : 'Start for Free'}
+                                {session ? t('ctaCreate') : t('ctaStart')}
                                 <ArrowRight size={18} className="ml-2 transition-transform group-hover:translate-x-1" />
                             </Button>
                         </Link>
                         <Link href="#showcase">
                             <Button variant="manga" size="xl" className="backdrop-blur-sm">
                                 <Star size={16} className="mr-2" />
-                                See Examples
+                                {t('ctaExamples')}
                             </Button>
                         </Link>
                     </motion.div>
@@ -197,7 +200,7 @@ export function Hero() {
                                 </strong>
                                 <span className="text-primary text-xl font-bold">+</span>
                             </div>
-                            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Pages Colored</span>
+                            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">{t('statsPages')}</span>
                         </div>
                         <div className="w-px h-12 bg-gradient-to-b from-transparent via-border to-transparent" />
                         <div className="flex flex-col">
@@ -210,12 +213,12 @@ export function Hero() {
                                     ))}
                                 </div>
                             </div>
-                            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">User Rating</span>
+                            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">{t('statsRating')}</span>
                         </div>
                         <div className="hidden sm:block w-px h-12 bg-gradient-to-b from-transparent via-border to-transparent" />
                         <div className="hidden sm:flex flex-col">
                             <strong className="font-heading text-3xl md:text-4xl text-foreground">50+</strong>
-                            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Languages</span>
+                            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">{t('statsLanguages')}</span>
                         </div>
                     </motion.div>
                 </div>

@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('admin-rate-limits');
 
 // GET /api/admin/rate-limits - Current rate limit status
 export async function GET() {
@@ -55,7 +58,7 @@ export async function GET() {
             topUsers: (grouped.users || []).slice(0, 20),
         });
     } catch (error) {
-        console.error('Rate limits error:', error);
+        logger.error('Rate limits error', error);
         return NextResponse.json(
             { error: 'Failed to fetch rate limits' },
             { status: 500 }

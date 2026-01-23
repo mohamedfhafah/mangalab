@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "coverage/**",
     "next-env.d.ts",
   ]),
   {
@@ -30,6 +31,12 @@ const eslintConfig = defineConfig([
       // Disable cosmetic rules that don't affect functionality
       "react/no-unescaped-entities": "off", // Apostrophes in UI text are fine
       "@next/next/no-img-element": "off", // Using <img> for dynamic/blob URLs is intentional
+    },
+  },
+  {
+    files: ["**/*.cjs", "**/list-models.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
     },
   },
 ]);

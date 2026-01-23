@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('user-billing');
 
 /**
  * Get user billing information
@@ -41,7 +44,7 @@ export async function GET() {
         });
 
     } catch (error) {
-        console.error('[BILLING_INFO_ERROR]', error);
+        logger.error('Billing info error', error);
         return NextResponse.json({ error: 'Failed to fetch billing info' }, { status: 500 });
     }
 }

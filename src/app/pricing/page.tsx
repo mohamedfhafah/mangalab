@@ -7,6 +7,10 @@ import { Check, X, Sparkles, Zap, Crown, HelpCircle, Coins, TrendingUp } from 'l
 import { cn } from '@/lib/utils';
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, BillingPeriod, getTierPrice, getYearlySavings } from '@/lib/pricing';
 import { useSession } from 'next-auth/react';
+import { createLogger } from '@/lib/logger';
+import { useTranslations } from 'next-intl';
+
+const logger = createLogger('pricing');
 
 const tierIcons = {
     free: Sparkles,
@@ -30,6 +34,7 @@ const tierStyles: Record<string, { color: string; iconBg: string }> = {
 };
 
 export default function PricingPage() {
+    const t = useTranslations('pricing');
     const { data: session } = useSession();
     const [loadingId, setLoadingId] = useState<string | null>(null);
     const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
@@ -100,11 +105,11 @@ export default function PricingPage() {
             if (data.url) {
                 window.location.href = data.url;
             } else {
-                console.error('Checkout error:', data.error);
+                logger.error('Checkout error', data.error);
                 setLoadingId(null);
             }
         } catch (error) {
-            console.error('Checkout failed', error);
+            logger.error('Checkout failed', error);
             setLoadingId(null);
         }
     };
@@ -115,14 +120,13 @@ export default function PricingPage() {
                 {/* Header */}
                 <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
                     <h1 className="text-4xl md:text-6xl font-black font-display tracking-tight text-foreground mb-6">
-                        Simple and
+                        {t('title')}
                         <span className="block bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text text-transparent">
-                            Transparent Pricing
+                            {t('titleTransparent')}
                         </span>
                     </h1>
                     <p className="text-xl text-muted-foreground">
-                        Choose the plan that fits your reading needs.
-                        Change your mind anytime.
+                        {t('subtitle')}
                     </p>
                 </div>
 
@@ -139,7 +143,7 @@ export default function PricingPage() {
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
-                                Monthly
+                                {t('monthly')}
                             </button>
                             <button
                                 onClick={() => setBillingPeriod('yearly')}
@@ -150,9 +154,9 @@ export default function PricingPage() {
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
-                                Yearly
+                                {t('yearly')}
                                 <span className="absolute -top-2 -right-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">
-                                    -17%
+                                    {t('saveYearly')}
                                 </span>
                             </button>
                         </div>
@@ -175,6 +179,9 @@ export default function PricingPage() {
                         const isCurrent = currentPlanId === tier.id;
                         const isDowngrade = tierRank < currentRank;
 
+                        // Get translated features
+                        const translatedFeatures = t.raw(`tiers.${tier.id}.features`) as string[];
+
                         return (
                             <div
                                 key={tier.id}
@@ -187,13 +194,13 @@ export default function PricingPage() {
                                 {isPro && (
                                     <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 md:translate-x-0 md:right-8 bg-gradient-to-r from-yellow-500 to-orange-500 text-black text-xs font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
                                         <Sparkles size={12} className="fill-current" />
-                                        <span>MOST POPULAR</span>
+                                        <span>{t('mostPopular')}</span>
                                     </div>
                                 )}
 
                                 {billingPeriod === 'yearly' && savings > 0 && (
                                     <div className="absolute top-0 left-8 -translate-y-1/2 bg-gradient-to-r from-green-500 to-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg">
-                                        Save {savings}%
+                                        {t('savePercentage', { count: savings })}
                                     </div>
                                 )}
 
@@ -204,11 +211,9 @@ export default function PricingPage() {
                                     )}>
                                         <Icon size={28} />
                                     </div>
-                                    <h2 className="text-2xl font-bold mb-2 text-foreground">{tier.name}</h2>
+                                    <h2 className="text-2xl font-bold mb-2 text-foreground">{t(`tiers.${tier.id}.name`)}</h2>
                                     <p className="text-muted-foreground text-sm h-10">
-                                        {tier.id === 'free' && 'Perfect to discover MangaLab'}
-                                        {tier.id === 'pro' && 'For manga enthusiasts'}
-                                        {tier.id === 'pro_plus' && 'The ultimate power for your mangas'}
+                                        {t(`tiers.${tier.id}.desc`)}
                                     </p>
                                 </div>
 
@@ -217,31 +222,34 @@ export default function PricingPage() {
                                         <span className="text-4xl font-bold font-display text-foreground">
                                             ${billingPeriod === 'yearly' ? (price / 12).toFixed(2) : price.toFixed(2)}
                                         </span>
-                                        <span className="text-muted-foreground">/month</span>
+                                        <span className="text-muted-foreground">{t('perMonth')}</span>
                                     </div>
                                     {billingPeriod === 'yearly' && price > 0 && (
                                         <div className="mt-1 text-sm text-muted-foreground">
                                             <span className="line-through">${tier.monthlyPrice.toFixed(2)}</span>
-                                            <span className="ml-2 text-green-500">Billed ${price.toFixed(2)}/year</span>
+                                            <span className="ml-2 text-green-500">{t('billedYearly', { price: price.toFixed(2) })}</span>
                                         </div>
                                     )}
                                 </div>
 
                                 <ul className="space-y-4 mb-8 flex-1">
-                                    {tier.features.map((feature, index) => (
-                                        <li key={index} className={cn("flex items-start gap-3 text-sm", feature.included ? "text-foreground" : "text-muted-foreground/50")}>
-                                            {feature.included ? (
-                                                <div className="mt-0.5 p-0.5 rounded-full bg-green-500/20 text-green-500 flex-shrink-0">
-                                                    <Check size={12} strokeWidth={3} />
-                                                </div>
-                                            ) : (
-                                                <div className="mt-0.5 p-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">
-                                                    <X size={12} strokeWidth={3} />
-                                                </div>
-                                            )}
-                                            {feature.text}
-                                        </li>
-                                    ))}
+                                    {tier.features.map((feature, index) => {
+                                        const featureText = translatedFeatures[index] || feature.text;
+                                        return (
+                                            <li key={index} className={cn("flex items-start gap-3 text-sm", feature.included ? "text-foreground" : "text-muted-foreground/50")}>
+                                                {feature.included ? (
+                                                    <div className="mt-0.5 p-0.5 rounded-full bg-green-500/20 text-green-500 flex-shrink-0">
+                                                        <Check size={12} strokeWidth={3} />
+                                                    </div>
+                                                ) : (
+                                                    <div className="mt-0.5 p-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">
+                                                        <X size={12} strokeWidth={3} />
+                                                    </div>
+                                                )}
+                                                {featureText}
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
 
                                 <div className="w-full mt-auto">
@@ -250,20 +258,20 @@ export default function PricingPage() {
                                         session ? (
                                             isCurrent ? (
                                                 <Button variant="secondary" className="w-full" size="lg" disabled>
-                                                    Current Plan
+                                                    {t('currentPlan')}
                                                 </Button>
                                             ) : (
                                                 // User is on higher plan, show link to billing to cancel
                                                 <Link href="/billing" className="w-full">
                                                     <Button variant="secondary" className="w-full" size="lg">
-                                                        Manage in Billing
+                                                        {t('manageInBilling')}
                                                     </Button>
                                                 </Link>
                                             )
                                         ) : (
                                             <Link href="/register" className="w-full">
                                                 <Button variant="secondary" className="w-full" size="lg">
-                                                    Get Started
+                                                    {t('getStarted')}
                                                 </Button>
                                             </Link>
                                         )
@@ -271,7 +279,7 @@ export default function PricingPage() {
                                         // Not logged in - show register
                                         <Link href={`/register?plan=${tier.id}`} className="w-full">
                                             <Button variant={isPro ? 'cosmic' : 'secondary'} className="w-full" size="lg">
-                                                Choose {tier.name}
+                                                {t('choosePlan', { name: t(`tiers.${tier.id}.name`) })}
                                             </Button>
                                         </Link>
                                     ) : isCurrent ? (
@@ -284,18 +292,18 @@ export default function PricingPage() {
                                                 onClick={() => handleSwitchBilling(billingPeriod)}
                                                 isLoading={switchLoading}
                                             >
-                                                Switch to {billingPeriod === 'yearly' ? 'Yearly' : 'Monthly'}
-                                                {billingPeriod === 'yearly' && ' (Save 17%)'}
+                                                {t('switchTo', { period: billingPeriod === 'yearly' ? t('yearly') : t('monthly') })}
+                                                {billingPeriod === 'yearly' && t('saveSuffix')}
                                             </Button>
                                         ) : (
                                             <Button variant={isPro ? 'cosmic' : 'secondary'} className="w-full" size="lg" disabled>
-                                                Current Plan
+                                                {t('currentPlan')}
                                             </Button>
                                         )
                                     ) : isDowngrade ? (
                                         // Lower tier - user already has this included
                                         <Button variant="secondary" className="w-full" size="lg" disabled>
-                                            Included in Your Plan
+                                            {t('includedInPlan')}
                                         </Button>
                                     ) : (
                                         // Upgrade
@@ -307,7 +315,7 @@ export default function PricingPage() {
                                             isLoading={loadingId === tier.id}
                                             disabled={loadingId !== null}
                                         >
-                                            Upgrade to {tier.name}
+                                            {t('upgradeTo', { name: t(`tiers.${tier.id}.name`) })}
                                         </Button>
                                     )}
                                 </div>
@@ -321,13 +329,13 @@ export default function PricingPage() {
                     <div className="text-center mb-12">
                         <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/20 rounded-full text-primary text-sm font-medium mb-4">
                             <Coins size={16} />
-                            Credit Packs
+                            {t('creditPacks.titleBadge')}
                         </div>
                         <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-                            Need More Credits?
+                            {t('creditPacks.title')}
                         </h2>
                         <p className="text-muted-foreground max-w-2xl mx-auto">
-                            Purchase additional credits anytime. The more you buy, the more you save!
+                            {t('creditPacks.subtitle')}
                         </p>
                     </div>
 
@@ -344,14 +352,14 @@ export default function PricingPage() {
                             >
                                 {pack.popular && (
                                     <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                                        BEST VALUE
+                                        {t('creditPacks.bestValue')}
                                     </div>
                                 )}
 
                                 {pack.savings > 0 && (
                                     <div className="absolute -top-2 right-2 flex items-center gap-1 bg-green-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                                         <TrendingUp size={10} />
-                                        {pack.savings}% OFF
+                                        {t('creditPacks.off', { count: pack.savings })}
                                     </div>
                                 )}
 
@@ -360,14 +368,14 @@ export default function PricingPage() {
                                         {pack.credits}
                                     </div>
                                     <div className="text-xs text-muted-foreground uppercase tracking-wider mb-4">
-                                        credits
+                                        {t('creditPacks.credits')}
                                     </div>
 
                                     <div className="text-xl font-bold text-foreground mb-1">
                                         ${pack.price.toFixed(2)}
                                     </div>
                                     <div className="text-[10px] text-muted-foreground mb-4">
-                                        ${pack.pricePerCredit.toFixed(2)} / credit
+                                        {t('creditPacks.perCredit', { price: `$${pack.pricePerCredit.toFixed(2)}` })}
                                     </div>
 
                                     <Button
@@ -378,7 +386,7 @@ export default function PricingPage() {
                                         isLoading={loadingId === pack.id}
                                         disabled={loadingId !== null}
                                     >
-                                        Buy
+                                        {t('creditPacks.buy')}
                                     </Button>
                                 </div>
                             </div>
@@ -388,21 +396,15 @@ export default function PricingPage() {
 
                 {/* FAQ Section */}
                 <div className="max-w-4xl mx-auto w-full">
-                    <h2 className="text-2xl font-bold text-center mb-10 text-foreground">Frequently Asked Questions</h2>
+                    <h2 className="text-2xl font-bold text-center mb-10 text-foreground">{t('faq.title')}</h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {[
-                            { q: "How do credits work?", a: "One credit allows you to process one manga page (colorization or translation). Subscription credits renew monthly, while purchased credits never expire." },
-                            { q: "Can I cancel anytime?", a: "Yes, absolutely. You can cancel your subscription in one click from your dashboard. No commitment required." },
-                            { q: "What is the image quality?", a: "Free/Pro offer HD (1080p). Pro offers HD+ (1440p). Pro+ reaches 4K (2160p) via AI upscaling for perfect sharpness." },
-                            { q: "Do purchased credits expire?", a: "No! Credits you purchase never expire. Subscription credits reset monthly, but purchased credits stay in your account forever." },
-                            { q: "What's the difference between monthly and yearly?", a: "Yearly plans give you 2 months FREE (17% off). You get the same features, just at a better price when paid annually." },
-                        ].map((faq, i) => (
-                            <div key={i} className="p-6 rounded-xl bg-card/40 border border-border hover:bg-card/60 transition-colors backdrop-blur-sm shadow-sm">
+                        {[1, 2, 3, 4, 5].map((idx) => (
+                            <div key={idx} className="p-6 rounded-xl bg-card/40 border border-border hover:bg-card/60 transition-colors backdrop-blur-sm shadow-sm">
                                 <h3 className="font-bold mb-2 flex items-center gap-2 text-foreground">
                                     <HelpCircle size={16} className="text-secondary" />
-                                    {faq.q}
+                                    {t(`faq.q${idx}`)}
                                 </h3>
-                                <p className="text-sm text-muted-foreground leading-relaxed pl-6">{faq.a}</p>
+                                <p className="text-sm text-muted-foreground leading-relaxed pl-6">{t(`faq.a${idx}`)}</p>
                             </div>
                         ))}
                     </div>

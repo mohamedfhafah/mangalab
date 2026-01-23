@@ -6,6 +6,9 @@ import { verifyCaptcha } from '@/lib/captcha';
 import { validateEmail } from '@/lib/disposable-emails';
 import { generateVerificationToken, sendVerificationEmail } from '@/lib/email';
 import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('register');
 
 const registerSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -92,8 +95,6 @@ export async function POST(request: NextRequest) {
         const verificationToken = generateVerificationToken();
         const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-        // TODO: When you have a domain for Resend, set REQUIRE_EMAIL_VERIFICATION=true in .env
-        // to enable email verification before granting credits
         const requireEmailVerification = process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
 
         // Create user - grant credits immediately if verification is disabled
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
         // Send verification email
         const emailResult = await sendVerificationEmail(email, name, verificationToken);
         if (!emailResult.success) {
-            console.error('[REGISTER] Failed to send verification email:', emailResult.error);
+            logger.warn('Failed to send verification email', emailResult.error);
             // Don't fail registration if email fails, user can resend
         }
 
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
             { status: 201 }
         );
     } catch (error) {
-        console.error('Registration error:', error);
+        logger.error('Registration error', error);
         return NextResponse.json(
             { error: 'Something went wrong. Please try again.' },
             { status: 500 }

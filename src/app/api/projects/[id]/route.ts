@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { uploadFile } from '@/lib/storage';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('project');
 
 // Add pages to a project
 export async function POST(
@@ -89,7 +92,7 @@ export async function POST(
             pages: uploadedPages,
         });
     } catch (error) {
-        console.error('Add pages error:', error);
+        logger.error('Add pages error', error);
         return NextResponse.json(
             { error: 'Failed to add pages' },
             { status: 500 }
@@ -123,6 +126,24 @@ export async function GET(
                 pages: {
                     orderBy: { pageNumber: 'asc' },
                 },
+                processingJobs: {
+                    orderBy: { createdAt: 'desc' },
+                    take: 1,
+                    select: {
+                        id: true,
+                        status: true,
+                        totalPages: true,
+                        processedPages: true,
+                        failedPages: true,
+                        metadata: true,
+                        lastError: true,
+                        lastErrorCode: true,
+                        startedAt: true,
+                        completedAt: true,
+                        createdAt: true,
+                        updatedAt: true,
+                    },
+                },
             },
         });
 
@@ -135,7 +156,7 @@ export async function GET(
 
         return NextResponse.json({ project });
     } catch (error) {
-        console.error('Get project error:', error);
+        logger.error('Get project error', error);
         return NextResponse.json(
             { error: 'Failed to get project' },
             { status: 500 }
@@ -187,7 +208,7 @@ export async function DELETE(
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        console.error('Delete project error:', error);
+        logger.error('Delete project error', error);
         return NextResponse.json(
             { error: 'Failed to delete project' },
             { status: 500 }

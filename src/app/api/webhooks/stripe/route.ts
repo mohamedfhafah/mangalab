@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { stripe } from '@/lib/stripe';
+import { getInvoiceSubscriptionId, getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
 import { prisma } from '@/lib/prisma';
 import Stripe from 'stripe';
 import { notifyCreditsAdded } from '@/lib/notifications';
 import { NotificationType, NotificationPriority, SubscriptionStatus, BillingPeriod } from '@prisma/client';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('stripe-webhook');
 
 export async function POST(req: NextRequest) {
-    console.log('🔔 [WEBHOOK] Received Stripe Webhook request');
+    logger.info('Received Stripe Webhook request');
     const body = await req.text();
     const signature = (await headers()).get('stripe-signature') as string;
 
@@ -15,7 +18,7 @@ export async function POST(req: NextRequest) {
 
     try {
         if (!process.env.STRIPE_WEBHOOK_SECRET) {
-            console.error('⚠️ STRIPE_WEBHOOK_SECRET is missing');
+            logger.error('STRIPE_WEBHOOK_SECRET is missing');
             return NextResponse.json({ error: 'Webhook secret missing' }, { status: 500 });
         }
 
@@ -25,52 +28,52 @@ export async function POST(req: NextRequest) {
             process.env.STRIPE_WEBHOOK_SECRET
         );
     } catch (error) {
-        console.error(`Webhook signature verification failed: ${(error as Error).message}`);
+        logger.error('Webhook signature verification failed', (error as Error).message);
         return NextResponse.json({ error: 'Webhook Error' }, { status: 400 });
     }
 
-    console.log(`🔍 Processing event: ${event.type}`);
+    logger.info(`Processing event: ${event.type}`);
 
     try {
         switch (event.type) {
             // ============ CHECKOUT ============
             case 'checkout.session.completed':
-                console.log('✅ checkout.session.completed');
+                logger.info('checkout.session.completed');
                 await handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session);
                 break;
 
             // ============ SUBSCRIPTIONS ============
             case 'customer.subscription.created':
-                console.log('✅ customer.subscription.created');
+                logger.info('customer.subscription.created');
                 await handleSubscriptionCreated(event.data.object as Stripe.Subscription);
                 break;
 
             case 'customer.subscription.updated':
-                console.log('✅ customer.subscription.updated');
+                logger.info('customer.subscription.updated');
                 await handleSubscriptionUpdated(event.data.object as Stripe.Subscription);
                 break;
 
             case 'customer.subscription.deleted':
-                console.log('✅ customer.subscription.deleted');
+                logger.info('customer.subscription.deleted');
                 await handleSubscriptionDeleted(event.data.object as Stripe.Subscription);
                 break;
 
             // ============ INVOICES ============
             case 'invoice.paid':
-                console.log('✅ invoice.paid');
+                logger.info('invoice.paid');
                 await handleInvoicePaid(event.data.object as Stripe.Invoice);
                 break;
 
             case 'invoice.payment_failed':
-                console.log('⚠️ invoice.payment_failed');
+                logger.warn('invoice.payment_failed');
                 await handleInvoicePaymentFailed(event.data.object as Stripe.Invoice);
                 break;
 
             default:
-                console.log(`Unhandled event type: ${event.type}`);
+                logger.debug(`Unhandled event type: ${event.type}`);
         }
     } catch (error) {
-        console.error('Error handling webhook event:', error);
+        logger.error('Error handling webhook event', error);
         return NextResponse.json({ error: 'Handler Error' }, { status: 500 });
     }
 
@@ -87,17 +90,17 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     const billingPeriodStr = session.metadata?.billingPeriod;
 
     if (!userId || !creditsStr) {
-        console.error('Missing metadata in checkout session:', session.id);
+        logger.warn('Missing metadata in checkout session', session.id);
         return;
     }
 
     const creditsToAdd = parseInt(creditsStr, 10);
     if (isNaN(creditsToAdd)) {
-        console.error('Invalid credits value:', creditsStr);
+        logger.warn('Invalid credits value', creditsStr);
         return;
     }
 
-    console.log(`💰 Fulfilling order for User ${userId}: +${creditsToAdd} credits (${type})`);
+    logger.info(`Fulfilling order for user ${userId}: +${creditsToAdd} credits (${type})`);
 
     // Determine billing period
     const billingPeriod: BillingPeriod | null = billingPeriodStr === 'yearly' ? 'YEARLY' : billingPeriodStr === 'monthly' ? 'MONTHLY' : null;
@@ -143,10 +146,10 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
             });
         }
     } catch (e) {
-        console.error('Failed to send notification:', e);
+        logger.warn('Failed to send notification', e);
     }
 
-    console.log(`✅ Fulfillment complete. New balance: ${updatedUser.credits}`);
+    logger.info(`Fulfillment complete. New balance: ${updatedUser.credits}`);
 }
 
 // ============ SUBSCRIPTION HANDLERS ============
@@ -160,21 +163,23 @@ async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
     });
 
     if (!user) {
-        console.error(`User not found for customer: ${customerId}`);
+        logger.warn(`User not found for customer: ${customerId}`);
         return;
     }
 
     // Update subscription details
+    const periodEnd = getSubscriptionPeriodEnd(subscription);
+
     await prisma.user.update({
         where: { id: user.id },
         data: {
             stripeSubscriptionId: subscription.id,
             subscriptionStatus: mapSubscriptionStatus(subscription.status),
-            subscriptionPeriodEnd: new Date(subscription.current_period_end * 1000),
+            subscriptionPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : undefined,
         },
     });
 
-    console.log(`✅ Subscription created for user ${user.id}: ${subscription.id}`);
+    logger.info(`Subscription created for user ${user.id}: ${subscription.id}`);
 }
 
 async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
@@ -185,20 +190,22 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
     });
 
     if (!user) {
-        console.error(`User not found for customer: ${customerId}`);
+        logger.warn(`User not found for customer: ${customerId}`);
         return;
     }
 
     // Update subscription status and period end
+    const periodEnd = getSubscriptionPeriodEnd(subscription);
+
     await prisma.user.update({
         where: { id: user.id },
         data: {
             subscriptionStatus: mapSubscriptionStatus(subscription.status),
-            subscriptionPeriodEnd: new Date(subscription.current_period_end * 1000),
+            subscriptionPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : undefined,
         },
     });
 
-    console.log(`✅ Subscription updated for user ${user.id}: status=${subscription.status}`);
+    logger.info(`Subscription updated for user ${user.id}: status=${subscription.status}`);
 }
 
 async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
@@ -209,7 +216,7 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
     });
 
     if (!user) {
-        console.error(`User not found for customer: ${customerId}`);
+        logger.warn(`User not found for customer: ${customerId}`);
         return;
     }
 
@@ -236,15 +243,16 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
         }
     });
 
-    console.log(`✅ Subscription canceled for user ${user.id}. Downgraded to FREE.`);
+    logger.info(`Subscription canceled for user ${user.id}. Downgraded to FREE.`);
 }
 
 // ============ INVOICE HANDLERS ============
 
 async function handleInvoicePaid(invoice: Stripe.Invoice) {
+    const subscriptionId = getInvoiceSubscriptionId(invoice);
     // Only handle subscription renewals, not the first invoice
-    if (!invoice.subscription || invoice.billing_reason !== 'subscription_cycle') {
-        console.log('Skipping invoice.paid - not a renewal');
+    if (!subscriptionId || invoice.billing_reason !== 'subscription_cycle') {
+        logger.debug('Skipping invoice.paid - not a renewal');
         return;
     }
 
@@ -255,12 +263,12 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
     });
 
     if (!user) {
-        console.error(`User not found for customer: ${customerId}`);
+        logger.warn(`User not found for customer: ${customerId}`);
         return;
     }
 
     // Get the subscription to find the plan
-    const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
 
     // Determine credits based on plan
     let creditsToAdd = 0;
@@ -271,16 +279,17 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
     }
 
     if (creditsToAdd === 0) {
-        console.log('No credits to add for this plan');
+        logger.debug('No credits to add for this plan');
         return;
     }
 
     // Add monthly credits
+    const periodEnd = getSubscriptionPeriodEnd(subscription);
     const updatedUser = await prisma.user.update({
         where: { id: user.id },
         data: {
             credits: { increment: creditsToAdd },
-            subscriptionPeriodEnd: new Date(subscription.current_period_end * 1000),
+            subscriptionPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : undefined,
             subscriptionStatus: 'ACTIVE',
         },
     });
@@ -298,7 +307,7 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
         }
     });
 
-    console.log(`✅ Monthly renewal for user ${user.id}: +${creditsToAdd} credits. New balance: ${updatedUser.credits}`);
+    logger.info(`Monthly renewal for user ${user.id}: +${creditsToAdd} credits. New balance: ${updatedUser.credits}`);
 }
 
 async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
@@ -309,7 +318,7 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
     });
 
     if (!user) {
-        console.error(`User not found for customer: ${customerId}`);
+        logger.warn(`User not found for customer: ${customerId}`);
         return;
     }
 
@@ -332,7 +341,7 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
         }
     });
 
-    console.log(`⚠️ Payment failed for user ${user.id}. Status set to PAST_DUE.`);
+    logger.warn(`Payment failed for user ${user.id}. Status set to PAST_DUE.`);
 }
 
 // ============ HELPERS ============

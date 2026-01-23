@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('credits-page');
 
 interface PageDetail {
     id: string;
@@ -85,7 +88,7 @@ export default function CreditsHistoryPage() {
                 setData(result);
             }
         } catch (error) {
-            console.error('Failed to fetch credits history:', error);
+            logger.error('Failed to fetch credits history', error);
         } finally {
             setLoading(false);
         }

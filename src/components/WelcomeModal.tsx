@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui';
+import { createLogger } from '@/lib/logger';
 import {
     Sparkles,
     Mail,
@@ -11,7 +12,8 @@ import {
     RefreshCw,
     X
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+
+const logger = createLogger('welcome-modal');
 
 interface WelcomeModalProps {
     isOpen: boolean;
@@ -39,7 +41,7 @@ export function WelcomeModal({ isOpen, onClose, userName, userEmail }: WelcomeMo
                 setResendSuccess(true);
             }
         } catch (error) {
-            console.error('Failed to resend:', error);
+            logger.error('Failed to resend verification email', error);
         } finally {
             setResending(false);
         }

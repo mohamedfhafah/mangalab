@@ -1,14 +1,767 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/gemini';
+import { analyzePage } from '@/lib/analysis';
 import { getFileAsBase64, uploadFile } from '@/lib/storage';
 import { ColorStyle, Resolution } from '@/types';
 import { notifyProcessingStatus, checkAndNotifyCredits, pushToSSE } from '@/lib/notifications';
+import { Prisma, type CharacterProfile } from '@prisma/client';
+import { createLogger } from '@/lib/logger';
+import { randomUUID } from 'crypto';
+import { z } from 'zod';
+import { classifyProcessingError, type ProcessingErrorDetails } from '@/lib/processing-errors';
+import {
+    detectActiveCharactersFromBase64,
+    filterActiveProfiles,
+    buildLightingInstructions,
+    buildCharacterReferenceData,
+    validateColorization,
+    buildProfilesSignature,
+    shouldUseDetection,
+    buildReferenceFallbackMap,
+    applyReferenceFallbacks,
+    type ReferenceImageData,
+    type ReferenceImageCache,
+    type SceneContext,
+    type DetectionResult,
+} from '@/lib/character-detection';
+
+const logger = createLogger('project-process');
+const MAX_REVISIONS = 20;
+const MAX_RETRIES = 3;
+const RETRY_DELAY_BASE = 5000; // 5 seconds base delay
 
 // Force dynamic to prevent caching processing results
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes timeout for pro/hobby plans
+
+type AnalysisData = {
+    detection?: DetectionResult;
+    detectionMeta?: { profilesSignature?: string };
+    qa?: {
+        colorValidation?: {
+            valid: boolean;
+            issues: string[];
+            confidence: number;
+            skipped?: boolean;
+        };
+        translation?: {
+            hasText?: boolean;
+            textLanguage?: string | null;
+            confidence?: number;
+            skipped?: boolean;
+            reason?: string;
+        };
+        lastCheckedAt?: string;
+    };
+    revisions?: Array<{
+        id: string;
+        createdAt: string;
+        source?: string;
+        settings?: Record<string, unknown>;
+        colorizedUrl?: string | null;
+        translatedUrl?: string | null;
+        combinedUrl?: string | null;
+    }>;
+    currentRevisionId?: string;
+    processingError?: {
+        code: string;
+        message: string;
+        hint?: string;
+        retryable?: boolean;
+        at?: string;
+    } | null;
+};
+
+type JobMode = 'pending' | 'failed' | 'all';
+
+type ProcessingJobMetadata = {
+    mode?: JobMode;
+};
+
+const ProcessBodySchema = z.object({
+    action: z.enum(['start', 'pause', 'resume', 'retry_failed']).optional(),
+    mode: z.enum(['pending', 'failed', 'all']).optional(),
+});
+
+const getCreditsPerPage = (resolution: string, aiModel?: string): number => {
+    if (resolution === 'FOUR_K') return 5;
+    if (resolution === 'HD_PLUS') return 3;
+    if (resolution === 'HD' && aiModel === 'PRO') return 2;
+    return 1;
+};
+
+const getProcessingMode = (rawMode?: string, action?: string): JobMode => {
+    if (action === 'retry_failed') return 'failed';
+    if (rawMode === 'failed' || rawMode === 'all') return rawMode;
+    return 'pending';
+};
+
+const getPageFilterForMode = (mode: JobMode): Prisma.PageWhereInput => {
+    if (mode === 'failed') return { status: 'FAILED' };
+    if (mode === 'all') return { status: { in: ['PENDING', 'FAILED'] } };
+    return { status: 'PENDING' };
+};
+
+const toInputJsonValue = (value: unknown): Prisma.InputJsonValue => (
+    value as Prisma.InputJsonValue
+);
+
+const addJitter = (delay: number): number => {
+    const jitter = delay * 0.3 * (Math.random() * 2 - 1);
+    return Math.max(1000, delay + jitter);
+};
+
+const getSafeAnalysisData = (data: unknown): AnalysisData => {
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+        return data as AnalysisData;
+    }
+    return {};
+};
+
+const runProcessingJob = async (jobId: string, userId: string) => {
+    try {
+        const job = await prisma.processingJob.findUnique({
+            where: { id: jobId },
+            include: {
+                project: {
+                    include: {
+                        user: true,
+                    },
+                },
+            },
+        });
+
+        if (!job) {
+            logger.warn('⚠️ [JOB] Job not found:', jobId);
+            return;
+        }
+
+        if (!job.project || job.project.userId !== userId) {
+            logger.warn('⚠️ [JOB] Unauthorized job access:', jobId);
+            return;
+        }
+
+        if (job.status === 'PAUSED' || job.status === 'COMPLETED') {
+            logger.debug('⏸️ [JOB] Job not runnable:', job.status);
+            return;
+        }
+
+        const metadata = (job.metadata && typeof job.metadata === 'object')
+            ? (job.metadata as ProcessingJobMetadata)
+            : {};
+        const mode = getProcessingMode(metadata.mode);
+
+        const pagesToProcess = await prisma.page.findMany({
+            where: {
+                projectId: job.projectId,
+                ...getPageFilterForMode(mode),
+            },
+            orderBy: { pageNumber: 'asc' },
+        });
+
+        if (pagesToProcess.length === 0) {
+            await prisma.processingJob.update({
+                where: { id: jobId },
+                data: {
+                    status: 'COMPLETED',
+                    completedAt: new Date(),
+                },
+            });
+            await prisma.project.update({
+                where: { id: job.projectId },
+                data: { status: 'COMPLETED' },
+            });
+            return;
+        }
+
+        await prisma.processingJob.update({
+            where: { id: jobId },
+            data: {
+                status: 'RUNNING',
+                startedAt: job.startedAt ?? new Date(),
+            },
+        });
+
+        const project = job.project;
+        const isPro = project.resolution === 'HD_PLUS' || project.resolution === 'FOUR_K';
+        const concurrency = isPro ? 10 : 15;
+        logger.debug(`🚀 Processing ${pagesToProcess.length} pages with concurrency ${concurrency} (${isPro ? 'Pro+' : 'Standard'})`);
+
+        let allProfiles: CharacterProfile[] = [];
+        if (project.doColorize) {
+            try {
+                allProfiles = await prisma.characterProfile.findMany({
+                    where: { projectId: job.projectId },
+                });
+                logger.debug(`🎭 [BATCH] Loaded ${allProfiles.length} character profiles for project`);
+                if (allProfiles.length > 0) {
+                    logger.debug(`🎭 [BATCH] Profile names: ${allProfiles.map(p => p.name).join(', ')}`);
+                }
+            } catch (err) {
+                logger.error('❌ [BATCH] Failed to load character profiles:', err);
+            }
+        }
+
+        const effectiveAiModel = project.aiModel === 'PRO' || project.resolution !== 'HD' ? 'PRO' : 'FLASH';
+        const profilesSignature = buildProfilesSignature(allProfiles);
+        const referenceCache: ReferenceImageCache = new Map();
+        let referenceFallbackMap = new Map<string, string>();
+        try {
+            const referenceSources = await prisma.projectReference.findMany({
+                where: { projectId: job.projectId },
+                select: { imageUrl: true, extractedData: true },
+            });
+            referenceFallbackMap = buildReferenceFallbackMap(referenceSources);
+        } catch (err) {
+            logger.warn('⚠️ [BATCH] Failed to load reference images:', err);
+        }
+
+        let runSuccessCount = 0;
+        let runFailCount = 0;
+        let jobProcessedCount = job.processedPages;
+
+        const processPageWithRetry = async (
+            page: typeof pagesToProcess[0],
+            retryCount = 0
+        ): Promise<{ success: boolean; pageId: string; error?: string; retries: number; errorDetails?: ProcessingErrorDetails }> => {
+            const baseAnalysisData = getSafeAnalysisData(page.analysisData);
+            const sanitizedAnalysisData = {
+                ...baseAnalysisData,
+                processingError: null,
+            };
+
+            try {
+                await prisma.page.update({
+                    where: { id: page.id },
+                    data: {
+                        status: 'PROCESSING',
+                        errorMessage: retryCount > 0 ? `Retry attempt ${retryCount}/${MAX_RETRIES}` : null,
+                        analysisData: toInputJsonValue(sanitizedAnalysisData),
+                    },
+                });
+
+                const base64Image = await getFileAsBase64(page.originalUrl);
+
+                let resultBase64 = '';
+                let validationFailed = false;
+                let validationIssues: string[] = [];
+                let validationConfidence: number | null = null;
+                let validationSkipped = true;
+
+                let enhancedPrompt: string | undefined = undefined;
+                let referenceImages: ReferenceImageData[] = [];
+                let activeProfiles: CharacterProfile[] = [];
+                let sceneContext: SceneContext | null = null;
+                let detectionConfidence = 0;
+                let detectionResult: DetectionResult | null = null;
+
+                if (project.doColorize && allProfiles.length > 0) {
+                    logger.debug(`🔍 [BATCH] Detecting characters for page ${page.pageNumber}...`);
+
+                    let detection: DetectionResult = {
+                        characters: [],
+                        sceneContext: { lighting: 'day', environment: 'outdoor', mood: 'normal' },
+                        confidence: 0,
+                    };
+                    const cachedSignature = baseAnalysisData?.detectionMeta?.profilesSignature;
+                    const canUseCache = Boolean(
+                        baseAnalysisData?.detection?.characters?.length &&
+                        cachedSignature &&
+                        cachedSignature === profilesSignature
+                    );
+
+                    if (canUseCache) {
+                        logger.debug('⚡ [CACHE] Using cached character detection');
+                        detection = baseAnalysisData.detection!;
+                    } else {
+                        if (baseAnalysisData?.detection?.characters?.length && cachedSignature && cachedSignature !== profilesSignature) {
+                            logger.debug('⚡ [CACHE] Detection cache invalidated (profile changes)');
+                        }
+                        detection = await detectActiveCharactersFromBase64(base64Image, allProfiles);
+
+                        const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
+                        if (shouldCacheDetection) {
+                            try {
+                                await prisma.page.update({
+                                    where: { id: page.id },
+                                    data: {
+                                        analysisData: toInputJsonValue({
+                                            ...sanitizedAnalysisData,
+                                            detection,
+                                            detectionMeta: { profilesSignature },
+                                        }),
+                                    },
+                                });
+                            } catch (err) {
+                                logger.warn('⚠️ [CACHE] Failed to save detection cache:', err);
+                            }
+                        } else {
+                            logger.warn('⚠️ [CACHE] Skipping detection cache (low confidence)');
+                        }
+                    }
+
+                    detectionConfidence = detection.confidence ?? 0;
+                    detectionResult = detection;
+                    const useDetection = shouldUseDetection(detection);
+
+                    if (useDetection) {
+                        activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
+                        sceneContext = detection.sceneContext;
+                    } else {
+                        logger.debug(`⚠️ [BATCH] Skipping character profiles (confidence ${detectionConfidence})`);
+                    }
+
+                    if (activeProfiles.length > 0) {
+                        const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
+                        const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
+                        const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
+                        if (afterRefs > beforeRefs) {
+                            logger.debug(`[REF_IMG] Applied ${afterRefs - beforeRefs} fallback reference images`);
+                        }
+
+                        const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
+                        const characterRef = refData.prompt;
+                        referenceImages = refData.referenceImages;
+
+                        const lightingInstructions = buildLightingInstructions(detection.sceneContext);
+                        enhancedPrompt = `${characterRef}\n\n${lightingInstructions}`;
+                        logger.debug(`🎨 [BATCH] Using ${activeProfiles.length} profiles for page ${page.pageNumber}`);
+                    }
+                }
+
+                const shouldValidate = project.doColorize && activeProfiles.length > 0 && !!sceneContext && detectionConfidence >= 0.6;
+                const strictPromptSuffix = `STRICT COLOR LOCKS:
+- Do NOT change hue for hair/eyes/skin; only adjust brightness/saturation for lighting.
+- Match profile colors exactly; use reference images if provided.
+- If uncertain, prefer the profile color over artistic reinterpretation.`;
+
+                const validateAndMaybeRetry = async (
+                    initialResult: string,
+                    rerun: (prompt: string) => Promise<string>
+                ) => {
+                    if (!shouldValidate || !sceneContext) {
+                        return { result: initialResult, failed: false, issues: [] as string[], confidence: null, skipped: true };
+                    }
+
+                    const validation = await validateColorization(
+                        initialResult,
+                        activeProfiles,
+                        sceneContext
+                    );
+
+                    if (validation.valid || validation.confidence < 0.6) {
+                        return { result: initialResult, failed: false, issues: validation.issues || [], confidence: validation.confidence, skipped: false };
+                    }
+
+                    logger.warn(`⚠️ [BATCH_VALIDATE] Color mismatch detected (confidence ${validation.confidence}). Retrying...`);
+                    const strictPrompt = `${enhancedPrompt}\n\n${strictPromptSuffix}`;
+                    const retryResult = await rerun(strictPrompt);
+
+                    const retryValidation = await validateColorization(
+                        retryResult,
+                        activeProfiles,
+                        sceneContext
+                    );
+
+                    if (!retryValidation.valid && retryValidation.confidence >= 0.6) {
+                        logger.warn('❌ [BATCH_VALIDATE] Validation failed after retry');
+                        return { result: retryResult, failed: true, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                    }
+
+                    return { result: retryResult, failed: false, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                };
+
+                if (project.doColorize && project.doTranslate) {
+                    resultBase64 = await colorizeAndTranslatePage(
+                        base64Image,
+                        project.colorStyle as ColorStyle,
+                        enhancedPrompt,
+                        project.targetLang,
+                        project.resolution as Resolution,
+                        effectiveAiModel,
+                        false,
+                        referenceImages
+                    );
+                    const validation = await validateAndMaybeRetry(
+                        resultBase64,
+                        (prompt) => colorizeAndTranslatePage(
+                            base64Image,
+                            project.colorStyle as ColorStyle,
+                            prompt,
+                            project.targetLang,
+                            project.resolution as Resolution,
+                            effectiveAiModel,
+                            false,
+                            referenceImages
+                        )
+                    );
+                    resultBase64 = validation.result;
+                    validationFailed = validation.failed;
+                    validationIssues = validation.issues;
+                    validationConfidence = validation.confidence;
+                    validationSkipped = validation.skipped;
+                } else if (project.doColorize) {
+                    resultBase64 = await colorizePage(
+                        base64Image,
+                        project.colorStyle as ColorStyle,
+                        enhancedPrompt,
+                        project.resolution as Resolution,
+                        effectiveAiModel,
+                        false,
+                        referenceImages
+                    );
+                    const validation = await validateAndMaybeRetry(
+                        resultBase64,
+                        (prompt) => colorizePage(
+                            base64Image,
+                            project.colorStyle as ColorStyle,
+                            prompt,
+                            project.resolution as Resolution,
+                            effectiveAiModel,
+                            false,
+                            referenceImages
+                        )
+                    );
+                    resultBase64 = validation.result;
+                    validationFailed = validation.failed;
+                    validationIssues = validation.issues;
+                    validationConfidence = validation.confidence;
+                    validationSkipped = validation.skipped;
+                } else if (project.doTranslate) {
+                    resultBase64 = await translatePage(
+                        base64Image,
+                        project.targetLang,
+                        project.resolution as Resolution,
+                        effectiveAiModel
+                    );
+                } else {
+                    throw new Error('No operation selected');
+                }
+
+                const buffer = Buffer.from(resultBase64, 'base64');
+                const filename = `processed-${page.pageNumber}-${Date.now()}.png`;
+
+                const uploadResult = await uploadFile(
+                    buffer,
+                    job.projectId,
+                    filename,
+                    'image/png'
+                );
+
+                let translationQa: {
+                    hasText?: boolean;
+                    textLanguage?: string | null;
+                    confidence?: number;
+                    skipped?: boolean;
+                    reason?: string;
+                } | undefined;
+                if (project.doTranslate) {
+                    if (process.env.GEMINI_API_KEY) {
+                        const translationAnalysis = await analyzePage(resultBase64);
+                        translationQa = {
+                            hasText: translationAnalysis.hasText,
+                            textLanguage: translationAnalysis.textLanguage,
+                            confidence: translationAnalysis.confidence,
+                        };
+                    } else {
+                        translationQa = { skipped: true, reason: 'missing-gemini-key' };
+                    }
+                }
+
+                const colorValidationData = project.doColorize ? {
+                    valid: !validationFailed,
+                    issues: validationIssues,
+                    confidence: validationConfidence ?? 0,
+                    skipped: validationSkipped,
+                } : undefined;
+
+                const revision = {
+                    id: randomUUID(),
+                    createdAt: new Date().toISOString(),
+                    source: 'batch',
+                    settings: {
+                        style: project.colorStyle,
+                        targetLang: project.targetLang,
+                        resolution: project.resolution,
+                        aiModel: effectiveAiModel,
+                        actions: { colorize: project.doColorize, translate: project.doTranslate },
+                    },
+                    colorizedUrl: project.doColorize ? uploadResult.url : null,
+                    translatedUrl: project.doTranslate && !project.doColorize ? uploadResult.url : null,
+                    combinedUrl: project.doColorize && project.doTranslate ? uploadResult.url : null,
+                };
+
+                const existingRevisions = Array.isArray(baseAnalysisData.revisions) ? baseAnalysisData.revisions : [];
+                const nextRevisions = [revision, ...existingRevisions.filter(item => item.id !== revision.id)].slice(0, MAX_REVISIONS);
+
+                const nextAnalysisData: AnalysisData = {
+                    ...sanitizedAnalysisData,
+                    detection: detectionResult ?? baseAnalysisData.detection,
+                    detectionMeta: detectionResult ? { profilesSignature } : baseAnalysisData.detectionMeta,
+                    qa: {
+                        ...(baseAnalysisData.qa || {}),
+                        colorValidation: colorValidationData ?? baseAnalysisData.qa?.colorValidation,
+                        translation: translationQa ?? baseAnalysisData.qa?.translation,
+                        lastCheckedAt: new Date().toISOString(),
+                    },
+                    revisions: nextRevisions,
+                    currentRevisionId: revision.id,
+                    processingError: null,
+                };
+
+                const finalStatus = 'COMPLETED';
+                const validationMessage = validationFailed
+                    ? `Color validation failed: ${validationIssues.join('; ') || 'color mismatch'}`
+                    : null;
+
+                await prisma.page.update({
+                    where: { id: page.id },
+                    data: {
+                        status: finalStatus,
+                        colorizedUrl: revision.colorizedUrl,
+                        translatedUrl: revision.translatedUrl,
+                        combinedUrl: revision.combinedUrl,
+                        processedAt: new Date(),
+                        errorMessage: validationMessage,
+                        analysisData: toInputJsonValue(nextAnalysisData),
+                    },
+                });
+
+                await prisma.project.update({
+                    where: { id: job.projectId },
+                    data: { processedPages: { increment: 1 } },
+                });
+
+                if (retryCount > 0) {
+                    logger.debug(`✅ Page ${page.pageNumber} succeeded on retry ${retryCount}`);
+                }
+
+                return {
+                    success: true,
+                    pageId: page.id,
+                    error: validationFailed ? validationMessage || 'Validation failed' : undefined,
+                    retries: retryCount,
+                };
+            } catch (error: unknown) {
+                const errorMsg = error instanceof Error ? error.message : String(error);
+                const classification = classifyProcessingError(errorMsg);
+                logger.error(`❌ Failed to process page ${page.pageNumber}:`, errorMsg);
+
+                if (retryCount < MAX_RETRIES && classification.retryable) {
+                    const delay = addJitter(RETRY_DELAY_BASE * Math.pow(2, retryCount));
+                    logger.debug(`🔄 Auto-retrying page ${page.pageNumber} in ${(delay / 1000).toFixed(1)}s (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+
+                    await prisma.page.update({
+                        where: { id: page.id },
+                        data: {
+                            status: 'PROCESSING',
+                            errorMessage: `Auto-retrying (${retryCount + 1}/${MAX_RETRIES})...`,
+                        },
+                    });
+
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return processPageWithRetry(page, retryCount + 1);
+                }
+
+                const errorPayload: AnalysisData['processingError'] = {
+                    code: classification.code,
+                    message: classification.message,
+                    hint: classification.hint,
+                    retryable: classification.retryable,
+                    at: new Date().toISOString(),
+                };
+
+                const errorAnalysisData: AnalysisData = {
+                    ...sanitizedAnalysisData,
+                    processingError: errorPayload,
+                };
+
+                await prisma.page.update({
+                    where: { id: page.id },
+                    data: {
+                        status: 'FAILED',
+                        errorMessage: retryCount > 0
+                            ? `Failed after ${retryCount} retries: ${errorMsg}`
+                            : errorMsg,
+                        analysisData: toInputJsonValue(errorAnalysisData),
+                    },
+                });
+
+                return { success: false, pageId: page.id, error: errorMsg, retries: retryCount, errorDetails: classification };
+            }
+        };
+
+        const processBatch = async (pages: typeof pagesToProcess, limit: number) => {
+            const results: { success: boolean; pageId: string; error?: string; retries: number; errorDetails?: ProcessingErrorDetails }[] = [];
+
+            for (let i = 0; i < pages.length; i += limit) {
+                const jobState = await prisma.processingJob.findUnique({
+                    where: { id: jobId },
+                    select: { status: true },
+                });
+                if (!jobState || jobState.status === 'PAUSED') {
+                    logger.debug('⏸️ [JOB] Pause detected, stopping batch loop.');
+                    return { results, paused: true };
+                }
+
+                const batch = pages.slice(i, i + limit);
+                logger.debug(`📦 Processing batch ${Math.floor(i / limit) + 1}/${Math.ceil(pages.length / limit)} (${batch.length} pages)`);
+
+                const batchResults = await Promise.allSettled(
+                    batch.map(page => processPageWithRetry(page, 0))
+                );
+
+                let batchSuccess = 0;
+                let batchFail = 0;
+                let lastErrorDetails: ProcessingErrorDetails | undefined;
+
+                for (const result of batchResults) {
+                    if (result.status === 'fulfilled') {
+                        results.push(result.value);
+                        if (result.value.success) {
+                            batchSuccess += 1;
+                        } else {
+                            batchFail += 1;
+                            if (result.value.errorDetails) {
+                                lastErrorDetails = result.value.errorDetails;
+                            }
+                        }
+                    } else {
+                        batchFail += 1;
+                        results.push({ success: false, pageId: 'unknown', error: result.reason?.message, retries: 0 });
+                    }
+                }
+
+                runSuccessCount += batchSuccess;
+                runFailCount += batchFail;
+                jobProcessedCount += batchSuccess;
+
+                const jobUpdate = {
+                    processedPages: { increment: batchSuccess },
+                    failedPages: { increment: batchFail },
+                    ...(lastErrorDetails
+                        ? { lastError: lastErrorDetails.message, lastErrorCode: lastErrorDetails.code }
+                        : {}),
+                };
+
+                await prisma.processingJob.update({
+                    where: { id: jobId },
+                    data: jobUpdate,
+                });
+            }
+
+            return { results, paused: false };
+        };
+
+        const { results, paused } = await processBatch(pagesToProcess, concurrency);
+
+        if (paused) {
+            return;
+        }
+
+        const totalRetries = results.reduce((sum, r) => sum + r.retries, 0);
+        if (totalRetries > 0) {
+            logger.debug(`📊 Processing complete. Total retries: ${totalRetries}`);
+        }
+
+        const jobStatus = jobProcessedCount > 0 ? 'COMPLETED' : 'FAILED';
+        await prisma.processingJob.update({
+            where: { id: jobId },
+            data: {
+                status: jobStatus,
+                completedAt: new Date(),
+            },
+        });
+
+        const completedCount = await prisma.page.count({
+            where: { projectId: job.projectId, status: 'COMPLETED' },
+        });
+        const failedCount = await prisma.page.count({
+            where: { projectId: job.projectId, status: 'FAILED' },
+        });
+        const projectStatus = completedCount === 0 && failedCount > 0 ? 'FAILED' : 'COMPLETED';
+
+        await prisma.project.update({
+            where: { id: job.projectId },
+            data: { status: projectStatus },
+        });
+
+        if (runSuccessCount > 0) {
+            const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel || undefined);
+            const totalCredits = runSuccessCount * creditsPerPage;
+
+            await prisma.usageLog.create({
+                data: {
+                    userId: userId,
+                    ipAddress: 'system',
+                    endpoint: 'process',
+                    action: 'process_project',
+                    credits: totalCredits,
+                    success: true,
+                },
+            });
+
+            if (!project.user.isUnlimited) {
+                await prisma.user.update({
+                    where: { id: userId },
+                    data: { credits: { decrement: totalCredits } },
+                });
+            } else {
+                logger.debug(`♾️ Unlimited user ${userId}: 0 credits deducted for ${totalCredits} value work`);
+            }
+
+            const updatedUser = await prisma.user.findUnique({
+                where: { id: userId },
+                select: { credits: true, isUnlimited: true },
+            });
+
+            if (updatedUser && !updatedUser.isUnlimited) {
+                const creditNotification = await checkAndNotifyCredits(
+                    userId,
+                    updatedUser.credits,
+                    totalCredits
+                );
+                if (creditNotification) {
+                    pushToSSE(userId, creditNotification);
+                }
+            }
+        }
+
+        try {
+            const processingStatus = runFailCount === 0 ? 'completed' : (runSuccessCount > 0 ? 'completed' : 'failed');
+            logger.debug(`📢 Sending ${processingStatus} notification for project ${project.name}`);
+            const notification = await notifyProcessingStatus(
+                userId,
+                processingStatus,
+                project.id,
+                project.name,
+                runSuccessCount,
+                runFailCount > 0 ? `${runFailCount} pages failed to process` : undefined
+            );
+            if (notification) {
+                pushToSSE(userId, notification);
+                logger.debug('✅ Notification sent successfully');
+            }
+        } catch (notificationError) {
+            logger.error('❌ Failed to send notification:', notificationError);
+        }
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const classification = classifyProcessingError(errorMessage);
+        logger.error('❌ [JOB] Processing job crashed:', errorMessage);
+        await prisma.processingJob.update({
+            where: { id: jobId },
+            data: {
+                status: 'FAILED',
+                lastError: classification.message,
+                lastErrorCode: classification.code,
+                completedAt: new Date(),
+            },
+        });
+    }
+};
 
 export async function POST(
     request: NextRequest,
@@ -25,19 +778,23 @@ export async function POST(
         }
 
         const { id: projectId } = await params.params;
+        let body: unknown = {};
+        try {
+            body = await request.json();
+        } catch {
+            body = {};
+        }
 
-        // Helper to calculate credits per page based on settings
-        const getCreditsPerPage = (resolution: string, aiModel?: string): number => {
-            if (resolution === 'FOUR_K') return 5;
-            if (resolution === 'HD_PLUS') return 3;
-            if (resolution === 'HD' && aiModel === 'PRO') return 2; // HD Pro
-            return 1; // HD Flash (default)
-        };
+        const parseResult = ProcessBodySchema.safeParse(body);
+        if (!parseResult.success) {
+            return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
+        }
 
-        // 1. Fetch Project & User Settings
+        const { action = 'start', mode } = parseResult.data;
+
         const project = await prisma.project.findUnique({
             where: { id: projectId },
-            include: { user: true }
+            include: { user: true },
         });
 
         if (!project) {
@@ -48,329 +805,123 @@ export async function POST(
             return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
         }
 
-        // 2. Fetch Pending Pages
+        if (action === 'pause') {
+            const activeJob = await prisma.processingJob.findFirst({
+                where: {
+                    projectId,
+                    status: { in: ['RUNNING', 'QUEUED'] },
+                },
+                orderBy: { createdAt: 'desc' },
+            });
+
+            if (!activeJob) {
+                return NextResponse.json({ message: 'No active job to pause' });
+            }
+
+            await prisma.processingJob.update({
+                where: { id: activeJob.id },
+                data: { status: 'PAUSED' },
+            });
+
+            return NextResponse.json({ success: true, jobId: activeJob.id, status: 'PAUSED' });
+        }
+
+        if (action === 'resume') {
+            const pausedJob = await prisma.processingJob.findFirst({
+                where: {
+                    projectId,
+                    status: 'PAUSED',
+                },
+                orderBy: { createdAt: 'desc' },
+            });
+
+            if (!pausedJob) {
+                return NextResponse.json({ message: 'No paused job to resume' });
+            }
+
+            await prisma.processingJob.update({
+                where: { id: pausedJob.id },
+                data: { status: 'RUNNING' },
+            });
+
+            after(async () => {
+                await runProcessingJob(pausedJob.id, session.user.id);
+            });
+
+            return NextResponse.json({ success: true, jobId: pausedJob.id, status: 'RUNNING' });
+        }
+
+        const processingMode = getProcessingMode(mode, action);
+
+        const existingJob = await prisma.processingJob.findFirst({
+            where: {
+                projectId,
+                status: { in: ['RUNNING', 'QUEUED'] },
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+
+        if (existingJob) {
+            return NextResponse.json(
+                { error: 'Processing already in progress', jobId: existingJob.id },
+                { status: 409 }
+            );
+        }
+
         const pagesToProcess = await prisma.page.findMany({
             where: {
                 projectId,
-                status: 'PENDING' // Only process pending pages
+                ...getPageFilterForMode(processingMode),
             },
-            orderBy: { pageNumber: 'asc' }
+            orderBy: { pageNumber: 'asc' },
         });
 
         if (pagesToProcess.length === 0) {
-            return NextResponse.json({ message: 'No pending pages to process' });
+            return NextResponse.json({ message: 'No pages to process' });
         }
 
-        // STEP 0: PRE-FLIGHT CREDIT CHECK (Vital Security Fix)
-        // Calculate estimated cost
         const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel || undefined);
         const estimatedCost = pagesToProcess.length * creditsPerPage;
         const userCredits = project.user.credits;
-
-        // Check availability (isUnlimited flag in DB)
-        // If unlimited, we bypass credit check. Otherwise, enforce strict balance.
-        const isUnlimited = project.user.isUnlimited; // Typed as boolean from Prisma
+        const isUnlimited = project.user.isUnlimited;
 
         if (!isUnlimited && userCredits < estimatedCost) {
-            console.warn(`⛔ blocked processing: User ${session.user.id} has ${userCredits} credits, needs ${estimatedCost}`);
+            logger.warn(`⛔ blocked processing: User ${session.user.id} has ${userCredits} credits, needs ${estimatedCost}`);
             return NextResponse.json({
                 error: 'Insufficient credits',
                 required: estimatedCost,
                 available: userCredits,
-                shortfall: estimatedCost - userCredits
-            }, { status: 402 }); // 402 Payment Required
+                shortfall: estimatedCost - userCredits,
+            }, { status: 402 });
         }
 
-        // 3. Mark Project as Processing
-        await prisma.project.update({
-            where: { id: projectId },
-            data: { status: 'PROCESSING' }
+        const job = await prisma.processingJob.create({
+            data: {
+                projectId,
+                status: 'QUEUED',
+                totalPages: pagesToProcess.length,
+                metadata: { mode: processingMode },
+            },
         });
 
-        // 4. Determine concurrency based on resolution (model tier)
-        // Pro+ models (HD+/4K) use gemini-3-pro with 10 concurrent requests
-        // Standard models (HD) use gemini-2.5-flash with 15 concurrent requests
-        const isPro = project.resolution === 'HD_PLUS' || project.resolution === 'FOUR_K';
-        const CONCURRENCY = isPro ? 10 : 15;
-
-        console.log(`🚀 Processing ${pagesToProcess.length} pages with concurrency ${CONCURRENCY} (${isPro ? 'Pro+' : 'Standard'})`);
-
-        let successCount = 0;
-        let failCount = 0;
-        const MAX_RETRIES = 3;
-        const RETRY_DELAY_BASE = 5000; // 5 seconds base delay
-
-        // Helper function to classify if an error is retryable
-        const isRetryableError = (errorMessage: string): boolean => {
-            const retryablePatterns = [
-                'rate limit', 'quota', 'resource_exhausted', '429', '503',
-                'timeout', 'connection', 'network', 'unavailable',
-                'internal error', 'temporarily', 'overloaded', 'try again',
-                'deadline exceeded', 'socket hang up', 'econnreset', 'econnrefused',
-                '500', '502', '504'
-            ];
-            const lowerMsg = errorMessage.toLowerCase();
-            return retryablePatterns.some(pattern => lowerMsg.includes(pattern));
-        };
-
-        // Helper function to add jitter to delay
-        const addJitter = (delay: number): number => {
-            const jitter = delay * 0.3 * (Math.random() * 2 - 1);
-            return Math.max(1000, delay + jitter);
-        };
-
-        // Helper function to process a single page with retry logic
-        const processPageWithRetry = async (
-            page: typeof pagesToProcess[0],
-            retryCount: number = 0
-        ): Promise<{ success: boolean; pageId: string; error?: string; retries: number }> => {
-            try {
-                // Update status to processing
-                await prisma.page.update({
-                    where: { id: page.id },
-                    data: {
-                        status: 'PROCESSING',
-                        errorMessage: retryCount > 0 ? `Retry attempt ${retryCount}/${MAX_RETRIES}` : null
-                    }
-                });
-
-                // Get Image Data
-                const base64Image = await getFileAsBase64(page.originalUrl);
-
-                let resultBase64 = '';
-
-                // AI Call
-                if (project.doColorize && project.doTranslate) {
-                    resultBase64 = await colorizeAndTranslatePage(
-                        base64Image,
-                        project.colorStyle as ColorStyle,
-                        undefined,
-                        project.targetLang,
-                        project.resolution as Resolution,
-                        project.aiModel as 'FLASH' | 'PRO' | undefined
-                    );
-                } else if (project.doColorize) {
-                    resultBase64 = await colorizePage(
-                        base64Image,
-                        project.colorStyle as ColorStyle,
-                        undefined,
-                        project.resolution as Resolution,
-                        project.aiModel as 'FLASH' | 'PRO' | undefined
-                    );
-                } else if (project.doTranslate) {
-                    resultBase64 = await translatePage(
-                        base64Image,
-                        project.targetLang,
-                        project.resolution as Resolution,
-                        project.aiModel as 'FLASH' | 'PRO' | undefined
-                    );
-                } else {
-                    throw new Error('No operation selected');
-                }
-
-                // Save Result
-                const buffer = Buffer.from(resultBase64, 'base64');
-                const filename = `processed-${page.pageNumber}-${Date.now()}.png`;
-
-                const uploadResult = await uploadFile(
-                    buffer,
-                    projectId,
-                    filename,
-                    'image/png'
-                );
-
-                // Update Page Record - Success!
-                await prisma.page.update({
-                    where: { id: page.id },
-                    data: {
-                        status: 'COMPLETED',
-                        colorizedUrl: project.doColorize ? uploadResult.url : null,
-                        translatedUrl: project.doTranslate && !project.doColorize ? uploadResult.url : null,
-                        combinedUrl: project.doColorize && project.doTranslate ? uploadResult.url : null,
-                        processedAt: new Date(),
-                        errorMessage: null, // Clear any previous error
-                    }
-                });
-
-                // Update project progress atomically
-                await prisma.project.update({
-                    where: { id: projectId },
-                    data: { processedPages: { increment: 1 } }
-                });
-
-                if (retryCount > 0) {
-                    console.log(`✅ Page ${page.pageNumber} succeeded on retry ${retryCount}`);
-                }
-
-                return { success: true, pageId: page.id, retries: retryCount };
-            } catch (error: unknown) {
-                const errorMsg = error instanceof Error ? error.message : String(error);
-                console.error(`❌ Failed to process page ${page.pageNumber}:`, errorMsg);
-
-                // Check if we should retry
-                if (retryCount < MAX_RETRIES && isRetryableError(errorMsg)) {
-                    const delay = addJitter(RETRY_DELAY_BASE * Math.pow(2, retryCount));
-                    console.log(`🔄 Auto-retrying page ${page.pageNumber} in ${(delay / 1000).toFixed(1)}s (attempt ${retryCount + 1}/${MAX_RETRIES})`);
-
-                    // Mark as retrying for UI feedback
-                    await prisma.page.update({
-                        where: { id: page.id },
-                        data: {
-                            status: 'PROCESSING',
-                            errorMessage: `Auto-retrying (${retryCount + 1}/${MAX_RETRIES})...`
-                        }
-                    });
-
-                    // Wait before retry
-                    await new Promise(resolve => setTimeout(resolve, delay));
-
-                    // Recursively retry
-                    return processPageWithRetry(page, retryCount + 1);
-                }
-
-                // Max retries reached or permanent error - mark as failed
-                await prisma.page.update({
-                    where: { id: page.id },
-                    data: {
-                        status: 'FAILED',
-                        errorMessage: retryCount > 0
-                            ? `Failed after ${retryCount} retries: ${errorMsg}`
-                            : errorMsg
-                    }
-                });
-
-                return { success: false, pageId: page.id, error: errorMsg, retries: retryCount };
-            }
-        };
-
-        // Parallel batch processor with concurrency limit and auto-retry
-        const processBatch = async (pages: typeof pagesToProcess, concurrency: number) => {
-            const results: { success: boolean; pageId: string; error?: string; retries: number }[] = [];
-
-            for (let i = 0; i < pages.length; i += concurrency) {
-                const batch = pages.slice(i, i + concurrency);
-                console.log(`📦 Processing batch ${Math.floor(i / concurrency) + 1}/${Math.ceil(pages.length / concurrency)} (${batch.length} pages)`);
-
-                const batchResults = await Promise.allSettled(
-                    batch.map(page => processPageWithRetry(page, 0))
-                );
-
-                for (const result of batchResults) {
-                    if (result.status === 'fulfilled') {
-                        results.push(result.value);
-                        if (result.value.success) successCount++;
-                        else failCount++;
-                    } else {
-                        failCount++;
-                        results.push({ success: false, pageId: 'unknown', error: result.reason?.message, retries: 0 });
-                    }
-                }
-            }
-
-            return results;
-        };
-
-        // Process all pages in parallel batches with auto-retry
-        const results = await processBatch(pagesToProcess, CONCURRENCY);
-
-        // Log retry statistics
-        const totalRetries = results.reduce((sum, r) => sum + r.retries, 0);
-        if (totalRetries > 0) {
-            console.log(`📊 Processing complete. Total retries: ${totalRetries}`);
-        }
-
-        // Final Project Status Update
-        const finalStatus = failCount === pagesToProcess.length ? 'FAILED' : 'COMPLETED';
         await prisma.project.update({
             where: { id: projectId },
-            data: { status: finalStatus }
+            data: { status: 'PROCESSING' },
         });
 
-        // Deduct Credits (Resolution + Model based: HD Flash=1, HD Pro=2, HD+=3, 4K=5)
-        if (successCount > 0) {
-            // Calculate credits based on resolution and AI model
-            let creditsPerPage = 1;
-            if (project.resolution === 'FOUR_K') {
-                creditsPerPage = 5;
-            } else if (project.resolution === 'HD_PLUS') {
-                creditsPerPage = 3;
-            } else if (project.resolution === 'HD' && project.aiModel === 'PRO') {
-                creditsPerPage = 2; // HD Pro
-            } else {
-                creditsPerPage = 1; // HD Flash
-            }
-            const totalCredits = successCount * creditsPerPage;
-
-            await prisma.usageLog.create({
-                data: {
-                    userId: session.user.id,
-                    ipAddress: 'system',
-                    endpoint: 'process',
-                    action: 'process_project',
-                    credits: totalCredits,
-                    success: true,
-                }
-            });
-
-            // Only deduct credits if NOT unlimited
-            if (!project.user.isUnlimited) {
-                await prisma.user.update({
-                    where: { id: session.user.id },
-                    data: { credits: { decrement: totalCredits } }
-                });
-            } else {
-                console.log(`♾️ Unlimited user ${session.user.id}: 0 credits deducted for ${totalCredits} value work`);
-            }
-
-            // Get updated user credits for notification check
-            const updatedUser = await prisma.user.findUnique({
-                where: { id: session.user.id },
-                select: { credits: true, isUnlimited: true }
-            });
-
-            // Check and send credit alerts (only for limited users)
-            if (updatedUser && !updatedUser.isUnlimited) {
-                const creditNotification = await checkAndNotifyCredits(
-                    session.user.id,
-                    updatedUser.credits,
-                    totalCredits
-                );
-                if (creditNotification) {
-                    pushToSSE(session.user.id, creditNotification);
-                }
-            }
-        }
-
-        // Send processing completion notification (non-blocking)
-        try {
-            const processingStatus = failCount === 0 ? 'completed' : (successCount > 0 ? 'completed' : 'failed');
-            console.log(`📢 Sending ${processingStatus} notification for project ${project.name}`);
-            const notification = await notifyProcessingStatus(
-                session.user.id,
-                processingStatus,
-                project.id,
-                project.name,
-                successCount,
-                failCount > 0 ? `${failCount} pages failed to process` : undefined
-            );
-            if (notification) {
-                pushToSSE(session.user.id, notification);
-                console.log(`✅ Notification sent successfully`);
-            }
-        } catch (notificationError) {
-            console.error('❌ Failed to send notification:', notificationError);
-            // Don't throw - notification failure shouldn't affect processing result
-        }
+        after(async () => {
+            await runProcessingJob(job.id, session.user.id);
+        });
 
         return NextResponse.json({
             success: true,
-            processed: successCount,
-            failed: failCount,
-            totalRetries
-        });
+            jobId: job.id,
+            queued: pagesToProcess.length,
+            mode: processingMode,
+        }, { status: 202 });
 
     } catch (error) {
-        console.error('Processing error:', error);
+        logger.error('Processing error:', error);
         return NextResponse.json(
             { error: 'Internal processing error' },
             { status: 500 }

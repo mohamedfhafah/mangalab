@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('user-update');
 
 export async function PATCH(request: NextRequest) {
     try {
@@ -37,7 +40,7 @@ export async function PATCH(request: NextRequest) {
 
         return NextResponse.json({ user });
     } catch (error) {
-        console.error('User update error:', error);
+        logger.error('User update error', error);
         return NextResponse.json(
             { error: 'Failed to update user' },
             { status: 500 }

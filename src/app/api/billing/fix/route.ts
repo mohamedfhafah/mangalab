@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { stripe } from '@/lib/stripe';
+import { getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('billing-fix');
 
 /**
  * Sync Subscription Data from Stripe
@@ -70,7 +73,7 @@ export async function POST() {
                 detectedBillingPeriod = interval === 'year' ? 'YEARLY' : 'MONTHLY';
             }
         } catch (e) {
-            console.error('Failed to fetch Stripe subscription:', e);
+            logger.error('Failed to fetch Stripe subscription', e);
             return NextResponse.json({
                 error: 'Failed to connect to Stripe. Please try again.'
             }, { status: 500 });
@@ -111,7 +114,7 @@ export async function POST() {
         }
 
         // Sync period end
-        const periodEnd = (stripeSubscription as unknown as { current_period_end: number }).current_period_end;
+        const periodEnd = getSubscriptionPeriodEnd(stripeSubscription);
         if (periodEnd) {
             updateData.subscriptionPeriodEnd = new Date(periodEnd * 1000);
         }
@@ -139,7 +142,7 @@ export async function POST() {
             },
         });
 
-        console.log(`✅ [SYNC] User ${session.user.id} synced from Stripe:`, updateData);
+        logger.info(`User ${session.user.id} synced from Stripe`, updateData);
 
         return NextResponse.json({
             success: true,
@@ -157,7 +160,7 @@ export async function POST() {
         });
 
     } catch (error) {
-        console.error('[SYNC_SUBSCRIPTION_ERROR]', error);
+        logger.error('Sync subscription error', error);
         return NextResponse.json({ error: 'Failed to sync subscription' }, { status: 500 });
     }
 }

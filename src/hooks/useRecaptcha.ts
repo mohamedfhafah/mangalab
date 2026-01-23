@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('recaptcha');
 
 const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
@@ -29,18 +32,33 @@ export function useRecaptcha() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        let cancelled = false;
+        const schedule = (fn: () => void) => {
+            queueMicrotask(() => {
+                if (!cancelled) {
+                    fn();
+                }
+            });
+        };
+
         // Skip if no site key configured
         if (!RECAPTCHA_SITE_KEY) {
-            console.warn('RECAPTCHA_SITE_KEY not configured');
-            setLoading(false);
-            return;
+            logger.warn('RECAPTCHA_SITE_KEY not configured');
+            schedule(() => setLoading(false));
+            return () => {
+                cancelled = true;
+            };
         }
 
         // Check if already loaded
         if (window.grecaptcha) {
-            setLoaded(true);
-            setLoading(false);
-            return;
+            schedule(() => {
+                setLoaded(true);
+                setLoading(false);
+            });
+            return () => {
+                cancelled = true;
+            };
         }
 
         // Load reCAPTCHA script
@@ -52,13 +70,15 @@ export function useRecaptcha() {
 
         script.onload = () => {
             window.grecaptcha.ready(() => {
+                if (cancelled) return;
                 setLoaded(true);
                 setLoading(false);
             });
         };
 
         script.onerror = () => {
-            console.error('Failed to load reCAPTCHA');
+            if (cancelled) return;
+            logger.error('Failed to load reCAPTCHA');
             setLoading(false);
         };
 
@@ -66,6 +86,7 @@ export function useRecaptcha() {
 
         // Cleanup on unmount - remove script and badge
         return () => {
+            cancelled = true;
             const existingScript = document.getElementById('recaptcha-script');
             if (existingScript) {
                 existingScript.remove();
@@ -81,12 +102,12 @@ export function useRecaptcha() {
 
     const executeRecaptcha = useCallback(async (action: string): Promise<string | null> => {
         if (!RECAPTCHA_SITE_KEY) {
-            console.warn('RECAPTCHA not configured, skipping');
+            logger.warn('RECAPTCHA not configured, skipping');
             return null;
         }
 
         if (!loaded || !window.grecaptcha) {
-            console.warn('reCAPTCHA not loaded yet');
+            logger.warn('reCAPTCHA not loaded yet');
             return null;
         }
 
@@ -94,7 +115,7 @@ export function useRecaptcha() {
             const token = await window.grecaptcha.execute(RECAPTCHA_SITE_KEY, { action });
             return token;
         } catch (error) {
-            console.error('reCAPTCHA execution failed:', error);
+            logger.error('reCAPTCHA execution failed', error);
             return null;
         }
     }, [loaded]);

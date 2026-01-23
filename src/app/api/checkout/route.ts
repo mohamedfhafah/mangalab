@@ -3,6 +3,9 @@ import { auth } from '@/lib/auth';
 import { stripe } from '@/lib/stripe';
 import { withRateLimit } from '@/lib/rate-limit';
 import { CREDIT_PACKS, SUBSCRIPTION_TIERS, BillingPeriod, getTierPrice } from '@/lib/pricing';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('checkout');
 
 export async function POST(req: NextRequest) {
     // Rate limit: Prevent checkout abuse
@@ -10,22 +13,22 @@ export async function POST(req: NextRequest) {
     if (rateLimitError) return rateLimitError;
 
     try {
-        console.log('💳 [CHECKOUT] Request received');
+        logger.info('Checkout request received');
         const session = await auth();
-        console.log('💳 [CHECKOUT] Session:', session?.user?.id ? 'Found' : 'Missing');
+        logger.debug('Checkout session resolved', session?.user?.id ? 'found' : 'missing');
 
         if (!session?.user?.id) {
-            console.log('💳 [CHECKOUT] Unauthorized: No user session');
+            logger.warn('Checkout unauthorized: no user session');
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
         const body = await req.json();
-        console.log('💳 [CHECKOUT] Payload:', JSON.stringify(body));
+        logger.debug('Checkout payload received', body);
         const { packId, planId, billingPeriod = 'monthly' } = body;
 
         let lineItem;
         let mode: 'payment' | 'subscription' = 'payment';
-        let metadata = {
+        const metadata = {
             userId: session.user.id,
             type: 'CREDIT_PACK',
             credits: '0',
@@ -102,7 +105,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ url: checkoutSession.url });
 
     } catch (error) {
-        console.error('[STRIPE_ERROR]', error);
+        logger.error('Stripe checkout error', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

@@ -23,19 +23,47 @@ export function PaymentSuccessModal({
 }: PaymentSuccessModalProps) {
     const [showConfetti, setShowConfetti] = useState(false);
     const [animationStage, setAnimationStage] = useState(0);
+    const [confettiParticles, setConfettiParticles] = useState<Array<{
+        left: string;
+        delay: string;
+        duration: string;
+        rotation: string;
+    }>>([]);
 
     useEffect(() => {
+        const timeouts: Array<ReturnType<typeof setTimeout>> = [];
+        const schedule = (fn: () => void, delay: number) => {
+            timeouts.push(setTimeout(fn, delay));
+        };
+
         if (isOpen) {
             // Stagger animations
-            setAnimationStage(0);
-            setTimeout(() => setAnimationStage(1), 100);
-            setTimeout(() => setAnimationStage(2), 300);
-            setTimeout(() => setAnimationStage(3), 500);
-            setTimeout(() => setShowConfetti(true), 200);
+            schedule(() => setAnimationStage(0), 0);
+            schedule(() => setAnimationStage(1), 100);
+            schedule(() => setAnimationStage(2), 300);
+            schedule(() => setAnimationStage(3), 500);
+            schedule(() => setShowConfetti(true), 200);
+
+            // Generate confetti data
+            schedule(() => {
+                setConfettiParticles([...Array(50)].map(() => ({
+                    left: `${Math.random() * 100}%`,
+                    delay: `${Math.random() * 2}s`,
+                    duration: `${2 + Math.random() * 2}s`,
+                    rotation: `${Math.random() * 360}deg`
+                })));
+            }, 0);
         } else {
-            setShowConfetti(false);
-            setAnimationStage(0);
+            schedule(() => {
+                setShowConfetti(false);
+                setAnimationStage(0);
+                setConfettiParticles([]);
+            }, 0);
         }
+
+        return () => {
+            timeouts.forEach(clearTimeout);
+        };
     }, [isOpen]);
 
     if (!isOpen) return null;
@@ -54,15 +82,15 @@ export function PaymentSuccessModal({
             {/* Confetti particles */}
             {showConfetti && (
                 <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                    {[...Array(50)].map((_, i) => (
+                    {confettiParticles.map((particle, i) => (
                         <div
                             key={i}
                             className="absolute animate-confetti"
                             style={{
-                                left: `${Math.random() * 100}%`,
+                                left: particle.left,
                                 top: '-10px',
-                                animationDelay: `${Math.random() * 2}s`,
-                                animationDuration: `${2 + Math.random() * 2}s`,
+                                animationDelay: particle.delay,
+                                animationDuration: particle.duration,
                             }}
                         >
                             <div
@@ -75,7 +103,7 @@ export function PaymentSuccessModal({
                                                     "bg-green-400"
                                 )}
                                 style={{
-                                    transform: `rotate(${Math.random() * 360}deg)`,
+                                    transform: `rotate(${particle.rotation})`,
                                 }}
                             />
                         </div>

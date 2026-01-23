@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma';
 import { isAllowedFileType, generateUniqueFilename, uploadFile } from '@/lib/storage';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
 import { withRateLimit } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('upload');
 
 /**
  * Sanitize path component to prevent path traversal attacks.
@@ -54,7 +57,7 @@ export async function POST(request: NextRequest) {
         if (projectId) {
             // Check for path traversal attempts
             if (projectId.includes('..') || projectId.includes('/') || projectId.includes('\\')) {
-                console.warn(`[SECURITY] Path traversal attempt detected: ${projectId}`);
+                logger.warn(`Path traversal attempt detected: ${projectId}`);
                 return NextResponse.json(
                     { error: 'Invalid project ID' },
                     { status: 400 }
@@ -117,12 +120,11 @@ export async function POST(request: NextRequest) {
             },
         });
     } catch (error) {
-        console.error('Upload error:', error);
+        logger.error('Upload error', error);
         return NextResponse.json(
             { error: 'Failed to upload file' },
             { status: 500 }
         );
     }
 }
-
 

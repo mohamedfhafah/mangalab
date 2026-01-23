@@ -2,24 +2,83 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/gemini';
-import { writeFile, readFile, mkdir } from 'fs/promises';
+import { analyzePage } from '@/lib/analysis';
 import { withRateLimit } from '@/lib/rate-limit';
-import path from 'path';
-import { ColorStyle } from '@prisma/client';
+import { ColorStyle, Prisma, type CharacterProfile } from '@prisma/client';
+import { getFileAsBase64, uploadFileForUser } from '@/lib/storage';
 import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+import { randomUUID } from 'crypto';
+import { classifyProcessingError } from '@/lib/processing-errors';
+import {
+    detectActiveCharactersFromBase64,
+    filterActiveProfiles,
+    buildLightingInstructions,
+    buildCharacterReferenceData,
+    validateColorization,
+    buildProfilesSignature,
+    shouldUseDetection,
+    buildReferenceFallbackMap,
+    applyReferenceFallbacks,
+    type ReferenceImageData,
+    type ReferenceImageCache,
+    type SceneContext,
+    type DetectionResult,
+} from '@/lib/character-detection';
 
+const logger = createLogger('page-process');
+const MAX_REVISIONS = 20;
 // ============ ZOD SCHEMA: Input validation ============
 
 const ProcessSchema = z.object({
     prompt: z.string().max(1000, 'Prompt too long').optional(),
     style: z.enum(['ANIME', 'REALISTIC', 'SOFT', 'CUSTOM']).optional(),
     resolution: z.enum(['HD', 'HD_PLUS', 'FOUR_K']).optional(),
+    aiModel: z.enum(['FLASH', 'PRO']).optional(),
     targetLang: z.string().min(2).max(5).optional(), // e.g., 'en', 'ja', 'zh-CN'
     actions: z.object({
         colorize: z.boolean().optional(),
         translate: z.boolean().optional(),
     }).optional(),
 });
+
+type AnalysisData = {
+    detection?: DetectionResult;
+    detectionMeta?: { profilesSignature?: string };
+    qa?: {
+        colorValidation?: {
+            valid: boolean;
+            issues: string[];
+            confidence: number;
+            skipped?: boolean;
+        };
+        translation?: {
+            hasText?: boolean;
+            textLanguage?: string | null;
+            confidence?: number;
+            skipped?: boolean;
+            reason?: string;
+        };
+        lastCheckedAt?: string;
+    };
+    revisions?: Array<{
+        id: string;
+        createdAt: string;
+        source?: string;
+        settings?: Record<string, unknown>;
+        colorizedUrl?: string | null;
+        translatedUrl?: string | null;
+        combinedUrl?: string | null;
+    }>;
+    currentRevisionId?: string;
+    processingError?: {
+        code: string;
+        message: string;
+        hint?: string;
+        retryable?: boolean;
+        at?: string;
+    } | null;
+};
 
 // ============ HELPER: Save processed image to disk ============
 
@@ -29,25 +88,32 @@ interface SaveImageResult {
 }
 
 /**
- * Saves a base64 image to disk and returns the URL path.
+ * Uploads a generated image and returns the public URL.
  * Eliminates repeated file handling logic across colorize/translate/combined flows.
  */
 async function saveProcessedImage(
     base64Data: string,
-    outputDir: string,
+    userId: string,
+    userPlan: string,
     projectId: string,
     pageNumber: number,
     type: 'colorized' | 'translated' | 'combined'
 ): Promise<SaveImageResult> {
     const paddedPageNum = pageNumber.toString().padStart(4, '0');
     const filename = `page-${paddedPageNum}-${type}-${Date.now()}.png`;
-    const filepath = path.join(outputDir, filename);
-
-    await writeFile(filepath, Buffer.from(base64Data, 'base64'));
+    const buffer = Buffer.from(base64Data, 'base64');
+    const uploadResult = await uploadFileForUser(
+        userId,
+        buffer,
+        projectId,
+        filename,
+        'image/png',
+        { plan: userPlan }
+    );
 
     return {
-        url: `/uploads/${projectId}/processed/${filename}`,
-        filepath,
+        url: uploadResult.url,
+        filepath: uploadResult.pathname,
     };
 }
 
@@ -90,7 +156,7 @@ export async function POST(
             );
         }
 
-        const { prompt, style, resolution, actions, targetLang } = parseResult.data;
+        const { prompt, style, resolution, aiModel, actions, targetLang } = parseResult.data;
 
         // Verify project and page
         const project = await prisma.project.findFirst({
@@ -101,8 +167,8 @@ export async function POST(
             return NextResponse.json({ error: 'Project not found' }, { status: 404 });
         }
 
-        const page = await prisma.page.findUnique({
-            where: { id: pageId },
+        const page = await prisma.page.findFirst({
+            where: { id: pageId, projectId },
         });
 
         if (!page) {
@@ -114,14 +180,24 @@ export async function POST(
         const currentResolution = resolution || project.resolution;
         const currentTargetLang = targetLang || project.targetLang;
         const customPrompt = prompt;
+        const requestedAiModel = aiModel || project.aiModel;
+        const effectiveAiModel = currentResolution !== 'HD'
+            ? 'PRO'
+            : (requestedAiModel === 'PRO' ? 'PRO' : 'FLASH');
 
         // Determine actions
-        const shouldColorize = actions?.colorize ?? Boolean((project as { colorize?: boolean }).colorize);
-        const shouldTranslate = actions?.translate ?? Boolean((project as { translate?: boolean }).translate);
+        // F4 FIX: Use correct schema field names (doColorize/doTranslate, not colorize/translate)
+        const shouldColorize = actions?.colorize ?? Boolean(project.doColorize);
+        const shouldTranslate = actions?.translate ?? Boolean(project.doTranslate);
 
         // ============ CRITICAL: Credit Check & Deduction ============
-        // Cost: 1 credit per page processed (regardless of colorize/translate/both)
-        const CREDIT_COST = 1;
+        const getCreditsPerPage = (resolutionValue: string, aiModelValue?: string): number => {
+            if (resolutionValue === 'FOUR_K') return 5;
+            if (resolutionValue === 'HD_PLUS') return 3;
+            if (resolutionValue === 'HD' && aiModelValue === 'PRO') return 2;
+            return 1;
+        };
+        const CREDIT_COST = getCreditsPerPage(currentResolution, effectiveAiModel);
 
         // Fetch user with credit info
         const user = await prisma.user.findUnique({
@@ -167,7 +243,7 @@ export async function POST(
                 );
             }
 
-            console.log(`💰 Deducted ${CREDIT_COST} credit from user ${session.user.id} for page ${pageId}`);
+            logger.debug(`💰 Deducted ${CREDIT_COST} credits from user ${session.user.id} for page ${pageId}`);
         }
 
         // Set status to processing immediately
@@ -186,71 +262,375 @@ export async function POST(
 
         // Queue background processing - runs after response is sent
         after(async () => {
-            try {
-                const outputDir = path.join(process.cwd(), 'public', 'uploads', projectId, 'processed');
-                await mkdir(outputDir, { recursive: true });
+            const baseAnalysisData: AnalysisData = (page.analysisData && typeof page.analysisData === 'object' && !Array.isArray(page.analysisData))
+                ? (page.analysisData as AnalysisData)
+                : {};
+            const sanitizedAnalysisData: AnalysisData = {
+                ...baseAnalysisData,
+                processingError: null,
+            };
+            let detectionResult: DetectionResult | null = null;
+            let profilesSignature = '';
 
-                const imagePath = path.join(process.cwd(), 'public', sourceUrl);
-                const imageBuffer = await readFile(imagePath);
-                const base64Image = imageBuffer.toString('base64');
+            try {
+                // F3 FIX: Use getFileAsBase64 which handles both local files and Vercel Blob URLs
+                const base64Image = await getFileAsBase64(sourceUrl);
+                let outputBase64 = '';
 
                 let colorizedUrl = page.colorizedUrl;
                 let translatedUrl = page.translatedUrl;
                 let combinedUrl = page.combinedUrl;
+                // NEW: Character Profile Integration
+                let enhancedPrompt = customPrompt || '';
+                let activeProfiles: CharacterProfile[] = [];
+                let sceneContext: SceneContext | null = null;
+                let referenceImages: ReferenceImageData[] = [];
+                let validationFailed = false;
+                let validationIssues: string[] = [];
+                let validationConfidence: number | null = null;
+                let validationSkipped = true;
+                let detectionConfidence = 0;
+
+                logger.debug('\n\n🎨🎨🎨 [COLORIZE] === Character Profile Integration ===');
+                logger.debug(`🎨 [COLORIZE] Project ID: ${projectId}`);
+                logger.debug(`🎨 [COLORIZE] Page ID: ${pageId}`);
+                logger.debug(`🎨 [COLORIZE] Should colorize: ${shouldColorize}`);
+
+                // Get character profiles for this project
+                logger.debug('🎨 [COLORIZE] Loading character profiles from DB...');
+                logger.debug('🎨 [COLORIZE] prisma.characterProfile exists:', typeof prisma.characterProfile);
+
+                let allProfiles: CharacterProfile[] = [];
+                try {
+                    allProfiles = await prisma.characterProfile.findMany({
+                        where: { projectId },
+                    });
+                    logger.debug(`✅ [COLORIZE] Loaded ${allProfiles.length} character profiles`);
+                    if (allProfiles.length > 0) {
+                        logger.debug('🎨 [COLORIZE] Profiles:', allProfiles.map(p => ({ name: p.name, hair: p.hairColor })));
+                    }
+                } catch (profileErr) {
+                    logger.error('❌ [COLORIZE] Failed to load profiles:', profileErr);
+                }
+                profilesSignature = buildProfilesSignature(allProfiles);
+                const referenceCache: ReferenceImageCache = new Map();
+                let referenceFallbackMap = new Map<string, string>();
+                try {
+                    const referenceSources = await prisma.projectReference.findMany({
+                        where: { projectId },
+                        select: { imageUrl: true, extractedData: true },
+                    });
+                    referenceFallbackMap = buildReferenceFallbackMap(referenceSources);
+                } catch (err) {
+                    logger.warn('⚠️ [COLORIZE] Failed to load reference images:', err);
+                }
+
+                if (allProfiles.length > 0 && shouldColorize) {
+                    // C FIX: Check cache first to avoid redundant detection
+                    let detection: DetectionResult = {
+                        characters: [],
+                        sceneContext: { lighting: 'day', environment: 'outdoor', mood: 'normal' },
+                        confidence: 0,
+                    };
+                    const cachedData = sanitizedAnalysisData;
+
+                    const cachedSignature = cachedData?.detectionMeta?.profilesSignature;
+                    const canUseCache = Boolean(
+                        cachedData?.detection?.characters?.length &&
+                        cachedSignature &&
+                        cachedSignature === profilesSignature
+                    );
+
+                    if (canUseCache) {
+                        logger.debug('⚡ [CACHE] Using cached character detection');
+                        detection = cachedData!.detection!;
+                    } else {
+                        if (cachedData?.detection?.characters?.length && cachedSignature && cachedSignature !== profilesSignature) {
+                            logger.debug('⚡ [CACHE] Detection cache invalidated (profile changes)');
+                        }
+                        // Step 1: Detect active characters on this page (using base64 we already have)
+                        logger.debug('🔍 [COLORIZE] Step 1: Detecting characters in image...');
+                        detection = await detectActiveCharactersFromBase64(base64Image, allProfiles);
+
+                        const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
+                        if (shouldCacheDetection) {
+                            try {
+                                await prisma.page.update({
+                                    where: { id: pageId },
+                                    data: {
+                                        analysisData: {
+                                            ...(cachedData || {}),
+                                            detection: detection as unknown as Prisma.InputJsonValue,
+                                            detectionMeta: { profilesSignature }
+                                        } as Prisma.InputJsonValue
+                                    }
+                                });
+                                logger.debug('💾 [CACHE] Saved detection result to database');
+                            } catch (err) {
+                                logger.warn('⚠️ [CACHE] Failed to save detection cache:', err);
+                            }
+                        } else {
+                            logger.warn('⚠️ [CACHE] Skipping detection cache (low confidence)');
+                        }
+                    }
+
+                    logger.debug('🔍 [COLORIZE] Detection result:', JSON.stringify(detection, null, 2));
+                    logger.debug(`🔍 [COLORIZE] Characters detected: ${detection.characters.join(', ') || 'NONE'}`);
+                    logger.debug(`🔍 [COLORIZE] Scene: ${detection.sceneContext.lighting} / ${detection.sceneContext.mood}`);
+                    logger.debug(`🔍 [COLORIZE] Confidence: ${detection.confidence}`);
+                    detectionConfidence = detection.confidence ?? 0;
+                    detectionResult = detection;
+
+                    // Step 2: Filter to only relevant profiles (max 4)
+                    logger.debug('🔍 [COLORIZE] Step 2: Filtering to active profiles...');
+                    const useDetection = shouldUseDetection(detection);
+                    if (useDetection) {
+                        activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
+                        sceneContext = detection.sceneContext;
+                        logger.debug(`🔍 [COLORIZE] Active profiles: ${activeProfiles.length} / ${allProfiles.length}`);
+                        logger.debug('🔍 [COLORIZE] Active names:', activeProfiles.map(p => p.name));
+                    } else {
+                        logger.debug(`⚠️ [COLORIZE] Skipping character profiles (confidence ${detectionConfidence})`);
+                    }
+
+                    // Step 3: Build enhanced prompt with character colors AND reference images
+                    logger.debug('🔍 [COLORIZE] Step 3: Building enhanced prompt...');
+
+                    const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
+                    const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
+                    const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
+                    if (afterRefs > beforeRefs) {
+                        logger.debug(`[REF_IMG] Applied ${afterRefs - beforeRefs} fallback reference images`);
+                    }
+
+                    const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
+                    const characterRef = refData.prompt;
+                    referenceImages = refData.referenceImages;
+
+                    const lightingInstructions = buildLightingInstructions(detection.sceneContext);
+
+                    enhancedPrompt = `${characterRef}\n\n${lightingInstructions}\n\n${enhancedPrompt}`;
+
+                    logger.debug('\n📝 [COLORIZE] === ENHANCED PROMPT ===');
+                    logger.debug(enhancedPrompt.substring(0, 800) + '...');
+                    logger.debug('📝 [COLORIZE] === END PROMPT ===\n');
+                } else {
+                    logger.debug('⚠️ [COLORIZE] No profiles OR not colorizing:');
+                    logger.debug(`   - Profiles count: ${allProfiles.length}`);
+                    logger.debug(`   - shouldColorize: ${shouldColorize}`);
+                    logger.debug('⚠️ [COLORIZE] Will colorize WITHOUT character profiles (colors may be inconsistent)');
+                }
+
+                const shouldValidate = shouldColorize && activeProfiles.length > 0 && !!sceneContext && detectionConfidence >= 0.6;
+                const strictPromptSuffix = `STRICT COLOR LOCKS:
+- Do NOT change hue for hair/eyes/skin; only adjust brightness/saturation for lighting.
+- Match profile colors exactly; use reference images if provided.
+- If uncertain, prefer the profile color over artistic reinterpretation.`;
+
+                const validateAndMaybeRetry = async (
+                    initialResult: string,
+                    rerun: (prompt: string) => Promise<string>
+                ) => {
+                    if (!shouldValidate || !sceneContext) {
+                        return { result: initialResult, failed: false, issues: [] as string[], confidence: null, skipped: true };
+                    }
+
+                    logger.debug('🔍 [VALIDATE] Validating colorization...');
+                    const validation = await validateColorization(
+                        initialResult,
+                        activeProfiles,
+                        sceneContext
+                    );
+
+                    if (validation.valid || validation.confidence < 0.6) {
+                        logger.debug('✅ [VALIDATE] Passed or low confidence.');
+                        return { result: initialResult, failed: false, issues: validation.issues || [], confidence: validation.confidence, skipped: false };
+                    }
+
+                    logger.warn(`⚠️ [VALIDATE] Color mismatch detected (confidence ${validation.confidence}). Retrying with strict prompt...`);
+                    const strictPrompt = `${enhancedPrompt}\n\n${strictPromptSuffix}`;
+                    const retryResult = await rerun(strictPrompt);
+
+                    const retryValidation = await validateColorization(
+                        retryResult,
+                        activeProfiles,
+                        sceneContext
+                    );
+
+                    if (!retryValidation.valid && retryValidation.confidence >= 0.6) {
+                        logger.warn('❌ [VALIDATE] Validation failed after retry');
+                        return { result: retryResult, failed: true, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                    }
+
+                    logger.debug('✅ [VALIDATE] Retry succeeded.');
+                    return { result: retryResult, failed: false, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                };
 
                 // Process based on action type
                 if (shouldColorize && shouldTranslate) {
                     // Combined: colorize + translate in one call
-                    const resultBase64 = await colorizeAndTranslatePage(
-                        base64Image, currentStyle, customPrompt, currentTargetLang, currentResolution
+                    let resultBase64 = await colorizeAndTranslatePage(
+                        base64Image, currentStyle, enhancedPrompt, currentTargetLang, currentResolution, effectiveAiModel, false, referenceImages
                     );
-                    const saved = await saveProcessedImage(resultBase64, outputDir, projectId, page.pageNumber, 'combined');
+                    const validation = await validateAndMaybeRetry(
+                        resultBase64,
+                        (prompt) => colorizeAndTranslatePage(
+                            base64Image, currentStyle, prompt, currentTargetLang, currentResolution, effectiveAiModel, false, referenceImages
+                        )
+                    );
+                    resultBase64 = validation.result;
+                    validationFailed = validation.failed;
+                    validationIssues = validation.issues;
+                    validationConfidence = validation.confidence;
+                    validationSkipped = validation.skipped;
+                    outputBase64 = resultBase64;
+                    const saved = await saveProcessedImage(resultBase64, session.user.id, user.plan, projectId, page.pageNumber, 'combined');
                     combinedUrl = saved.url;
 
                 } else if (shouldColorize) {
                     // Colorize only (or layering on top of existing translation)
-                    const resultBase64 = await colorizePage(
-                        base64Image, currentStyle, customPrompt, currentResolution
+                    let resultBase64 = await colorizePage(
+                        base64Image, currentStyle, enhancedPrompt, currentResolution, effectiveAiModel, false, referenceImages
                     );
+                    const validation = await validateAndMaybeRetry(
+                        resultBase64,
+                        (prompt) => colorizePage(
+                            base64Image, currentStyle, prompt, currentResolution, effectiveAiModel, false, referenceImages
+                        )
+                    );
+                    resultBase64 = validation.result;
+                    validationFailed = validation.failed;
+                    validationIssues = validation.issues;
+                    validationConfidence = validation.confidence;
+                    validationSkipped = validation.skipped;
+                    outputBase64 = resultBase64;
                     const isLayering = !!page.translatedUrl;
                     const saved = await saveProcessedImage(
-                        resultBase64, outputDir, projectId, page.pageNumber, isLayering ? 'combined' : 'colorized'
+                        resultBase64, session.user.id, user.plan, projectId, page.pageNumber, isLayering ? 'combined' : 'colorized'
                     );
                     if (isLayering) { combinedUrl = saved.url; } else { colorizedUrl = saved.url; }
 
                 } else if (shouldTranslate) {
                     // Translate only (or layering on top of existing colorization)
                     const resultBase64 = await translatePage(
-                        base64Image, currentTargetLang, currentResolution
+                        base64Image, currentTargetLang, currentResolution, effectiveAiModel
                     );
+                    outputBase64 = resultBase64;
                     const isLayering = !!page.colorizedUrl;
                     const saved = await saveProcessedImage(
-                        resultBase64, outputDir, projectId, page.pageNumber, isLayering ? 'combined' : 'translated'
+                        resultBase64, session.user.id, user.plan, projectId, page.pageNumber, isLayering ? 'combined' : 'translated'
                     );
                     if (isLayering) { combinedUrl = saved.url; } else { translatedUrl = saved.url; }
                 }
 
-                // Mark as completed
+                let translationQa: {
+                    hasText?: boolean;
+                    textLanguage?: string | null;
+                    confidence?: number;
+                    skipped?: boolean;
+                    reason?: string;
+                } | undefined;
+                if (shouldTranslate) {
+                    if (process.env.GEMINI_API_KEY) {
+                        const translationAnalysis = await analyzePage(outputBase64 || base64Image);
+                        translationQa = {
+                            hasText: translationAnalysis.hasText,
+                            textLanguage: translationAnalysis.textLanguage,
+                            confidence: translationAnalysis.confidence,
+                        };
+                    } else {
+                        translationQa = { skipped: true, reason: 'missing-gemini-key' };
+                    }
+                }
+
+                const colorValidationData = shouldColorize ? {
+                    valid: !validationFailed,
+                    issues: validationIssues,
+                    confidence: validationConfidence ?? 0,
+                    skipped: validationSkipped,
+                } : undefined;
+
+                const revision = {
+                    id: randomUUID(),
+                    createdAt: new Date().toISOString(),
+                    source: customPrompt ? 'magic' : 'manual',
+                    settings: {
+                        style: currentStyle,
+                        targetLang: currentTargetLang,
+                        resolution: currentResolution,
+                        aiModel: effectiveAiModel,
+                        prompt: customPrompt,
+                        actions: { colorize: shouldColorize, translate: shouldTranslate },
+                    },
+                    colorizedUrl: colorizedUrl || null,
+                    translatedUrl: translatedUrl || null,
+                    combinedUrl: combinedUrl || null,
+                };
+
+                const existingRevisions = Array.isArray(baseAnalysisData.revisions) ? baseAnalysisData.revisions : [];
+                const nextRevisions = [revision, ...existingRevisions.filter(item => item.id !== revision.id)].slice(0, MAX_REVISIONS);
+
+                const nextAnalysisData: AnalysisData = {
+                    ...sanitizedAnalysisData,
+                    detection: detectionResult ?? baseAnalysisData.detection,
+                    detectionMeta: detectionResult ? { profilesSignature } : baseAnalysisData.detectionMeta,
+                    qa: {
+                        ...(baseAnalysisData.qa || {}),
+                        colorValidation: colorValidationData ?? baseAnalysisData.qa?.colorValidation,
+                        translation: translationQa ?? baseAnalysisData.qa?.translation,
+                        lastCheckedAt: new Date().toISOString(),
+                    },
+                    revisions: nextRevisions,
+                    currentRevisionId: revision.id,
+                    processingError: null,
+                };
+
+                const finalStatus = 'COMPLETED';
+                const validationMessage = validationFailed
+                    ? `Color validation failed: ${validationIssues.join('; ') || 'color mismatch'}`
+                    : null;
+
+                // Mark as completed (validation issues are surfaced via QA flags)
                 await prisma.page.update({
                     where: { id: pageId },
                     data: {
-                        status: 'COMPLETED',
-                        colorizedUrl: colorizedUrl || null,
-                        translatedUrl: translatedUrl || null,
-                        combinedUrl: combinedUrl || null,
+                        status: finalStatus,
+                        colorizedUrl: revision.colorizedUrl,
+                        translatedUrl: revision.translatedUrl,
+                        combinedUrl: revision.combinedUrl,
                         processedAt: new Date(),
+                        errorMessage: validationMessage,
+                        analysisData: nextAnalysisData as Prisma.InputJsonValue,
                     },
                 });
 
-                console.log(`✅ Background processing completed for page ${pageId}`);
+                logger.debug(`✅ Background processing completed for page ${pageId}`);
 
             } catch (error: unknown) {
                 const errorMessage = error instanceof Error ? error.message : String(error);
-                console.error(`❌ Background processing failed for page ${pageId}:`, errorMessage);
+                logger.error(`❌ Background processing failed for page ${pageId}:`, errorMessage);
+
+                const classification = classifyProcessingError(errorMessage);
+                const errorAnalysisData: AnalysisData = {
+                    ...sanitizedAnalysisData,
+                    detection: detectionResult ?? baseAnalysisData.detection,
+                    detectionMeta: detectionResult ? { profilesSignature } : baseAnalysisData.detectionMeta,
+                    processingError: {
+                        code: classification.code,
+                        message: classification.message,
+                        hint: classification.hint,
+                        retryable: classification.retryable,
+                        at: new Date().toISOString(),
+                    },
+                };
 
                 await prisma.page.update({
                     where: { id: pageId },
-                    data: { status: 'FAILED', errorMessage },
+                    data: {
+                        status: 'FAILED',
+                        errorMessage,
+                        analysisData: errorAnalysisData as Prisma.InputJsonValue,
+                    },
                 });
             }
         });
@@ -262,7 +642,7 @@ export async function POST(
         );
 
     } catch (error) {
-        console.error('Process endpoint error:', error);
+        logger.error('Process endpoint error:', error);
         return NextResponse.json({ error: 'Failed to start processing' }, { status: 500 });
     }
 }

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('admin-blocked');
 
 // GET /api/admin/blocked - List blocked entities
 export async function GET(request: NextRequest) {
@@ -47,7 +50,7 @@ export async function GET(request: NextRequest) {
             },
         });
     } catch (error) {
-        console.error('List blocked entities error:', error);
+        logger.error('List blocked entities error', error);
         return NextResponse.json(
             { error: 'Failed to fetch blocked entities' },
             { status: 500 }
@@ -85,7 +88,7 @@ export async function DELETE(request: NextRequest) {
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        console.error('Unblock entity error:', error);
+        logger.error('Unblock entity error', error);
         return NextResponse.json(
             { error: 'Failed to unblock entity' },
             { status: 500 }

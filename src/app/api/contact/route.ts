@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit, getClientIp } from '@/lib/security';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('contact');
 
 const ContactSchema = z.object({
     name: z.string().min(1, 'Name is required').max(100),
@@ -35,7 +38,7 @@ export async function POST(request: NextRequest) {
         const { name, email, subject, message } = result.data;
 
         // Log the contact message (in production, you'd send an email or save to DB)
-        console.log('📧 Contact Form Submission:', {
+        logger.info('Contact form submission', {
             timestamp: new Date().toISOString(),
             name,
             email,
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
             message: 'Your message has been sent successfully!',
         });
     } catch (error) {
-        console.error('Contact form error:', error);
+        logger.error('Contact form error', error);
         return NextResponse.json(
             { error: 'Failed to send message. Please try again later.' },
             { status: 500 }

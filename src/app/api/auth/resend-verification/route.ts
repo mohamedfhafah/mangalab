@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { generateVerificationToken, sendVerificationEmail } from '@/lib/email';
 import { withRateLimit } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('resend-verification');
 
 /**
  * Resend verification email
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[RESEND_VERIFICATION_ERROR]', error);
+        logger.error('Resend verification error', error);
         return NextResponse.json(
             { error: 'Failed to resend verification email' },
             { status: 500 }

@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('credit-history');
 
 export async function GET() {
     try {
@@ -152,7 +155,7 @@ export async function GET() {
             projects: projectCredits,
         });
     } catch (error) {
-        console.error('Error fetching credit history:', error);
+        logger.error('Error fetching credit history', error);
         return NextResponse.json(
             { error: 'Failed to fetch credit history' },
             { status: 500 }

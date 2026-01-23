@@ -6,15 +6,20 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Card } from '@/components/ui';
 import ProjectActions from '@/components/dashboard/ProjectActions';
-import { Search, FolderPlus, Folder, Filter, FileText, BookOpen, Monitor, Languages, Check } from 'lucide-react';
+import { Search, FolderPlus, Folder, Filter, FileText, BookOpen, Monitor, Languages, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+import { useTranslations, useLocale } from 'next-intl';
+
+const logger = createLogger('projects-page');
 
 // Tailwind variants for status badges
 const statusVariants: Record<string, string> = {
     DRAFT: 'bg-zinc-800 text-zinc-400 border-zinc-700',
     PROCESSING: 'bg-primary/20 text-primary border-primary/50 animate-pulse shadow-[0_0_10px_rgba(124,58,237,0.3)]',
+    ANALYZING: 'bg-blue-500/20 text-blue-400 border-blue-500/50 animate-pulse',
     COMPLETED: 'bg-green-500 text-white border-green-400 shadow-[0_0_15px_rgba(34,197,94,0.4)]',
-    ERROR: 'bg-red-500/20 text-red-400 border-red-500/50',
+    FAILED: 'bg-red-500/20 text-red-400 border-red-500/50',
 };
 
 // Language code to label mapping
@@ -35,7 +40,9 @@ interface Project {
 }
 
 export default function ProjectsPage() {
-    const { status } = useSession();
+    const t = useTranslations('projects');
+    const locale = useLocale();
+    const { status: authStatus } = useSession();
     const router = useRouter();
     const [projects, setProjects] = useState<Project[]>([]);
     const [loading, setLoading] = useState(true);
@@ -43,10 +50,10 @@ export default function ProjectsPage() {
     const [search, setSearch] = useState('');
 
     useEffect(() => {
-        if (status === 'unauthenticated') {
+        if (authStatus === 'unauthenticated') {
             router.push('/login');
         }
-    }, [status, router]);
+    }, [authStatus, router]);
 
     const fetchProjects = useCallback(async () => {
         try {
@@ -56,7 +63,7 @@ export default function ProjectsPage() {
                 setProjects(data.projects || []);
             }
         } catch (error) {
-            console.error('Failed to fetch projects:', error);
+            logger.error('Failed to fetch projects', error);
         } finally {
             setLoading(false);
         }
@@ -93,8 +100,8 @@ export default function ProjectsPage() {
         return (
             <div className="min-h-screen pt-24 pb-12 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-4">
-                    <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                    <p className="text-muted-foreground font-medium">Chargement des projets...</p>
+                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                    <p className="text-muted-foreground font-medium">{t('loading')}</p>
                 </div>
             </div>
         );
@@ -106,15 +113,15 @@ export default function ProjectsPage() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-border pb-8">
                 <div className="space-y-2">
                     <h1 className="text-4xl font-bold font-display bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-                        Vos Projets
+                        {t('title')}
                     </h1>
                     <p className="text-muted-foreground text-lg max-w-xl">
-                        Gérez vos projets de colorisation et traduction de manga
+                        {t('subtitle')}
                     </p>
                 </div>
                 <Link href="/projects/new">
                     <Button variant="cosmic" size="lg" icon={FolderPlus}>
-                        Nouveau Projet
+                        {t('createNew')}
                     </Button>
                 </Link>
             </div>
@@ -134,7 +141,7 @@ export default function ProjectsPage() {
                             )}
                             onClick={() => setFilter('ALL')}
                         >
-                            Tous ({projects.length})
+                            {t('filters.all')} ({projects.length})
                         </button>
                         {Object.entries(statusCounts).map(([status, count]) => (
                             <button
@@ -147,7 +154,7 @@ export default function ProjectsPage() {
                                 )}
                                 onClick={() => setFilter(status)}
                             >
-                                {status.replace('_', ' ')} ({count})
+                                {t(`status.${status}`)} ({count})
                             </button>
                         ))}
                     </div>
@@ -157,7 +164,7 @@ export default function ProjectsPage() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                         <input
                             type="text"
-                            placeholder="Rechercher un projet..."
+                            placeholder={t('search')}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="w-full pl-10 pr-4 py-2.5 bg-input border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent transition-all placeholder:text-muted-foreground/50"
@@ -173,17 +180,17 @@ export default function ProjectsPage() {
                         <Folder className="w-10 h-10 text-muted-foreground" />
                     </div>
                     <h2 className="text-2xl font-bold mb-2 text-foreground">
-                        {projects.length === 0 ? 'Aucun projet' : 'Aucun résultat'}
+                        {projects.length === 0 ? t('noProjects') : t('noResults')}
                     </h2>
                     <p className="text-muted-foreground max-w-md mb-8">
                         {projects.length === 0
-                            ? 'Créez votre premier projet pour commencer à coloriser et traduire des mangas'
-                            : 'Aucun projet ne correspond à vos critères de recherche'
+                            ? t('noProjectsDesc')
+                            : t('noResultsDesc')
                         }
                     </p>
                     {projects.length === 0 && (
                         <Link href="/projects/new">
-                            <Button variant="cosmic" icon={FolderPlus}>Créer un projet</Button>
+                            <Button variant="cosmic" icon={FolderPlus}>{t('createNew')}</Button>
                         </Link>
                     )}
                 </div>
@@ -215,14 +222,14 @@ export default function ProjectsPage() {
                                         {/* Overlay Gradient */}
                                         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent opacity-60" />
 
-                                        {/* Status Badge - Improved visibility for COMPLETED */}
+                                        {/* Status Badge */}
                                         <div className="absolute top-3 left-3">
                                             <span className={cn(
                                                 "px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border shadow-lg flex items-center gap-1",
                                                 statusVariants[project.status] || statusVariants['DRAFT']
                                             )}>
                                                 {project.status === 'COMPLETED' && <Check size={10} strokeWidth={3} />}
-                                                {project.status.replace('_', ' ')}
+                                                {t(`status.${project.status}`)}
                                             </span>
                                         </div>
 
@@ -250,16 +257,16 @@ export default function ProjectsPage() {
                                                 {project.name}
                                             </h3>
                                             <p className="text-xs text-muted-foreground mt-1">
-                                                Dernière modif. {new Date(project.updatedAt).toLocaleDateString('fr-FR')}
+                                                {t('lastModified', { date: new Date(project.updatedAt).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-US') })}
                                             </p>
                                         </div>
 
                                         <div className="flex items-center justify-between pt-2 border-t border-border/50">
                                             <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-md">
-                                                {project.pageCount} pages
+                                                {t('pages', { count: project.pageCount })}
                                             </span>
 
-                                            {/* Read button for completed projects - using button, not Link */}
+                                            {/* Read button for completed projects */}
                                             {project.status === 'COMPLETED' && (
                                                 <button
                                                     onClick={(e) => {
@@ -269,14 +276,14 @@ export default function ProjectsPage() {
                                                     className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/20 hover:bg-green-500/30 text-green-400 text-xs font-medium rounded-lg transition-all hover:scale-105 border border-green-500/30"
                                                 >
                                                     <BookOpen size={14} />
-                                                    Read
+                                                    {t('read')}
                                                 </button>
                                             )}
                                         </div>
                                     </div>
                                 </div>
 
-                                {/* Actions - Always visible with prominent styling */}
+                                {/* Actions */}
                                 <div className="absolute top-3 right-3 z-10">
                                     <ProjectActions
                                         project={project}
@@ -292,4 +299,3 @@ export default function ProjectsPage() {
         </div>
     );
 }
-

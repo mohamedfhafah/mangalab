@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getMessages } from 'next-intl/server';
 import { Providers } from '@/components/Providers';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -23,22 +25,31 @@ export const metadata: Metadata = {
   description: 'Transform your black and white manga into vibrant colored pages using cutting-edge AI.',
 };
 
-export default function RootLayout({
+// RTL languages (for future Arabic/Hebrew support)
+const rtlLocales = ['ar', 'he'];
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+  const dir = rtlLocales.includes(locale) ? 'rtl' : 'ltr';
+
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable}`}>
+    <html lang={locale} dir={dir} suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="font-sans antialiased bg-background text-foreground selection:bg-primary/20">
-        <Providers>
-          <MangaBackground />
-          <Header />
-          <main className="min-h-screen relative overflow-hidden">
-            {children}
-          </main>
-          <Footer />
-        </Providers>
+        <NextIntlClientProvider messages={messages}>
+          <Providers>
+            <MangaBackground />
+            <Header />
+            <main className="min-h-screen relative overflow-hidden">
+              {children}
+            </main>
+            <Footer />
+          </Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

@@ -3,15 +3,131 @@
 import React, { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Button, Input, Card } from '@/components/ui';
 import { useTheme } from 'next-themes';
-import { User, Mail, CreditCard, Moon, Sun, Trash2, ShieldAlert, Check, AlertTriangle, Save } from 'lucide-react';
+import {
+    User, Mail, CreditCard, Moon, Sun, Trash2, ShieldAlert, Check, AlertTriangle, Save,
+    Languages, Image, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+const LANGUAGES = [
+    { code: 'en', label: 'English', flag: '🇬🇧' },
+    { code: 'fr', label: 'Français', flag: '🇫🇷' },
+];
+
+const TRANSLATION_LANGUAGES = [
+    { code: 'EN', label: 'English', flag: '🇬🇧' },
+    { code: 'FR', label: 'Français', flag: '🇫🇷' },
+    { code: 'ES', label: 'Español', flag: '🇪🇸' },
+    { code: 'DE', label: 'Deutsch', flag: '🇩🇪' },
+    { code: 'JP', label: '日本語', flag: '🇯🇵' },
+    { code: 'KR', label: '한국어', flag: '🇰🇷' },
+    { code: 'ZH', label: '中文', flag: '🇨🇳' },
+];
+
+const RESOLUTIONS = [
+    { code: 'SD', label: 'SD (1x)', desc: 'Fast' },
+    { code: 'HD', label: 'HD (2x)', desc: 'Recommended' },
+    { code: 'HD_PLUS', label: 'HD+ (3x)', desc: 'Pro' },
+    { code: 'FOUR_K', label: '4K (4x)', desc: 'Ultra' },
+];
+
+function ToggleSwitch({ checked, onChange, label, description }: {
+    checked: boolean;
+    onChange: (v: boolean) => void;
+    label: string;
+    description?: string;
+}) {
+    return (
+        <div className="flex items-center justify-between py-3">
+            <div>
+                <div className="font-medium text-sm">{label}</div>
+                {description && <div className="text-xs text-muted-foreground">{description}</div>}
+            </div>
+            <button
+                type="button"
+                onClick={() => onChange(!checked)}
+                className={cn(
+                    "relative w-12 h-6 rounded-full transition-colors",
+                    checked ? "bg-primary" : "bg-zinc-700"
+                )}
+            >
+                <div className={cn(
+                    "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
+                    checked ? "translate-x-7" : "translate-x-1"
+                )} />
+            </button>
+        </div>
+    );
+}
+
+function SelectOption({ value, options, onChange, label }: {
+    value: string;
+    options: { code: string; label: string; flag?: string; desc?: string }[];
+    onChange: (v: string) => void;
+    label: string;
+}) {
+    return (
+        <div className="py-3">
+            <label className="block text-sm font-medium mb-2">{label}</label>
+            <select
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                className="w-full bg-zinc-800 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-transparent"
+            >
+                {options.map(opt => (
+                    <option key={opt.code} value={opt.code}>
+                        {opt.flag && `${opt.flag} `}{opt.label}{opt.desc && ` — ${opt.desc}`}
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+}
+
+function PasswordInput({ label, value, onChange, placeholder, error }: {
+    label: string;
+    value: string;
+    onChange: (v: string) => void;
+    placeholder: string;
+    error?: string;
+}) {
+    const [showPassword, setShowPassword] = useState(false);
+    return (
+        <div className="space-y-1">
+            <label className="block text-sm font-medium">{label}</label>
+            <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder={placeholder}
+                    className={cn(
+                        "w-full bg-zinc-800 border rounded-lg pl-10 pr-10 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-transparent",
+                        error ? "border-red-500" : "border-border"
+                    )}
+                />
+                <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+            </div>
+            {error && <p className="text-xs text-red-400">{error}</p>}
+        </div>
+    );
+}
 
 export default function SettingsPage() {
     const { data: session, status, update } = useSession();
     const { theme, setTheme } = useTheme();
     const router = useRouter();
+    const t = useTranslations('settings');
     const [isLoading, setIsLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
     const [mounted, setMounted] = useState(false);
@@ -21,8 +137,38 @@ export default function SettingsPage() {
         email: '',
     });
 
+    // Password change state
+    const [passwordData, setPasswordData] = useState({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+    });
+    const [passwordLoading, setPasswordLoading] = useState(false);
+    const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
+
+    // User Preferences (localStorage)
+    const [preferences, setPreferences] = useState({
+        language: 'en',
+        defaultTranslation: 'EN',
+        defaultResolution: 'HD',
+        autoColorize: true,
+        notificationSound: true,
+        compactView: false,
+    });
+
     useEffect(() => {
         setMounted(true);
+        // Load preferences from localStorage
+        if (typeof window !== 'undefined') {
+            setPreferences({
+                language: localStorage.getItem('mangalab_language') || 'en',
+                defaultTranslation: localStorage.getItem('mangalab_defaultTranslation') || 'EN',
+                defaultResolution: localStorage.getItem('mangalab_defaultResolution') || 'HD',
+                autoColorize: localStorage.getItem('mangalab_autoColorize') !== 'false',
+                notificationSound: localStorage.getItem('mangalab_notificationSound') !== 'false',
+                compactView: localStorage.getItem('mangalab_compactView') === 'true',
+            });
+        }
     }, []);
 
     useEffect(() => {
@@ -39,6 +185,13 @@ export default function SettingsPage() {
             });
         }
     }, [session]);
+
+    const updatePreference = (key: keyof typeof preferences, value: string | boolean) => {
+        setPreferences(prev => ({ ...prev, [key]: value }));
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(`mangalab_${key}`, String(value));
+        }
+    };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -59,14 +212,54 @@ export default function SettingsPage() {
 
             if (response.ok) {
                 await update({ name: formData.name });
-                setMessage({ type: 'success', text: 'Profil mis à jour avec succès !' });
+                setMessage({ type: 'success', text: 'Profile updated successfully!' });
             } else {
-                setMessage({ type: 'error', text: 'Échec de la mise à jour du profil' });
+                setMessage({ type: 'error', text: 'Failed to update profile' });
             }
         } catch {
-            setMessage({ type: 'error', text: 'Une erreur est survenue' });
+            setMessage({ type: 'error', text: 'An error occurred' });
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    const handlePasswordChange = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setPasswordMessage({ type: '', text: '' });
+
+        // Validate
+        if (passwordData.newPassword !== passwordData.confirmPassword) {
+            setPasswordMessage({ type: 'error', text: 'New passwords do not match' });
+            return;
+        }
+        if (passwordData.newPassword.length < 8) {
+            setPasswordMessage({ type: 'error', text: 'Password must be at least 8 characters' });
+            return;
+        }
+
+        setPasswordLoading(true);
+        try {
+            const response = await fetch('/api/user/change-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    currentPassword: passwordData.currentPassword,
+                    newPassword: passwordData.newPassword,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                setPasswordMessage({ type: 'success', text: 'Password changed successfully!' });
+                setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+            } else {
+                setPasswordMessage({ type: 'error', text: data.error || 'Failed to change password' });
+            }
+        } catch {
+            setPasswordMessage({ type: 'error', text: 'An error occurred' });
+        } finally {
+            setPasswordLoading(false);
         }
     };
 
@@ -75,8 +268,8 @@ export default function SettingsPage() {
     return (
         <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
             <div className="border-b border-border pb-6">
-                <h1 className="text-3xl font-bold font-display">Paramètres</h1>
-                <p className="text-muted-foreground mt-2">Gérez vos préférences et les informations de votre compte</p>
+                <h1 className="text-3xl font-bold font-display">{t('title')}</h1>
+                <p className="text-muted-foreground mt-2">{t('subtitle')}</p>
             </div>
 
             {/* Profile Section */}
@@ -84,10 +277,10 @@ export default function SettingsPage() {
                 <div>
                     <h2 className="text-xl font-bold flex items-center gap-2">
                         <User className="text-primary" size={20} />
-                        Profil
+                        {t('profile.title')}
                     </h2>
                     <p className="text-sm text-muted-foreground mt-1">
-                        Mettez à jour vos informations personnelles
+                        {t('profile.subtitle')}
                     </p>
                 </div>
 
@@ -103,28 +296,173 @@ export default function SettingsPage() {
                     )}
 
                     <Input
-                        label="Nom d'affichage"
+                        label={t('profile.displayName')}
                         name="name"
                         value={formData.name}
                         onChange={handleChange}
-                        placeholder="Votre nom"
+                        placeholder={t('profile.displayName')}
                         icon={User}
                     />
 
                     <Input
-                        label="Adresse Email"
+                        label={t('profile.email')}
                         name="email"
                         value={formData.email}
                         disabled
-                        hint="L'adresse email ne peut pas être modifiée"
+                        hint={t('profile.emailHint')}
                         icon={Mail}
                         className="opacity-75"
                     />
 
                     <Button type="submit" variant="primary" isLoading={isLoading} icon={Save}>
-                        Enregistrer les modifications
+                        {t('profile.saveChanges')}
                     </Button>
                 </form>
+            </Card>
+
+            {/* Security Section - Password Change */}
+            <Card className="p-6 md:p-8 space-y-6">
+                <div>
+                    <h2 className="text-xl font-bold flex items-center gap-2">
+                        <Lock className="text-amber-400" size={20} />
+                        {t('security.title')}
+                    </h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                        {t('security.subtitle')}
+                    </p>
+                </div>
+
+                <form onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
+                    {passwordMessage.text && (
+                        <div className={cn(
+                            "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",
+                            passwordMessage.type === 'success' ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
+                        )}>
+                            {passwordMessage.type === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
+                            {passwordMessage.text}
+                        </div>
+                    )}
+
+                    <PasswordInput
+                        label="Current Password"
+                        value={passwordData.currentPassword}
+                        onChange={(v) => setPasswordData(prev => ({ ...prev, currentPassword: v }))}
+                        placeholder="Enter current password"
+                    />
+
+                    <PasswordInput
+                        label="New Password"
+                        value={passwordData.newPassword}
+                        onChange={(v) => setPasswordData(prev => ({ ...prev, newPassword: v }))}
+                        placeholder="Enter new password (min 8 characters)"
+                    />
+
+                    <PasswordInput
+                        label="Confirm New Password"
+                        value={passwordData.confirmPassword}
+                        onChange={(v) => setPasswordData(prev => ({ ...prev, confirmPassword: v }))}
+                        placeholder="Confirm new password"
+                        error={passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword ? 'Passwords do not match' : undefined}
+                    />
+
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        isLoading={passwordLoading}
+                        icon={Lock}
+                        disabled={!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+                    >
+                        {t('security.changePassword')}
+                    </Button>
+                </form>
+            </Card>
+
+            {/* Preferences Section */}
+            <Card className="p-6 md:p-8 space-y-6">
+                <div>
+                    <h2 className="text-xl font-bold flex items-center gap-2">
+                        <Palette className="text-purple-400" size={20} />
+                        {t('preferences.title')}
+                    </h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                        {t('preferences.subtitle')}
+                    </p>
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                    {/* Left Column */}
+                    <div className="space-y-4 bg-card/50 border border-border rounded-xl p-4">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                            <Languages size={16} />
+                            {t('preferences.language')}
+                        </div>
+
+                        <SelectOption
+                            label={t('preferences.interfaceLanguage')}
+                            value={preferences.language}
+                            options={LANGUAGES}
+                            onChange={(v) => updatePreference('language', v)}
+                        />
+
+                        <SelectOption
+                            label={t('preferences.defaultTranslation')}
+                            value={preferences.defaultTranslation}
+                            options={TRANSLATION_LANGUAGES}
+                            onChange={(v) => updatePreference('defaultTranslation', v)}
+                        />
+                    </div>
+
+                    {/* Right Column */}
+                    <div className="space-y-4 bg-card/50 border border-border rounded-xl p-4">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                            <Image size={16} />
+                            {t('preferences.imageProcessing')}
+                        </div>
+
+                        <SelectOption
+                            label={t('preferences.defaultResolution')}
+                            value={preferences.defaultResolution}
+                            options={RESOLUTIONS}
+                            onChange={(v) => updatePreference('defaultResolution', v)}
+                        />
+
+                        <ToggleSwitch
+                            checked={preferences.autoColorize}
+                            onChange={(v) => updatePreference('autoColorize', v)}
+                            label={t('preferences.autoColorize')}
+                            description={t('preferences.autoColorizeDesc')}
+                        />
+                    </div>
+                </div>
+
+                {/* Bottom Row - Full Width */}
+                <div className="grid gap-4 md:grid-cols-2">
+                    <div className="bg-card/50 border border-border rounded-xl p-4">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground mb-2">
+                            <Bell size={16} />
+                            {t('preferences.notifications')}
+                        </div>
+                        <ToggleSwitch
+                            checked={preferences.notificationSound}
+                            onChange={(v) => updatePreference('notificationSound', v)}
+                            label={t('preferences.notificationSound')}
+                            description={t('preferences.notificationSoundDesc')}
+                        />
+                    </div>
+
+                    <div className="bg-card/50 border border-border rounded-xl p-4">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground mb-2">
+                            <LayoutGrid size={16} />
+                            {t('preferences.display')}
+                        </div>
+                        <ToggleSwitch
+                            checked={preferences.compactView}
+                            onChange={(v) => updatePreference('compactView', v)}
+                            label={t('preferences.compactView')}
+                            description={t('preferences.compactViewDesc')}
+                        />
+                    </div>
+                </div>
             </Card>
 
             {/* Plan Section */}
@@ -132,31 +470,31 @@ export default function SettingsPage() {
                 <div>
                     <h2 className="text-xl font-bold flex items-center gap-2">
                         <CreditCard className="text-secondary" size={20} />
-                        Abonnement
+                        {t('subscription.title')}
                     </h2>
                     <p className="text-sm text-muted-foreground mt-1">
-                        Gérez votre plan actuel et vos crédits
+                        {t('subscription.subtitle')}
                     </p>
                 </div>
 
                 <div className="bg-card/50 border border-border rounded-xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
                     <div className="space-y-2 text-center md:text-left">
-                        <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">Plan Actuel</div>
+                        <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">{t('subscription.currentPlan')}</div>
                         <div key={session?.user?.plan} className={cn(
                             "text-2xl font-bold font-display inline-block px-3 py-1 rounded-lg",
                             session?.user?.plan === 'PRO_PLUS' ? "bg-gradient-to-r from-yellow-400/20 to-orange-500/20 text-yellow-300 border border-yellow-500/30" :
                                 session?.user?.plan === 'PRO' ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" :
                                     "bg-zinc-800 text-zinc-300 border border-zinc-700"
                         )}>
-                            {session?.user?.plan?.replace('_', ' ') || 'Gratuit'}
+                            {session?.user?.plan?.replace('_', ' ') || t('subscription.free')}
                         </div>
                         <div className="text-sm text-zinc-400 flex items-center justify-center md:justify-start gap-2">
-                            <span>⚡</span>
-                            {session?.user?.credits === -1 ? 'Crédits illimités' : `${session?.user?.credits ?? 0} crédits restants`}
+                            <Zap size={14} className="text-yellow-400" />
+                            {session?.user?.credits === -1 ? t('subscription.unlimited') : `${session?.user?.credits ?? 0} ${t('subscription.creditsRemaining').replace('{count}', '')}`}
                         </div>
                     </div>
                     <Button variant="secondary" onClick={() => router.push('/pricing')}>
-                        Mettre à niveau
+                        {t('subscription.upgradePlan')}
                     </Button>
                 </div>
             </Card>
@@ -166,10 +504,10 @@ export default function SettingsPage() {
                 <div>
                     <h2 className="text-xl font-bold flex items-center gap-2">
                         {theme === 'dark' ? <Moon className="text-purple-400" size={20} /> : <Sun className="text-yellow-400" size={20} />}
-                        Apparence
+                        {t('appearance.title')}
                     </h2>
                     <p className="text-sm text-muted-foreground mt-1">
-                        Personnalisez l'interface de l'application
+                        {t('appearance.subtitle')}
                     </p>
                 </div>
 
@@ -182,12 +520,39 @@ export default function SettingsPage() {
                             {theme === 'dark' ? <Moon size={20} /> : <Sun size={20} />}
                         </div>
                         <div>
-                            <div className="font-medium">Thème actuel</div>
-                            <div className="text-xs text-muted-foreground capitalize">{theme === 'dark' ? 'Sombre (Par défaut)' : 'Clair'}</div>
+                            <div className="font-medium">{t('appearance.currentTheme')}</div>
+                            <div className="text-xs text-muted-foreground capitalize">{theme === 'dark' ? t('appearance.dark') : t('appearance.light')}</div>
                         </div>
                     </div>
                     <Button variant="ghost" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                        Basculer en mode {theme === 'dark' ? 'Clair' : 'Sombre'}
+                        {t('appearance.switchTo', { mode: theme === 'dark' ? 'Light' : 'Dark' })}
+                    </Button>
+                </div>
+            </Card>
+
+            {/* Diagnostics */}
+            <Card className="p-6 md:p-8 space-y-6">
+                <div>
+                    <h2 className="text-xl font-bold flex items-center gap-2">
+                        <Activity className="text-primary" size={20} />
+                        {t('diagnostics.title')}
+                    </h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                        {t('diagnostics.subtitle')}
+                    </p>
+                </div>
+
+                <div className="bg-card/50 border border-border rounded-xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div className="space-y-2 text-center md:text-left">
+                        <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">
+                            {t('diagnostics.runTitle')}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                            {t('diagnostics.runDesc')}
+                        </div>
+                    </div>
+                    <Button variant="secondary" onClick={() => router.push('/diagnostics')}>
+                        {t('diagnostics.runButton')}
                     </Button>
                 </div>
             </Card>
@@ -197,22 +562,22 @@ export default function SettingsPage() {
                 <div>
                     <h2 className="text-xl font-bold flex items-center gap-2 text-red-500">
                         <ShieldAlert size={20} />
-                        Zone de Danger
+                        {t('dangerZone.title')}
                     </h2>
                     <p className="text-sm text-red-500/60 mt-1">
-                        Actions irréversibles pour votre compte
+                        {t('dangerZone.subtitle')}
                     </p>
                 </div>
 
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-4 border-t border-red-500/10">
                     <div className="space-y-1 text-center md:text-left">
-                        <h3 className="font-medium text-zinc-200">Supprimer le compte</h3>
+                        <h3 className="font-medium text-zinc-200">{t('dangerZone.deleteAccount')}</h3>
                         <p className="text-sm text-muted-foreground max-w-md">
-                            Supprimez définitivement votre compte et toutes ses données associées. Cette action est irréversible.
+                            {t('dangerZone.deleteWarning')}
                         </p>
                     </div>
                     <Button variant="destructive" icon={Trash2}>
-                        Supprimer le compte
+                        {t('dangerZone.deleteAccount')}
                     </Button>
                 </div>
             </Card>

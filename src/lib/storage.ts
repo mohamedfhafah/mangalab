@@ -3,6 +3,7 @@ import { auth } from './auth';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
 import { mkdir, writeFile, readFile, unlink, readdir } from 'fs/promises';
 import path from 'path';
+import { createLogger } from '@/lib/logger';
 
 export interface UploadResult {
     url: string;
@@ -13,6 +14,25 @@ export interface UploadResult {
 
 // Check if Vercel Blob is configured
 const HAS_BLOB_TOKEN = !!process.env.BLOB_READ_WRITE_TOKEN;
+const logger = createLogger('storage');
+const UPLOADS_URL_PREFIX = '/uploads/';
+
+function getLocalUploadRoot(): string {
+    const root = process.env.LOCAL_UPLOAD_ROOT;
+    if (!root) {
+        throw new Error('LOCAL_UPLOAD_ROOT is not configured. Set it to "public/uploads" to use local storage.');
+    }
+    return root;
+}
+
+function toLocalUploadPath(relativePath: string): string {
+    return path.join(getLocalUploadRoot(), relativePath);
+}
+
+function toLocalUploadPathFromUrl(url: string): string {
+    const relativePath = url.replace(/^\/uploads\//, '');
+    return toLocalUploadPath(relativePath);
+}
 
 /**
  * Allowed MIME types for upload
@@ -95,8 +115,8 @@ export async function uploadFile(
             uploadedAt: new Date(),
         };
     } else {
-        // Fallback to local storage (public/uploads)
-        const uploadDir = path.join(process.cwd(), 'public', 'uploads', pathname);
+        // Fallback to local storage (LOCAL_UPLOAD_ROOT)
+        const uploadDir = toLocalUploadPath(pathname);
         const dir = path.dirname(uploadDir);
         await mkdir(dir, { recursive: true });
 
@@ -114,8 +134,8 @@ export async function uploadFile(
 
         await writeFile(uploadDir, buffer);
 
-        // URL is relative to public folder
-        const url = `/uploads/${pathname}`;
+        // URL is relative to uploads prefix
+        const url = `${UPLOADS_URL_PREFIX}${pathname}`;
 
         return {
             url,
@@ -126,19 +146,85 @@ export async function uploadFile(
     }
 }
 
+export async function uploadFileForUser(
+    userId: string,
+    file: File | Blob | Buffer,
+    folder: string,
+    filename: string,
+    contentType?: string,
+    options?: { plan?: string }
+): Promise<UploadResult> {
+    if (!userId) {
+        throw new Error('User ID required');
+    }
+
+    validateFileType(filename, contentType);
+
+    let size = 0;
+    if (file instanceof Blob) size = file.size;
+    else if (file instanceof Buffer) size = file.length;
+
+    const plan = options?.plan || 'FREE';
+    const maxSize = PLAN_FEATURES[plan as keyof typeof PLAN_FEATURES]?.maxUploadSize || FILE_LIMITS?.maxFileSize || 50 * 1024 * 1024;
+    if (size > maxSize) {
+        throw new Error(`File too large. Maximum size: ${formatFileSize(maxSize)}`);
+    }
+
+    const timestamp = Date.now();
+    const pathname = `${userId}/${folder}/${timestamp}-${filename}`;
+
+    if (HAS_BLOB_TOKEN) {
+        const blob = await put(pathname, file, {
+            access: 'public',
+            addRandomSuffix: false,
+            contentType,
+        });
+
+        return {
+            url: blob.url,
+            pathname: blob.pathname,
+            size: size,
+            uploadedAt: new Date(),
+        };
+    }
+
+    const uploadDir = toLocalUploadPath(pathname);
+    const dir = path.dirname(uploadDir);
+    await mkdir(dir, { recursive: true });
+
+    let buffer: Buffer;
+    if (Buffer.isBuffer(file)) {
+        buffer = file;
+    } else if (file instanceof Blob) {
+        const arrayBuffer = await file.arrayBuffer();
+        buffer = Buffer.from(arrayBuffer);
+    } else {
+        throw new Error('Invalid file type');
+    }
+
+    await writeFile(uploadDir, buffer);
+
+    return {
+        url: `${UPLOADS_URL_PREFIX}${pathname}`,
+        pathname,
+        size,
+        uploadedAt: new Date(),
+    };
+}
+
 /**
  * Delete a file from storage
  */
 export async function deleteFile(url: string): Promise<void> {
     if (url.startsWith('http') && HAS_BLOB_TOKEN) {
         await del(url);
-    } else if (url.startsWith('/uploads/')) {
+    } else if (url.startsWith(UPLOADS_URL_PREFIX)) {
         // Delete local file
         try {
-            const filepath = path.join(process.cwd(), 'public', url);
+            const filepath = toLocalUploadPathFromUrl(url);
             await unlink(filepath);
         } catch (e) {
-            console.error('Failed to delete local file', e);
+            logger.error('Failed to delete local file', e);
         }
     }
 }
@@ -155,7 +241,7 @@ export async function listFiles(folder: string, userId: string) {
     } else {
         // Local implementation using fs.readdir
         try {
-            const localDir = path.join(process.cwd(), 'public', 'uploads', prefix);
+            const localDir = toLocalUploadPath(prefix);
             const files = await readdir(localDir, { withFileTypes: true });
 
             // Return array matching Vercel Blob signature
@@ -163,7 +249,7 @@ export async function listFiles(folder: string, userId: string) {
                 .filter(file => file.isFile())
                 .map(file => ({
                     pathname: `${prefix}${file.name}`,
-                    url: `/uploads/${prefix}${file.name}`,
+                    url: `${UPLOADS_URL_PREFIX}${prefix}${file.name}`,
                     size: 0, // Would need stat for actual size
                     uploadedAt: new Date(),
                 }));
@@ -187,8 +273,8 @@ export async function getFileAsBase64(url: string): Promise<string> {
     }
 
     // If it's a local path (/uploads/...)
-    if (url.startsWith('/uploads/')) {
-        const filepath = path.join(process.cwd(), 'public', url);
+    if (url.startsWith(UPLOADS_URL_PREFIX)) {
+        const filepath = toLocalUploadPathFromUrl(url);
         const buffer = await readFile(filepath);
         return buffer.toString('base64');
     }
@@ -237,4 +323,3 @@ export function generateUniqueFilename(originalName: string): string {
     const random = Math.random().toString(36).substring(2, 8);
     return `${timestamp}-${random}.${ext}`;
 }
-

@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('project-rename');
 
 const RenameSchema = z.object({
     name: z.string().min(1).max(100),
@@ -56,7 +59,7 @@ export async function PATCH(
             },
         });
     } catch (error) {
-        console.error('Rename project error:', error);
+        logger.error('Rename project error', error);
         return NextResponse.json(
             { error: 'Failed to rename project' },
             { status: 500 }

@@ -1,127 +1,122 @@
+'use client';
+
 import Link from 'next/link';
 import { Sparkles, ArrowLeft } from 'lucide-react';
-
-export const metadata = {
-    title: 'Privacy Policy | MangaLab',
-    description: 'Privacy Policy for MangaLab manga translation platform',
-};
+import { useTranslations } from 'next-intl';
 
 export default function PrivacyPage() {
+    const t = useTranslations('legal');
+    const tp = useTranslations('legal.privacy');
+
     return (
         <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
             <Link href="/" className="inline-flex items-center gap-2 text-primary hover:underline mb-8">
                 <ArrowLeft size={16} />
-                Back to home
+                {t('backToHome')}
             </Link>
 
             <div className="flex items-center gap-3 mb-8">
                 <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-br from-primary to-secondary rounded-lg text-white">
                     <Sparkles size={20} fill="currentColor" />
                 </div>
-                <h1 className="text-3xl font-bold">Privacy Policy</h1>
+                <h1 className="text-3xl font-bold">{tp('title')}</h1>
             </div>
 
             <div className="prose prose-invert prose-violet max-w-none space-y-8">
                 <p className="text-muted-foreground">
-                    Last updated: December 20, 2024
+                    {t('lastUpdated', { date: 'December 20, 2024' })}
                 </p>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">1. Introduction</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s1_title')}</h2>
                     <p className="text-muted-foreground">
-                        MangaLab (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;) is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our manga translation platform.
+                        {tp('s1_p1')}
                     </p>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">2. Information We Collect</h2>
-                    <h3 className="text-lg font-medium text-white mt-4">Account Information</h3>
+                    <h2 className="text-xl font-semibold text-white">{tp('s2_title')}</h2>
+                    <h3 className="text-lg font-medium text-white mt-4">{tp('s2_sub1')}</h3>
                     <ul className="list-disc list-inside text-muted-foreground space-y-2">
-                        <li>Name and email address</li>
-                        <li>Profile picture (if using social login)</li>
-                        <li>Password (encrypted)</li>
+                        {(tp.raw('s2_sub1_items') as string[]).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                        ))}
                     </ul>
 
-                    <h3 className="text-lg font-medium text-white mt-4">Usage Information</h3>
+                    <h3 className="text-lg font-medium text-white mt-4">{tp('s2_sub2')}</h3>
                     <ul className="list-disc list-inside text-muted-foreground space-y-2">
-                        <li>Projects and pages you create</li>
-                        <li>Credit usage and transaction history</li>
-                        <li>IP address and browser information for security</li>
+                        {(tp.raw('s2_sub2_items') as string[]).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                        ))}
                     </ul>
 
-                    <h3 className="text-lg font-medium text-white mt-4">Payment Information</h3>
+                    <h3 className="text-lg font-medium text-white mt-4">{tp('s2_sub3')}</h3>
                     <p className="text-muted-foreground">
-                        Payment processing is handled by Stripe. We do not store your credit card details. Stripe&apos;s privacy policy applies to payment data.
+                        {tp('s2_sub3_p1')}
                     </p>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">3. How We Use Your Information</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s3_title')}</h2>
                     <ul className="list-disc list-inside text-muted-foreground space-y-2">
-                        <li>To provide and maintain our service</li>
-                        <li>To process payments and manage subscriptions</li>
-                        <li>To send service-related notifications</li>
-                        <li>To detect and prevent fraud or abuse</li>
-                        <li>To improve our platform and user experience</li>
+                        {(tp.raw('s3_items') as string[]).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                        ))}
                     </ul>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">4. Data Storage and Security</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s4_title')}</h2>
                     <p className="text-muted-foreground">
-                        Your data is stored securely using industry-standard encryption. We use secure HTTPS connections, encrypted passwords (bcrypt), and implement rate limiting to protect against attacks.
+                        {tp('s4_p1')}
                     </p>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">5. Third-Party Services</h2>
-                    <p className="text-muted-foreground">We use the following third-party services:</p>
+                    <h2 className="text-xl font-semibold text-white">{tp('s5_title')}</h2>
+                    <p className="text-muted-foreground">{tp('s5_p1')}</p>
                     <ul className="list-disc list-inside text-muted-foreground space-y-2">
-                        <li><strong>Stripe</strong> - Payment processing</li>
-                        <li><strong>Google Cloud / Gemini AI</strong> - Image processing and translation</li>
-                        <li><strong>Google OAuth</strong> - Social login (optional)</li>
-                        <li><strong>GitHub OAuth</strong> - Social login (optional)</li>
-                        <li><strong>Resend</strong> - Email delivery</li>
+                        {(tp.raw('s5_items') as string[]).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                        ))}
                     </ul>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">6. Your Rights</h2>
-                    <p className="text-muted-foreground">You have the right to:</p>
+                    <h2 className="text-xl font-semibold text-white">{tp('s6_title')}</h2>
+                    <p className="text-muted-foreground">{tp('s6_p1')}</p>
                     <ul className="list-disc list-inside text-muted-foreground space-y-2">
-                        <li>Access your personal data</li>
-                        <li>Correct inaccurate data</li>
-                        <li>Delete your account and associated data</li>
-                        <li>Export your data</li>
-                        <li>Opt out of marketing communications</li>
+                        {(tp.raw('s6_items') as string[]).map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                        ))}
                     </ul>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">7. Cookies</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s7_title')}</h2>
                     <p className="text-muted-foreground">
-                        We use essential cookies for authentication and session management. No tracking cookies are used without your consent.
+                        {tp('s7_p1')}
                     </p>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">8. Children&apos;s Privacy</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s8_title')}</h2>
                     <p className="text-muted-foreground">
-                        Our service is not intended for users under 13 years of age. We do not knowingly collect personal information from children.
+                        {tp('s8_p1')}
                     </p>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">9. Changes to This Policy</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s9_title')}</h2>
                     <p className="text-muted-foreground">
-                        We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new policy on this page and updating the &quot;Last updated&quot; date.
+                        {tp('s9_p1')}
                     </p>
                 </section>
 
                 <section>
-                    <h2 className="text-xl font-semibold text-white">10. Contact Us</h2>
+                    <h2 className="text-xl font-semibold text-white">{tp('s10_title')}</h2>
                     <p className="text-muted-foreground">
-                        If you have questions about this Privacy Policy, please contact us at:
+                        {tp('s10_p1')}
                     </p>
                     <p className="text-primary">support@mangalab.dev</p>
                 </section>

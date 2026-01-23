@@ -1,8 +1,12 @@
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import Link from 'next/link';
 import { Button, Card } from '@/components/ui';
+import { ProcessingQueue } from '@/components/dashboard/ProcessingQueue';
+import { UsageStats } from '@/components/dashboard/UsageStats';
+import { cn } from '@/lib/utils';
 import {
     Zap,
     BarChart3,
@@ -15,9 +19,11 @@ import {
     FileImage,
     Sparkles
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 export default async function DashboardPage() {
+    const t = await getTranslations('dashboard');
+    const tp = await getTranslations('projects');
+    const tpr = await getTranslations('pricing');
     const session = await auth();
 
     if (!session) {
@@ -55,21 +61,24 @@ export default async function DashboardPage() {
         }),
     ]);
 
+    const userName = (user?.name || session.user.name || 'Friend').split(' ')[0];
+    const planId = (user?.plan || session.user.plan || 'FREE').toLowerCase();
+
     return (
         <div className="pt-24 pb-12 px-4 md:px-6 max-w-7xl mx-auto space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Welcome Section */}
             <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
                 <div className="space-y-2">
                     <h1 className="text-4xl font-bold font-display bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/60 flex items-center gap-3">
-                        Welcome, {(user?.name || session.user.name || 'Friend').split(' ')[0]}!
+                        {t('welcome', { name: userName })}
                         <Sparkles className="text-amber-400 animate-pulse" size={32} />
                     </h1>
-                    <p className="text-muted-foreground text-lg">Ready to transform your manga?</p>
+                    <p className="text-muted-foreground text-lg">{t('ready')}</p>
                 </div>
                 <Link href="/projects/new">
                     <Button variant="cosmic" size="lg" className="shadow-lg shadow-primary/20">
                         <Plus size={20} className="mr-2" />
-                        New Project
+                        {t('newProject')}
                     </Button>
                 </Link>
             </div>
@@ -85,7 +94,7 @@ export default async function DashboardPage() {
                             <span className="block text-3xl font-bold font-heading text-foreground">
                                 {user?.isUnlimited || user?.credits === -1 ? '∞' : user?.credits ?? session.user.credits}
                             </span>
-                            <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">Credits Remaining</span>
+                            <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">{t('stats.creditsRemaining')}</span>
                         </div>
                     </Card>
                 </Link>
@@ -97,9 +106,9 @@ export default async function DashboardPage() {
                         </div>
                         <div>
                             <span className="block text-3xl font-bold font-heading capitalize text-foreground">
-                                {user?.plan?.replace('_', ' ') || session.user.plan?.replace('_', ' ') || 'Free'}
+                                {tpr(`tiers.${planId}.name`)}
                             </span>
-                            <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">Current Plan</span>
+                            <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">{t('stats.currentPlan')}</span>
                         </div>
                     </Card>
                 </Link>
@@ -111,7 +120,7 @@ export default async function DashboardPage() {
                         </div>
                         <div>
                             <span className="block text-3xl font-bold font-heading text-foreground">{projectCount}</span>
-                            <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">Projects</span>
+                            <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">{t('stats.projects')}</span>
                         </div>
                     </Card>
                 </Link>
@@ -121,7 +130,7 @@ export default async function DashboardPage() {
             <section>
                 <div className="flex items-center gap-3 mb-8">
                     <div className="h-8 w-1.5 rounded-full bg-gradient-to-b from-violet-500 to-cyan-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]" />
-                    <h2 className="text-2xl font-bold tracking-tight text-foreground">Quick Actions</h2>
+                    <h2 className="text-2xl font-bold tracking-tight text-foreground">{t('quickActions.title')}</h2>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -131,8 +140,8 @@ export default async function DashboardPage() {
                                 <Palette size={32} />
                             </div>
                             <div>
-                                <h3 className="text-xl font-bold mb-2 group-hover:text-pink-500 transition-colors text-foreground">Colorize Manga</h3>
-                                <p className="text-sm text-muted-foreground leading-relaxed">Upload a black and white chapter to instantly transform it into full color.</p>
+                                <h3 className="text-xl font-bold mb-2 group-hover:text-pink-500 transition-colors text-foreground">{t('quickActions.colorizeManga')}</h3>
+                                <p className="text-sm text-muted-foreground leading-relaxed">{t('quickActions.colorizeMangaDesc')}</p>
                             </div>
                         </Card>
                     </Link>
@@ -143,8 +152,8 @@ export default async function DashboardPage() {
                                 <Globe size={32} />
                             </div>
                             <div>
-                                <h3 className="text-xl font-bold mb-2 group-hover:text-cyan-500 transition-colors text-foreground">Translate Manga</h3>
-                                <p className="text-sm text-muted-foreground leading-relaxed">Seamlessly translate manga text into over 10 languages while preserving formatting.</p>
+                                <h3 className="text-xl font-bold mb-2 group-hover:text-cyan-500 transition-colors text-foreground">{t('quickActions.translateManga')}</h3>
+                                <p className="text-sm text-muted-foreground leading-relaxed">{t('quickActions.translateMangaDesc')}</p>
                             </div>
                         </Card>
                     </Link>
@@ -155,12 +164,18 @@ export default async function DashboardPage() {
                                 <Wand2 size={32} />
                             </div>
                             <div>
-                                <h3 className="text-xl font-bold mb-2 group-hover:text-violet-500 transition-colors text-foreground">Colorize & Translate</h3>
-                                <p className="text-sm text-muted-foreground leading-relaxed">Perform both operations in a single workflow for the ultimate experience.</p>
+                                <h3 className="text-xl font-bold mb-2 group-hover:text-violet-500 transition-colors text-foreground">{t('quickActions.colorizeTranslate')}</h3>
+                                <p className="text-sm text-muted-foreground leading-relaxed">{t('quickActions.colorizeTranslateDesc')}</p>
                             </div>
                         </Card>
                     </Link>
                 </div>
+            </section>
+
+            {/* Processing Queue & Usage Stats */}
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <ProcessingQueue />
+                <UsageStats />
             </section>
 
             {/* Recent Projects */}
@@ -168,11 +183,11 @@ export default async function DashboardPage() {
                 <div className="flex items-center justify-between mb-8">
                     <div className="flex items-center gap-3">
                         <div className="h-8 w-1.5 rounded-full bg-gradient-to-b from-blue-500 to-indigo-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" />
-                        <h2 className="text-2xl font-bold tracking-tight text-foreground">Recent Projects</h2>
+                        <h2 className="text-2xl font-bold tracking-tight text-foreground">{t('recentProjects.title')}</h2>
                     </div>
                     {projectCount > 3 && (
                         <Link href="/projects" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2 group px-4 py-2 rounded-full hover:bg-muted/50">
-                            View All <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                            {t('recentProjects.viewAll')} <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                         </Link>
                     )}
                 </div>
@@ -182,10 +197,10 @@ export default async function DashboardPage() {
                         <div className="p-6 bg-muted rounded-full mb-6 text-muted-foreground ring-1 ring-border">
                             <Library size={48} />
                         </div>
-                        <h3 className="text-xl font-bold mb-2 text-foreground">No Projects Yet</h3>
-                        <p className="text-muted-foreground mb-8 max-w-sm mx-auto">Create your first project to start your manga transformation journey.</p>
+                        <h3 className="text-xl font-bold mb-2 text-foreground">{t('recentProjects.noProjects')}</h3>
+                        <p className="text-muted-foreground mb-8 max-w-sm mx-auto">{t('recentProjects.noProjectsDesc')}</p>
                         <Link href="/projects/new">
-                            <Button variant="cosmic">Create First Project</Button>
+                            <Button variant="cosmic">{t('recentProjects.createFirst')}</Button>
                         </Link>
                     </div>
                 ) : (
@@ -210,7 +225,7 @@ export default async function DashboardPage() {
                                     <div className="flex flex-col flex-1 min-w-0 py-1">
                                         <div className="flex-1">
                                             <h4 className="font-bold text-lg truncate mb-1 text-foreground group-hover:text-primary transition-colors">{project.name}</h4>
-                                            <p className="text-xs text-muted-foreground mb-4 font-mono">{project._count.pages} PAGES</p>
+                                            <p className="text-xs text-muted-foreground mb-4 font-mono">{tp('pages', { count: project._count.pages })}</p>
                                         </div>
 
                                         <span className={cn(
@@ -220,7 +235,7 @@ export default async function DashboardPage() {
                                                     project.status === 'PROCESSING' || project.status === 'ANALYZING' ? "bg-blue-500/10 text-blue-500 border-blue-500/20 animate-pulse" :
                                                         "bg-muted text-muted-foreground border-border"
                                         )}>
-                                            {project.status.replace('_', ' ')}
+                                            {tp(`status.${project.status}`)}
                                         </span>
                                     </div>
                                 </Card>

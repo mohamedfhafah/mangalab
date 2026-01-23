@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { stripe } from '@/lib/stripe';
+import { getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('admin-fix-user');
 
 /**
  * Admin-Only: Fix User Subscription Data
@@ -93,8 +96,10 @@ export async function POST(req: NextRequest) {
 
                     updateData.stripeSubscriptionId = sub.id;
 
-                    const periodEnd = (sub as unknown as { current_period_end: number }).current_period_end;
-                    updateData.subscriptionPeriodEnd = new Date(periodEnd * 1000);
+                    const periodEnd = getSubscriptionPeriodEnd(sub);
+                    if (periodEnd) {
+                        updateData.subscriptionPeriodEnd = new Date(periodEnd * 1000);
+                    }
 
                     const statusMap: Record<string, string> = {
                         'active': 'ACTIVE',
@@ -107,7 +112,7 @@ export async function POST(req: NextRequest) {
                     }
                 }
             } catch (e) {
-                console.error('Failed to fetch from Stripe:', e);
+                logger.warn('Failed to fetch from Stripe', e);
             }
         }
 
@@ -131,7 +136,7 @@ export async function POST(req: NextRequest) {
             },
         });
 
-        console.log(`✅ [ADMIN FIX] Admin ${session.user.id} fixed user ${targetUser.id}:`, updateData);
+        logger.info(`Admin ${session.user.id} fixed user ${targetUser.id}`, updateData);
 
         return NextResponse.json({
             success: true,
@@ -146,7 +151,7 @@ export async function POST(req: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[ADMIN_FIX_ERROR]', error);
+        logger.error('Admin fix user error', error);
         return NextResponse.json({ error: 'Failed to fix subscription' }, { status: 500 });
     }
 }

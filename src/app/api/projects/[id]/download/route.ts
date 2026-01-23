@@ -7,6 +7,9 @@ import archiver from 'archiver';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { PassThrough } from 'stream';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('project-download');
 
 // GET /api/projects/[id]/download - Download project pages as ZIP or PDF
 export async function GET(
@@ -23,6 +26,7 @@ export async function GET(
         const searchParams = request.nextUrl.searchParams;
         const output = searchParams.get('output') || 'zip'; // 'zip' or 'pdf'
         const type = searchParams.get('type') || 'all'; // 'colorized', 'translated', etc.
+        const scope = searchParams.get('scope') || 'all'; // 'all' or 'completed'
 
         const project = await prisma.project.findUnique({
             where: {
@@ -31,6 +35,7 @@ export async function GET(
             },
             include: {
                 pages: {
+                    where: scope === 'completed' ? { status: 'COMPLETED' } : undefined,
                     orderBy: {
                         pageNumber: 'asc',
                     },
@@ -56,10 +61,14 @@ export async function GET(
                     }
                 }
             } catch (error) {
-                console.error(`Failed to load image ${url}:`, error);
+                logger.warn(`Failed to load image ${url}`, error);
             }
             return null;
         };
+
+        if (scope === 'completed' && project.pages.length === 0) {
+            return new NextResponse('No completed pages available', { status: 400 });
+        }
 
         // PDF Generation
         if (output === 'pdf') {
@@ -88,7 +97,7 @@ export async function GET(
                         }
                     }
                 } catch (error) {
-                    console.error(`Failed to add page ${page.pageNumber} to PDF:`, error);
+                    logger.warn(`Failed to add page ${page.pageNumber} to PDF`, error);
                 }
             }
 
@@ -98,7 +107,7 @@ export async function GET(
             }
 
             const pdfBytes = await doc.save();
-            const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+            const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}${scope === 'completed' ? '_completed' : ''}.pdf`;
 
              
             return new NextResponse(pdfBytes as unknown as BodyInit, {
@@ -180,9 +189,9 @@ export async function GET(
         });
 
         const zipBuffer = Buffer.concat(chunks);
-        const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}_${type}.zip`;
+        const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}_${type}${scope === 'completed' ? '_completed' : ''}.zip`;
 
-        console.log(`📦 ZIP created: ${(zipBuffer.length / 1024 / 1024).toFixed(2)} MB`);
+        logger.info(`ZIP created: ${(zipBuffer.length / 1024 / 1024).toFixed(2)} MB`);
 
          
         return new NextResponse(zipBuffer as unknown as BodyInit, {
@@ -194,8 +203,7 @@ export async function GET(
         });
 
     } catch (error) {
-        console.error('Download error:', error);
+        logger.error('Download error', error);
         return new NextResponse('Internal Server Error', { status: 500 });
     }
 }
-

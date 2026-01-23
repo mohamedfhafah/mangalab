@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { resetPasswordWithToken } from '@/lib/email';
 import { PASSWORD_REGEX } from '@/lib/auth';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('reset-password');
 
 const resetPasswordSchema = z.object({
     token: z.string().min(1, 'Reset token is required'),
@@ -43,7 +46,7 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        console.log(`[RESET_PASSWORD] Password reset successful for token ${token.substring(0, 8)}...`);
+        logger.info(`Password reset successful for token ${token.substring(0, 8)}...`);
 
         return NextResponse.json({
             success: true,
@@ -51,7 +54,7 @@ export async function POST(req: NextRequest) {
         });
 
     } catch (error) {
-        console.error('[RESET_PASSWORD_ERROR]', error);
+        logger.error('Reset password error', error);
         return NextResponse.json(
             { error: 'Failed to reset password' },
             { status: 500 }

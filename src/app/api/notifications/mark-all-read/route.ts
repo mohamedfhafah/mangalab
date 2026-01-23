@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { markAllAsRead } from '@/lib/notifications';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('notifications-mark-all');
 
 // POST /api/notifications/mark-all-read - Mark all as read
 export async function POST() {
@@ -17,7 +20,7 @@ export async function POST() {
             message: `Marked ${count} notifications as read`
         });
     } catch (error) {
-        console.error('Error marking all as read:', error);
+        logger.error('Error marking all as read', error);
         return NextResponse.json(
             { error: 'Failed to mark all as read' },
             { status: 500 }

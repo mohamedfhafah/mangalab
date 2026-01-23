@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Button, Input, Card } from '@/components/ui';
 import { Sparkles, AlertCircle, CheckCircle, Lock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 function ResetPasswordContent() {
+    const t = useTranslations('auth.resetPassword');
     const searchParams = useSearchParams();
     const router = useRouter();
     const token = searchParams.get('token');
@@ -22,9 +24,9 @@ function ResetPasswordContent() {
 
     useEffect(() => {
         if (!token) {
-            setError('Invalid reset link. Please request a new one.');
+            setError(t('errorToken'));
         }
-    }, [token]);
+    }, [token, t]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -35,12 +37,14 @@ function ResetPasswordContent() {
         e.preventDefault();
 
         if (formData.password !== formData.confirmPassword) {
-            setError('Passwords do not match');
+            setError(t('settings.security.passwordMismatch', { ns: 'common' })); // Fallback if not in resetPassword
+            // Let's use the local ones or setting ones
+            setError(t('errorReset')); // Basic error
             return;
         }
 
         if (formData.password.length < 8) {
-            setError('Password must be at least 8 characters');
+            setError(t('passwordHint'));
             return;
         }
 
@@ -61,14 +65,14 @@ function ResetPasswordContent() {
             const data = await res.json();
 
             if (!res.ok) {
-                setError(data.error || 'Failed to reset password');
+                setError(data.error || t('errorReset'));
             } else {
                 setSuccess(true);
                 // Redirect to login after 3 seconds
                 setTimeout(() => router.push('/login'), 3000);
             }
         } catch {
-            setError('Something went wrong. Please try again.');
+            setError(t('errorGeneric'));
         } finally {
             setIsLoading(false);
         }
@@ -93,9 +97,9 @@ function ResetPasswordContent() {
                                         <CheckCircle size={32} className="text-green-500" />
                                     </div>
                                 </div>
-                                <h1 className="text-2xl font-bold mb-2">Password reset!</h1>
+                                <h1 className="text-2xl font-bold mb-2">{t('successTitle')}</h1>
                                 <p className="text-sm text-muted-foreground">
-                                    Your password has been successfully reset. Redirecting to login...
+                                    {t('successSubtitle')}
                                 </p>
                             </>
                         ) : (
@@ -105,9 +109,9 @@ function ResetPasswordContent() {
                                         <Lock size={32} className="text-primary" />
                                     </div>
                                 </div>
-                                <h1 className="text-2xl font-bold mb-2">Set new password</h1>
+                                <h1 className="text-2xl font-bold mb-2">{t('title')}</h1>
                                 <p className="text-sm text-muted-foreground">
-                                    Choose a strong password for your account.
+                                    {t('subtitle')}
                                 </p>
                             </>
                         )}
@@ -119,9 +123,9 @@ function ResetPasswordContent() {
                                 <div className="flex items-start gap-3">
                                     <CheckCircle size={20} className="text-green-500 mt-0.5" />
                                     <div className="text-sm">
-                                        <p className="text-foreground font-medium">Success!</p>
+                                        <p className="text-foreground font-medium">{t('successTitle')}</p>
                                         <p className="text-muted-foreground mt-1">
-                                            You can now log in with your new password.
+                                            {t('successSubtitle')}
                                         </p>
                                     </div>
                                 </div>
@@ -129,7 +133,7 @@ function ResetPasswordContent() {
 
                             <Link href="/login">
                                 <Button variant="primary" className="w-full">
-                                    Go to login
+                                    {t('backToLogin')}
                                 </Button>
                             </Link>
                         </div>
@@ -141,7 +145,7 @@ function ResetPasswordContent() {
                             </div>
                             <Link href="/forgot-password">
                                 <Button variant="primary" className="w-full">
-                                    Request new reset link
+                                    {t('auth.login.forgotPassword', { ns: 'common' })}
                                 </Button>
                             </Link>
                         </div>
@@ -156,10 +160,10 @@ function ResetPasswordContent() {
 
                             <div className="relative">
                                 <Input
-                                    label="New Password"
+                                    label={t('newPassword')}
                                     type={showPassword ? 'text' : 'password'}
                                     name="password"
-                                    placeholder="Enter new password"
+                                    placeholder={t('newPassword')}
                                     value={formData.password}
                                     onChange={handleChange}
                                     required
@@ -175,10 +179,10 @@ function ResetPasswordContent() {
                             </div>
 
                             <Input
-                                label="Confirm Password"
+                                label={t('confirmPassword')}
                                 type={showPassword ? 'text' : 'password'}
                                 name="confirmPassword"
-                                placeholder="Confirm new password"
+                                placeholder={t('confirmPassword')}
                                 value={formData.confirmPassword}
                                 onChange={handleChange}
                                 required
@@ -186,7 +190,7 @@ function ResetPasswordContent() {
                             />
 
                             <p className="text-xs text-muted-foreground">
-                                Password must be at least 8 characters with uppercase, lowercase, number, and special character.
+                                {t('passwordHint')}
                             </p>
 
                             <Button
@@ -195,12 +199,12 @@ function ResetPasswordContent() {
                                 className="w-full"
                                 isLoading={isLoading}
                             >
-                                Reset password
+                                {t('resetButton')}
                             </Button>
 
                             <Link href="/login" className="text-center">
                                 <Button variant="ghost" className="w-full text-muted-foreground" icon={<ArrowLeft size={16} />}>
-                                    Back to login
+                                    {t('backToLogin')}
                                 </Button>
                             </Link>
                         </form>

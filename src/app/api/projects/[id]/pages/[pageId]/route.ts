@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { unlink } from 'fs/promises';
-import path from 'path';
+import { createLogger } from '@/lib/logger';
+import { deleteFile } from '@/lib/storage';
+
+const logger = createLogger('project-page');
 
 export async function DELETE(
     request: NextRequest,
@@ -36,8 +38,8 @@ export async function DELETE(
         }
 
         // Get page to find file path
-        const page = await prisma.page.findUnique({
-            where: { id: pageId },
+        const page = await prisma.page.findFirst({
+            where: { id: pageId, projectId },
         });
 
         if (!page) {
@@ -61,19 +63,20 @@ export async function DELETE(
             },
         });
 
-        // Attempt to delete file if it's local
-        try {
-            if (page.originalUrl.startsWith('/uploads/')) {
-                const filePath = path.join(process.cwd(), 'public', page.originalUrl);
-                await unlink(filePath).catch(() => { });
+        const filesToDelete = [page.originalUrl, page.colorizedUrl, page.translatedUrl, page.combinedUrl]
+            .filter((url): url is string => Boolean(url));
+
+        for (const fileUrl of filesToDelete) {
+            try {
+                await deleteFile(fileUrl);
+            } catch {
+                // Ignore file deletion errors
             }
-        } catch {
-            // Ignore file deletion errors
         }
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        console.error('Delete page error:', error);
+        logger.error('Delete page error', error);
         return NextResponse.json(
             { error: 'Failed to delete page' },
             { status: 500 }

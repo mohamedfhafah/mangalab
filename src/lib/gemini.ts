@@ -1,10 +1,35 @@
 import { GoogleGenAI } from '@google/genai';
 import { ColorStyle, Resolution } from '@/types';
+import { createLogger } from '@/lib/logger';
 
 // Lazy-initialized Google Gen AI client with Vertex AI
 let genAI: GoogleGenAI | null = null;
+let genAIText: GoogleGenAI | null = null;
+const logger = createLogger('gemini');
+const GEMINI_MAX_CONCURRENCY = Number(process.env.GEMINI_CONCURRENCY || 4);
+let geminiActive = 0;
+const geminiQueue: Array<() => void> = [];
 
-function getGenAI(): GoogleGenAI {
+async function withGeminiSlot<T>(fn: () => Promise<T>): Promise<T> {
+    if (!Number.isFinite(GEMINI_MAX_CONCURRENCY) || GEMINI_MAX_CONCURRENCY <= 0) {
+        return fn();
+    }
+
+    if (geminiActive >= GEMINI_MAX_CONCURRENCY) {
+        await new Promise<void>(resolve => geminiQueue.push(resolve));
+    }
+
+    geminiActive++;
+    try {
+        return await fn();
+    } finally {
+        geminiActive--;
+        const next = geminiQueue.shift();
+        if (next) next();
+    }
+}
+
+export function getGenAI(): GoogleGenAI {
     if (!genAI) {
         // Check required environment variables
         if (!process.env.GOOGLE_CLOUD_PROJECT) {
@@ -23,9 +48,27 @@ function getGenAI(): GoogleGenAI {
     return genAI;
 }
 
+export function getTextGenAI(): GoogleGenAI {
+    if (process.env.GEMINI_API_KEY) {
+        if (!genAIText) {
+            genAIText = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        }
+        return genAIText;
+    }
+
+    return getGenAI();
+}
+
+export function getVisionGenAI(): GoogleGenAI {
+    if (process.env.GOOGLE_CLOUD_PROJECT) {
+        return getGenAI();
+    }
+    return getTextGenAI();
+}
+
 // Models - Configurable via environment variables for easy updates
-const GEMINI_3_PRO_MODEL = process.env.GEMINI_PRO_MODEL_NAME || 'gemini-3-pro-image-preview'; // Pro+ tier (HD+/4K)
-const GEMINI_2_5_FLASH_MODEL = process.env.GEMINI_FLASH_MODEL_NAME || 'gemini-2.5-flash-image'; // Standard tier (HD)
+const GEMINI_PRO_MODEL = process.env.GEMINI_PRO_MODEL_NAME || 'gemini-3-pro-image-preview'; // Pro+ tier (HD+/4K)
+const GEMINI_FLASH_MODEL = process.env.GEMINI_FLASH_MODEL_NAME || 'gemini-2.5-flash-image'; // Standard tier (HD)
 
 // Resolution to pixel size mapping
 const RESOLUTION_CONFIG = {
@@ -40,6 +83,15 @@ const IMAGE_SIZE_MAP: Record<Resolution, string> = {
     HD_PLUS: '2K',
     FOUR_K: '4K',
 };
+
+// Detect MIME type from base64 header to avoid hardcoding image/png
+function detectMimeType(base64: string): string {
+    if (base64.startsWith('/9j/')) return 'image/jpeg';
+    if (base64.startsWith('iVBOR')) return 'image/png';
+    if (base64.startsWith('R0lGOD')) return 'image/gif';
+    if (base64.startsWith('UklGR')) return 'image/webp';
+    return 'image/webp';
+}
 
 // Color style prompts
 const STYLE_PROMPTS = {
@@ -140,7 +192,7 @@ async function withRetry<T>(
         try {
             const result = await fn();
             if (attempt > 0) {
-                console.log(`✅ ${context} succeeded on attempt ${attempt + 1}`);
+                logger.info(`${context} succeeded on attempt ${attempt + 1}`);
             }
             return result;
         } catch (error: unknown) {
@@ -149,12 +201,12 @@ async function withRetry<T>(
             const errorType = classifyError(error);
 
             if (errorType === 'permanent') {
-                console.error(`❌ ${context} failed with permanent error:`, errorMessage);
+                logger.error(`${context} failed with permanent error`, errorMessage);
                 throw error;
             }
 
             if (attempt >= maxRetries) {
-                console.error(`❌ ${context} failed after ${maxRetries + 1} attempts:`, errorMessage);
+                logger.error(`${context} failed after ${maxRetries + 1} attempts`, errorMessage);
                 break;
             }
 
@@ -172,8 +224,10 @@ async function withRetry<T>(
             delay = addJitter(delay);
 
             const emoji = errorType === 'rate_limit' ? '⏳' : '🔄';
-            console.log(`${emoji} ${context}: ${errorType} error, retrying in ${(delay / 1000).toFixed(1)}s (attempt ${attempt + 1}/${maxRetries + 1})`);
-            console.log(`   Error: ${errorMessage.slice(0, 100)}`);
+            logger.warn(
+                `${emoji} ${context}: ${errorType} error, retrying in ${(delay / 1000).toFixed(1)}s (attempt ${attempt + 1}/${maxRetries + 1})`,
+                errorMessage.slice(0, 100)
+            );
 
             await new Promise(resolve => setTimeout(resolve, delay));
         }
@@ -200,11 +254,11 @@ function extractImageFromResponse(response: unknown): string {
 function getModel(resolution: Resolution, aiModel?: 'FLASH' | 'PRO'): string {
     // If aiModel is explicitly PRO, use pro model
     if (aiModel === 'PRO') {
-        return GEMINI_3_PRO_MODEL;
+        return GEMINI_PRO_MODEL;
     }
     // Otherwise, base on resolution (HD+ and 4K always use pro)
     const isPro = resolution === 'HD_PLUS' || resolution === 'FOUR_K';
-    return isPro ? GEMINI_3_PRO_MODEL : GEMINI_2_5_FLASH_MODEL;
+    return isPro ? GEMINI_PRO_MODEL : GEMINI_FLASH_MODEL;
 }
 
 /**
@@ -219,45 +273,75 @@ export async function colorizePage(
     customPrompt?: string,
     resolution: Resolution = 'HD',
     aiModel?: 'FLASH' | 'PRO',
-    fallbackAttempted: boolean = false
+    fallbackAttempted: boolean = false,
+    referenceImages?: Array<{ characterName: string; base64: string; mimeType: string }>
 ): Promise<string> {
-    const stylePrompt = style === 'CUSTOM' && customPrompt ? customPrompt : STYLE_PROMPTS[style];
+    // F1 FIX: Always use base style prompt, then append customPrompt (which contains character profiles)
+    // Previously: customPrompt replaced the style prompt only for CUSTOM style
+    // Now: customPrompt containing character profiles is ALWAYS appended
+    const baseStylePrompt = STYLE_PROMPTS[style];
+    const enhancedPrompt = customPrompt
+        ? `${baseStylePrompt}\n\n${customPrompt}`
+        : baseStylePrompt;
+
+    logger.debug('[GEMINI] Style', style);
+    logger.debug('[GEMINI] Has customPrompt (character profiles)', !!customPrompt);
+    logger.debug('[GEMINI] Reference images', referenceImages?.length || 0);
+    if (customPrompt) {
+        logger.debug('[GEMINI] Profile prompt length', customPrompt.length);
+    }
+
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
 
-    const prompt = `Colorize this manga page. Style: ${stylePrompt}.
+    // Build reference images section for prompt
+    const refImagePrompt = referenceImages && referenceImages.length > 0
+        ? `\n\nREFERENCE IMAGES (use these to identify characters):\n${referenceImages.map(r => `- ${r.characterName}: see attached reference image`).join('\n')}`
+        : '';
+
+    const prompt = `Colorize this manga page. Style: ${enhancedPrompt}.${refImagePrompt}
 - Preserve original line art exactly
 - Resolution: ${resConfig.width}x${resConfig.height}
 Generate and return the colorized image.`;
 
-    console.log(`🎨 Colorizing with ${targetModel} at ${IMAGE_SIZE_MAP[resolution]} (resolution=${resolution}, aiModel=${aiModel})`);
+    logger.info(`Colorizing with ${targetModel} at ${IMAGE_SIZE_MAP[resolution]} (resolution=${resolution}, aiModel=${aiModel})`);
+
+    // Build parts array: prompt text + reference images + manga page
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+        { text: prompt },
+    ];
+
+    // Add reference images BEFORE the manga page so AI sees them first
+    if (referenceImages && referenceImages.length > 0) {
+        for (const ref of referenceImages) {
+            parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } });
+        }
+        logger.debug(`[GEMINI] Added ${referenceImages.length} reference images to prompt`);
+    }
+
+    // Add the manga page to colorize LAST
+    parts.push({ inlineData: { mimeType: detectMimeType(imageBase64), data: imageBase64 } });
 
     try {
         const response = await withRetry(
-            () => getGenAI().models.generateContent({
+            () => withGeminiSlot(() => getGenAI().models.generateContent({
                 model: targetModel,
                 config: getImageGenerationConfig(resolution),
-                contents: [{
-                    role: 'user',
-                    parts: [
-                        { text: prompt },
-                        { inlineData: { mimeType: 'image/png', data: imageBase64 } },
-                    ],
-                }],
-            }),
+                contents: [{ role: 'user', parts }],
+            })),
             { context: `Colorize (${targetModel})` }
         );
 
-        console.log('✅ Colorization complete');
+        logger.info('Colorization complete');
         return extractImageFromResponse(response);
     } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        console.error('❌ Error colorizing:', errorMessage);
+        logger.error('Error colorizing', errorMessage);
 
         // RECURSION GUARD: Only attempt fallback once
-        if (!fallbackAttempted && targetModel === GEMINI_3_PRO_MODEL) {
-            console.log('⚠️ Fallback to standard model (Flash)...');
-            return colorizePage(imageBase64, style, customPrompt, 'HD', 'FLASH', true);
+        if (!fallbackAttempted && targetModel === GEMINI_PRO_MODEL) {
+            logger.warn('Fallback to standard model (Flash)...');
+            return colorizePage(imageBase64, style, customPrompt, 'HD', 'FLASH', true, referenceImages);
         }
 
         // If fallback was already attempted or not applicable, throw
@@ -289,33 +373,33 @@ export async function translatePage(
 - Resolution: ${resConfig.width}x${resConfig.height}
 Generate and return the translated manga page.`;
 
-    console.log(`🌐 Translating to ${targetLanguage} with ${targetModel}`);
+    logger.info(`Translating to ${targetLanguage} with ${targetModel}`);
 
     try {
         const response = await withRetry(
-            () => getGenAI().models.generateContent({
+            () => withGeminiSlot(() => getGenAI().models.generateContent({
                 model: targetModel,
                 config: getImageGenerationConfig(resolution),
                 contents: [{
                     role: 'user',
                     parts: [
                         { text: prompt },
-                        { inlineData: { mimeType: 'image/png', data: imageBase64 } },
+                        { inlineData: { mimeType: detectMimeType(imageBase64), data: imageBase64 } },
                     ],
                 }],
-            }),
+            })),
             { context: `Translate to ${targetLanguage} (${targetModel})` }
         );
 
-        console.log('✅ Translation complete');
+        logger.info('Translation complete');
         return extractImageFromResponse(response);
     } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        console.error('❌ Error translating:', errorMessage);
+        logger.error('Error translating', errorMessage);
 
         // RECURSION GUARD: Only attempt fallback once
-        if (!fallbackAttempted && targetModel === GEMINI_3_PRO_MODEL) {
-            console.log('⚠️ Fallback to standard model (Flash)...');
+        if (!fallbackAttempted && targetModel === GEMINI_PRO_MODEL) {
+            logger.warn('Fallback to standard model (Flash)...');
             return translatePage(imageBase64, targetLang, 'HD', 'FLASH', true);
         }
 
@@ -337,16 +421,27 @@ export async function colorizeAndTranslatePage(
     targetLang: string,
     resolution: Resolution = 'HD',
     aiModel?: 'FLASH' | 'PRO',
-    fallbackAttempted: boolean = false
+    fallbackAttempted: boolean = false,
+    referenceImages?: Array<{ characterName: string; base64: string; mimeType: string }>
 ): Promise<string> {
-    const stylePrompt = style === 'CUSTOM' && customPrompt ? customPrompt : STYLE_PROMPTS[style];
+    // F1 FIX: Always append customPrompt (character profiles) to style, not just for CUSTOM
+    const baseStylePrompt = STYLE_PROMPTS[style];
+    const enhancedPrompt = customPrompt
+        ? `${baseStylePrompt}\n\n${customPrompt}`
+        : baseStylePrompt;
+
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
     const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
 
+    // Build reference images section for prompt
+    const refImagePrompt = referenceImages && referenceImages.length > 0
+        ? `\n\nREFERENCE IMAGES (use these to identify characters):\n${referenceImages.map(r => `- ${r.characterName}: see attached reference image`).join('\n')}`
+        : '';
+
     const prompt = `Colorize AND translate this manga page.
 
-COLORING: ${stylePrompt}
+COLORING: ${enhancedPrompt}${refImagePrompt}
 - Apply vibrant colors, appropriate skin tones, colored backgrounds
 
 TRANSLATION to ${targetLanguage}:
@@ -357,34 +452,44 @@ GENERAL: Preserve line art, panel layout. Resolution: ${resConfig.width}x${resCo
 
 Generate the colorized + translated manga page.`;
 
-    console.log(`🎨🌐 Colorizing + Translating with ${targetModel}`);
+    logger.info(`Colorizing + Translating with ${targetModel}`);
+    logger.debug(`[GEMINI_CT] Reference images: ${referenceImages?.length || 0}`);
+
+    // Build parts array: prompt text + reference images + manga page
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+        { text: prompt },
+    ];
+
+    // Add reference images BEFORE the manga page
+    if (referenceImages && referenceImages.length > 0) {
+        for (const ref of referenceImages) {
+            parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } });
+        }
+    }
+
+    // Add the manga page to colorize LAST
+    parts.push({ inlineData: { mimeType: detectMimeType(imageBase64), data: imageBase64 } });
 
     try {
         const response = await withRetry(
-            () => getGenAI().models.generateContent({
+            () => withGeminiSlot(() => getGenAI().models.generateContent({
                 model: targetModel,
                 config: getImageGenerationConfig(resolution),
-                contents: [{
-                    role: 'user',
-                    parts: [
-                        { text: prompt },
-                        { inlineData: { mimeType: 'image/png', data: imageBase64 } },
-                    ],
-                }],
-            }),
+                contents: [{ role: 'user', parts }],
+            })),
             { context: `Colorize+Translate (${targetModel})` }
         );
 
-        console.log('✅ Colorization + Translation complete');
+        logger.info('Colorization + Translation complete');
         return extractImageFromResponse(response);
     } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        console.error('❌ Error processing:', errorMessage);
+        logger.error('Error processing', errorMessage);
 
         // RECURSION GUARD: Only attempt fallback once
-        if (!fallbackAttempted && targetModel === GEMINI_3_PRO_MODEL) {
-            console.log('⚠️ Fallback to standard model (Flash)...');
-            return colorizeAndTranslatePage(imageBase64, style, customPrompt, targetLang, 'HD', 'FLASH', true);
+        if (!fallbackAttempted && targetModel === GEMINI_PRO_MODEL) {
+            logger.warn('Fallback to standard model (Flash)...');
+            return colorizeAndTranslatePage(imageBase64, style, customPrompt, targetLang, 'HD', 'FLASH', true, referenceImages);
         }
 
         // If fallback was already attempted or not applicable, throw

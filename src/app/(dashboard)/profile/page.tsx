@@ -7,6 +7,10 @@ import Link from 'next/link';
 import { Card, Button } from '@/components/ui';
 import { Crown, Star, Sparkles, User, Zap, Folder, FileText, BarChart3, Settings, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createLogger } from '@/lib/logger';
+import { useTranslations } from 'next-intl';
+
+const logger = createLogger('profile-page');
 
 interface UserStats {
     user: {
@@ -37,6 +41,7 @@ interface UserStats {
 export default function ProfilePage() {
     const { data: session, status } = useSession();
     const router = useRouter();
+    const t = useTranslations('profile');
     const [stats, setStats] = useState<UserStats | null>(null);
     const [loading, setLoading] = useState(true);
 
@@ -55,7 +60,7 @@ export default function ProfilePage() {
                     setStats(data);
                 }
             } catch (error) {
-                console.error('Failed to fetch stats:', error);
+                logger.error('Failed to fetch stats', error);
             } finally {
                 setLoading(false);
             }
@@ -78,10 +83,10 @@ export default function ProfilePage() {
 
     // Get member badge based on account age
     const getMemberBadge = (days: number) => {
-        if (days >= 365) return { label: 'Vétéran', icon: Crown, color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/20' };
-        if (days >= 180) return { label: 'Fidèle', icon: Star, color: 'text-purple-400', bg: 'bg-purple-400/10 border-purple-400/20' };
-        if (days >= 30) return { label: 'Actif', icon: Sparkles, color: 'text-blue-400', bg: 'bg-blue-400/10 border-blue-400/20' };
-        return { label: 'Nouveau', icon: User, color: 'text-green-400', bg: 'bg-green-400/10 border-green-400/20' };
+        if (days >= 365) return { label: t('badges.veteran'), icon: Crown, color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/20' };
+        if (days >= 180) return { label: t('badges.faithful'), icon: Star, color: 'text-purple-400', bg: 'bg-purple-400/10 border-purple-400/20' };
+        if (days >= 30) return { label: t('badges.active'), icon: Sparkles, color: 'text-blue-400', bg: 'bg-blue-400/10 border-blue-400/20' };
+        return { label: t('badges.new'), icon: User, color: 'text-green-400', bg: 'bg-green-400/10 border-green-400/20' };
     };
 
     if (loading) {
@@ -89,7 +94,7 @@ export default function ProfilePage() {
             <div className="min-h-screen pt-24 pb-12 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-4">
                     <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                    <p className="text-muted-foreground font-medium">Chargement du profil...</p>
+                    <p className="text-muted-foreground font-medium">{t('loading')}</p>
                 </div>
             </div>
         );
@@ -107,19 +112,19 @@ export default function ProfilePage() {
                     </Link>
                     <div>
                         <h1 className="text-4xl font-bold font-display bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-                            Mon Profil
+                            {t('title')}
                         </h1>
                         <p className="text-muted-foreground text-lg">
-                            Gérez vos informations et consultez vos statistiques
+                            {t('subtitle')}
                         </p>
                     </div>
                 </div>
                 <div className="flex gap-3">
                     <Link href="/settings">
-                        <Button variant="secondary" icon={Settings}>Paramètres</Button>
+                        <Button variant="secondary" icon={Settings}>{t('settings')}</Button>
                     </Link>
                     <Link href="/pricing">
-                        <Button variant="cosmic" icon={ArrowUpRight}>Mettre à niveau</Button>
+                        <Button variant="cosmic" icon={ArrowUpRight}>{t('upgrade')}</Button>
                     </Link>
                 </div>
             </div>
@@ -164,16 +169,16 @@ export default function ProfilePage() {
                     </div>
 
                     <div className="text-center md:text-right p-4 rounded-2xl bg-card/30 border border-border backdrop-blur-sm">
-                        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider block mb-1">Membre depuis</span>
+                        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider block mb-1">{t('memberSince')}</span>
                         <div className="text-lg font-bold text-foreground">
-                            {new Date(stats?.user.memberSince || '').toLocaleDateString('fr-FR', {
+                            {new Date(stats?.user.memberSince || '').toLocaleDateString(t('memberSince').includes('Depuis') ? 'fr-FR' : 'en-US', {
                                 year: 'numeric',
                                 month: 'long',
                                 day: 'numeric',
                             })}
                         </div>
                         <div className="text-xs text-primary mt-1 font-mono">
-                            {stats?.user.accountAgeDays} jours
+                            {t('accountAge', { count: stats?.user.accountAgeDays ?? 0 })}
                         </div>
                     </div>
                 </div>
@@ -182,10 +187,10 @@ export default function ProfilePage() {
             {/* Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                    { label: 'Crédits Restants', value: stats?.user.credits === -1 ? '∞' : stats?.user.credits, icon: Zap, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
-                    { label: 'Projets Créés', value: stats?.projects.total, icon: Folder, color: 'text-purple-400', bg: 'bg-purple-400/10' },
-                    { label: 'Pages Traitées', value: stats?.pages.total, icon: FileText, color: 'text-cyan-400', bg: 'bg-cyan-400/10' },
-                    { label: 'Crédits Utilisés (30j)', value: stats?.usage.totalCreditsUsed, icon: BarChart3, color: 'text-pink-400', bg: 'bg-pink-400/10' },
+                    { label: t('stats.creditsRemaining'), value: stats?.user.credits === -1 ? '∞' : stats?.user.credits, icon: Zap, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
+                    { label: t('stats.projectsCreated'), value: stats?.projects.total, icon: Folder, color: 'text-purple-400', bg: 'bg-purple-400/10' },
+                    { label: t('stats.pagesProcessed'), value: stats?.pages.total, icon: FileText, color: 'text-cyan-400', bg: 'bg-cyan-400/10' },
+                    { label: t('stats.creditsUsed'), value: stats?.usage.totalCreditsUsed, icon: BarChart3, color: 'text-pink-400', bg: 'bg-pink-400/10' },
                 ].map((stat, i) => (
                     <Card key={i} className="p-6 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
                         <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center", stat.bg, stat.color)}>
@@ -204,34 +209,33 @@ export default function ProfilePage() {
                 <Card className="p-6 space-y-6">
                     <h3 className="text-xl font-bold flex items-center gap-2">
                         <BarChart3 size={20} className="text-primary" />
-                        Utilisation par Action
+                        {t('usage.title')}
                     </h3>
                     <div className="space-y-4">
                         {Object.entries(stats?.usage.breakdown || {}).map(([action, data]) => {
                             const icons: Record<string, string> = { colorize: '🎨', translate: '🌍', analyze: '🔍', process: '⚙️' };
-                            const labels: Record<string, string> = { colorize: 'Colorisation', translate: 'Traduction', analyze: 'Analyse', process: 'Traitement' };
 
                             return (
                                 <div key={action} className="group p-3 rounded-xl bg-muted/50 border border-border hover:border-foreground/10 transition-all">
                                     <div className="flex items-center justify-between mb-2">
                                         <div className="flex items-center gap-3">
                                             <span className="text-xl">{icons[action] || '⚡'}</span>
-                                            <span className="font-medium text-foreground capitalize">{labels[action] || action}</span>
+                                            <span className="font-medium text-foreground capitalize">{t(`usage.actions.${action}` as any)}</span>
                                         </div>
                                         <span className="text-xs font-bold bg-white/10 px-2 py-1 rounded text-white">
-                                            {data.count} fois
+                                            {t('usage.count', { count: data.count })}
                                         </span>
                                     </div>
                                     <div className="flex items-center justify-between text-xs text-muted-foreground pl-10">
-                                        <span>Consommation totale</span>
-                                        <span className="text-primary font-mono">{data.credits} crédits</span>
+                                        <span>{t('usage.totalConsumption')}</span>
+                                        <span className="text-primary font-mono">{data.credits} {t('stats.creditsRemaining').toLowerCase().includes('crédit') ? 'crédits' : 'credits'}</span>
                                     </div>
                                 </div>
                             );
                         })}
                         {Object.keys(stats?.usage.breakdown || {}).length === 0 && (
                             <div className="py-8 text-center text-muted-foreground border border-dashed border-white/10 rounded-xl">
-                                <p>Aucune activité récente</p>
+                                <p>{t('usage.noActivity')}</p>
                             </div>
                         )}
                     </div>
@@ -241,7 +245,7 @@ export default function ProfilePage() {
                 <Card className="p-6 space-y-6">
                     <h3 className="text-xl font-bold flex items-center gap-2">
                         <Folder size={20} className="text-secondary" />
-                        État des Projets
+                        {t('projectStatus.title')}
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
                         {Object.entries(stats?.projects.breakdown || {}).map(([status, count]) => (
@@ -256,15 +260,15 @@ export default function ProfilePage() {
                                     {status.replace('_', ' ')}
                                 </span>
                                 <span className="text-3xl font-display font-bold">{count}</span>
-                                <span className="text-xs text-muted-foreground">Projets</span>
+                                <span className="text-xs text-muted-foreground">{t('stats.projects')}</span>
                             </div>
                         ))}
                     </div>
                     {Object.keys(stats?.projects.breakdown || {}).length === 0 && (
                         <div className="py-8 text-center text-muted-foreground border border-dashed border-white/10 rounded-xl">
-                            <p>Aucun projet créé</p>
+                            <p>{t('projectStatus.noProjects')}</p>
                             <Link href="/projects/new" className="text-primary text-sm hover:underline mt-2 inline-block">
-                                Créer un projet
+                                {t('projectStatus.createBtn')}
                             </Link>
                         </div>
                     )}

@@ -1,6 +1,9 @@
 import { Resend } from 'resend';
 import crypto from 'crypto';
 import { prisma } from './prisma';
+import { createLogger } from './logger';
+
+const logger = createLogger('email');
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -26,15 +29,13 @@ export async function sendVerificationEmail(
 
     // Skip if Resend is not configured
     if (!process.env.RESEND_API_KEY) {
-        console.warn('[EMAIL] RESEND_API_KEY not configured, skipping email send');
-        console.log(`[EMAIL] Verification URL for ${email}: ${verifyUrl}`);
+        logger.warn('RESEND_API_KEY not configured, skipping email send');
+        logger.info('Verification URL generated', verifyUrl);
         return { success: true }; // Allow in dev without email
     }
 
     try {
-        console.log(`[EMAIL] Sending verification email to ${email}...`);
-        console.log(`[EMAIL] From: ${FROM_EMAIL}`);
-        console.log(`[EMAIL] API Key exists: ${!!process.env.RESEND_API_KEY}`);
+        logger.info(`Sending verification email to ${email}...`);
 
         const result = await resend.emails.send({
             from: FROM_EMAIL,
@@ -75,10 +76,10 @@ export async function sendVerificationEmail(
             `,
         });
 
-        console.log(`[EMAIL] ✅ Email sent successfully:`, result);
+        logger.info('Verification email sent', result);
         return { success: true };
     } catch (error) {
-        console.error('[EMAIL] ❌ Failed to send verification email:', error);
+        logger.error('Failed to send verification email', error);
         return { success: false, error: 'Failed to send verification email' };
     }
 }
@@ -161,13 +162,13 @@ export async function sendPasswordResetEmail(
 
     // Skip if Resend is not configured
     if (!process.env.RESEND_API_KEY) {
-        console.warn('[EMAIL] RESEND_API_KEY not configured, skipping email send');
-        console.log(`[EMAIL] Password reset URL for ${email}: ${resetUrl}`);
+        logger.warn('RESEND_API_KEY not configured, skipping email send');
+        logger.info('Password reset URL generated', resetUrl);
         return { success: true }; // Allow in dev without email
     }
 
     try {
-        console.log(`[EMAIL] Sending password reset email to ${email}...`);
+        logger.info(`Sending password reset email to ${email}...`);
 
         await resend.emails.send({
             from: FROM_EMAIL,
@@ -208,10 +209,10 @@ export async function sendPasswordResetEmail(
             `,
         });
 
-        console.log(`[EMAIL] ✅ Password reset email sent successfully to ${email}`);
+        logger.info(`Password reset email sent successfully to ${email}`);
         return { success: true };
     } catch (error) {
-        console.error('[EMAIL] ❌ Failed to send password reset email:', error);
+        logger.error('Failed to send password reset email', error);
         return { success: false, error: 'Failed to send password reset email' };
     }
 }

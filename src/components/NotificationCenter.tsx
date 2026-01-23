@@ -7,11 +7,13 @@ import { useNotifications } from '@/providers/NotificationProvider';
 import { Notification } from '@prisma/client';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 
 export function NotificationCenter() {
     const { notifications, unreadCount, loading, markAsRead, markAllAsRead, dismiss } = useNotifications();
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const t = useTranslations('notifications');
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -68,10 +70,10 @@ export function NotificationCenter() {
         const diffHours = Math.floor(diffMs / 3600000);
         const diffDays = Math.floor(diffMs / 86400000);
 
-        if (diffMins < 1) return 'Just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
-        if (diffHours < 24) return `${diffHours}h ago`;
-        if (diffDays < 7) return `${diffDays}d ago`;
+        if (diffMins < 1) return t('time.justNow');
+        if (diffMins < 60) return t('time.minutesAgo', { count: diffMins });
+        if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
+        if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
         return d.toLocaleDateString();
     };
 
@@ -112,14 +114,14 @@ export function NotificationCenter() {
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
-                            <h3 className="font-semibold text-sm">Notifications</h3>
+                            <h3 className="font-semibold text-sm">{t('title')}</h3>
                             {unreadCount > 0 && (
                                 <button
                                     onClick={() => markAllAsRead()}
                                     className="text-xs text-primary hover:text-primary/80 flex items-center gap-1"
                                 >
                                     <CheckCheck size={14} />
-                                    Mark all as read
+                                    {t('markAllAsRead')}
                                 </button>
                             )}
                         </div>
@@ -133,7 +135,7 @@ export function NotificationCenter() {
                             ) : notifications.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                                     <Bell size={32} className="mb-2 opacity-50" />
-                                    <p className="text-sm">No notifications yet</p>
+                                    <p className="text-sm">{t('noNotifications')}</p>
                                 </div>
                             ) : (
                                 notifications.map((notification) => (
@@ -207,7 +209,7 @@ export function NotificationCenter() {
                                     className="text-xs text-primary hover:text-primary/80 flex items-center justify-center gap-1"
                                     onClick={() => setIsOpen(false)}
                                 >
-                                    View all notifications
+                                    {t('viewAll')}
                                     <ExternalLink size={12} />
                                 </Link>
                             </div>
