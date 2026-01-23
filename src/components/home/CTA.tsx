@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useSession } from 'next-auth/react';
 
@@ -11,7 +10,6 @@ import { useTranslations } from 'next-intl';
 export function CTA() {
     const { data: session } = useSession();
     const t = useTranslations('home.cta');
-    const ctaHref = session ? '/projects/new' : '/register';
 
     return (
         <section className="py-32 relative overflow-hidden">

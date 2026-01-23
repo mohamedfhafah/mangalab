@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CharacterCard, type CharacterProfileData } from './CharacterCard';
 import { Button, Input } from '@/components/ui';
 import { Search, X } from 'lucide-react';
@@ -31,27 +31,38 @@ export function CharacterLibraryPicker({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (!open) return;
+    const resetSelection = useCallback(() => {
+        setSelectedIds(new Set());
+        setSearch('');
+        setError('');
+        setLoading(false);
+    }, []);
+
+    const loadLibrary = useCallback(async () => {
         setLoading(true);
         setError('');
 
-        fetch('/api/characters/library')
-            .then(async (res) => {
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Failed to load library');
-                setProfiles(data.profiles || []);
-            })
-            .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load library'))
-            .finally(() => setLoading(false));
-    }, [open]);
+        try {
+            const res = await fetch('/api/characters/library');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to load library');
+            setProfiles(data.profiles || []);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Failed to load library');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
-        if (!open) {
-            setSelectedIds(new Set());
-            setSearch('');
-        }
-    }, [open]);
+        if (!open) return;
+        void loadLibrary();
+    }, [open, loadLibrary]);
+
+    useEffect(() => {
+        if (open) return;
+        resetSelection();
+    }, [open, resetSelection]);
 
     const filteredProfiles = useMemo(() => {
         if (!search.trim()) return profiles;

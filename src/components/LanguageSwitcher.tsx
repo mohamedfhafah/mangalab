@@ -12,20 +12,28 @@ const LOCALE_COOKIE_NAME = 'mangalab_locale';
 export function LanguageSwitcher() {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
-    const [currentLocale, setCurrentLocale] = useState<Locale>('en');
-    const dropdownRef = useRef<HTMLDivElement>(null);
-
-    // Load locale from cookie on mount
-    useEffect(() => {
+    const [currentLocale, setCurrentLocale] = useState<Locale>(() => {
+        if (typeof document === 'undefined') return 'en';
         const savedLocale = document.cookie
             .split('; ')
             .find(row => row.startsWith(`${LOCALE_COOKIE_NAME}=`))
             ?.split('=')[1] as Locale | undefined;
-
         if (savedLocale && locales.includes(savedLocale)) {
-            setCurrentLocale(savedLocale);
+            return savedLocale;
         }
-    }, []);
+        return 'en';
+    });
+    const dropdownRef = useRef<HTMLDivElement>(null);
+    const pendingRefreshRef = useRef(false);
+
+    // Persist locale to cookie and refresh after user change
+    useEffect(() => {
+        document.cookie = `${LOCALE_COOKIE_NAME}=${currentLocale}; path=/; max-age=${60 * 60 * 24 * 365}`;
+        if (pendingRefreshRef.current) {
+            pendingRefreshRef.current = false;
+            router.refresh();
+        }
+    }, [currentLocale, router]);
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -40,13 +48,9 @@ export function LanguageSwitcher() {
     }, []);
 
     const handleLocaleChange = (locale: Locale) => {
-        // Save to cookie (expires in 1 year)
-        document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; path=/; max-age=${60 * 60 * 24 * 365}`;
+        pendingRefreshRef.current = true;
         setCurrentLocale(locale);
         setIsOpen(false);
-
-        // Refresh to apply new locale
-        router.refresh();
     };
 
     return (

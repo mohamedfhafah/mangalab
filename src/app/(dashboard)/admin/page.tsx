@@ -281,7 +281,7 @@ export default function AdminDashboard() {
                                                         event.type === 'BLOCKED' ? "bg-red-500/20 text-red-500" :
                                                             "bg-blue-500/10 text-blue-400"
                                             )}>
-                                                {t(`security.types.${event.type}` as any, { defaultValue: event.type.replace(/_/g, ' ') })}
+                                                {t(`security.types.${event.type}`, { defaultValue: event.type.replace(/_/g, ' ') })}
                                             </span>
                                             <div>
                                                 <div className="text-sm font-mono text-white">{event.ipAddress}</div>
@@ -516,7 +516,7 @@ export default function AdminDashboard() {
                                                     event.type === 'BLOCKED' ? "bg-red-500/20 text-red-500" :
                                                         "bg-blue-500/10 text-blue-400"
                                         )}>
-                                            {t(`security.types.${event.type}` as any, { defaultValue: event.type.replace(/_/g, ' ') })}
+                                            {t(`security.types.${event.type}`, { defaultValue: event.type.replace(/_/g, ' ') })}
                                         </span>
                                         <div>
                                             <div className="flex items-center gap-2 text-sm font-mono text-white">

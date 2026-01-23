@@ -220,7 +220,7 @@ export default function ProfilePage() {
                                     <div className="flex items-center justify-between mb-2">
                                         <div className="flex items-center gap-3">
                                             <span className="text-xl">{icons[action] || '⚡'}</span>
-                                            <span className="font-medium text-foreground capitalize">{t(`usage.actions.${action}` as any)}</span>
+                                            <span className="font-medium text-foreground capitalize">{t(`usage.actions.${action}`)}</span>
                                         </div>
                                         <span className="text-xs font-bold bg-white/10 px-2 py-1 rounded text-white">
                                             {t('usage.count', { count: data.count })}

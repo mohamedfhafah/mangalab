@@ -16,6 +16,7 @@ type AnalysisStep = 'input' | 'analyzing' | 'results' | 'error';
 
 export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAnalysisModalProps) {
     const t = useTranslations('characters.ultraModal');
+    const tUpload = useTranslations('projects.new.upload');
     const [step, setStep] = useState<AnalysisStep>('input');
     const [mangaName, setMangaName] = useState('');
     const [textDescription, setTextDescription] = useState('');
@@ -161,7 +162,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                                 </p>
                                 <div className="flex gap-3">
                                     <Button variant="ghost" onClick={onCancel}>
-                                        {useTranslations('projects.new.upload')('cancel')}
+                                        {tUpload('cancel')}
                                     </Button>
                                     <Button
                                         variant="cosmic"
@@ -252,7 +253,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                             </div>
                             <div className="flex justify-center gap-3">
                                 <Button variant="ghost" onClick={onCancel}>
-                                    {useTranslations('projects.new.upload')('cancel')}
+                                    {tUpload('cancel')}
                                 </Button>
                                 <Button variant="outline" onClick={() => setStep('input')}>
                                     {t('tryAgain')}

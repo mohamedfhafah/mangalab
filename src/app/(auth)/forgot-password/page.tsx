@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
                                 <h1 className="text-2xl font-bold mb-2">{t('successTitle')}</h1>
                                 <p className="text-sm text-muted-foreground">
                                     {t.rich('successSubtitle', {
-                                        email: (chunks) => <strong className="text-foreground">{email}</strong>
+                                        email: (_chunks) => <strong className="text-foreground">{email}</strong>
                                     })}
                                 </p>
                             </>

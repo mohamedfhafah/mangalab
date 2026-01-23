@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     AlertCircle,
     AlertTriangle,
@@ -88,9 +88,14 @@ export function EditorCanvas({
         rect: DOMRect;
     } | null>(null);
 
+    const selectedPageId = selectedPage?.id;
+    const selectedTextLayers = selectedPage?.analysisData?.textLayers;
     const hasProcessed = Boolean(selectedPage?.combinedUrl || selectedPage?.colorizedUrl || selectedPage?.translatedUrl);
     const processedUrl = selectedPage ? getProcessedImageUrl(selectedPage) : '';
-    const revisions = (selectedPage?.analysisData?.revisions || []) as RevisionCompat[];
+    const revisions = useMemo(
+        () => (selectedPage?.analysisData?.revisions || []) as RevisionCompat[],
+        [selectedPage?.analysisData?.revisions]
+    );
     const currentRevisionId = selectedPage?.analysisData?.currentRevisionId;
     const qaFlags = selectedPage ? getQaFlags(selectedPage) : [];
 
@@ -182,16 +187,16 @@ export function EditorCanvas({
     }, []);
 
     useEffect(() => {
-        if (!selectedPage) return;
+        if (!selectedPageId) return;
         setCompareTarget('original');
         setComparePosition(50);
         setOverlayOpacity(65);
         setViewMode(hasProcessed ? 'colorized' : 'original');
-    }, [selectedPage?.id, hasProcessed]);
+    }, [selectedPageId, hasProcessed]);
 
     useEffect(() => {
         updateImageMetrics();
-    }, [selectedPage?.id, viewMode, zoom, compareTarget, updateImageMetrics]);
+    }, [selectedPageId, viewMode, zoom, compareTarget, updateImageMetrics]);
 
     useEffect(() => {
         window.addEventListener('resize', updateImageMetrics);
@@ -199,13 +204,13 @@ export function EditorCanvas({
     }, [updateImageMetrics]);
 
     useEffect(() => {
-        if (!selectedPage || activePanel === 'text') return;
-        const layers = Array.isArray(selectedPage.analysisData?.textLayers)
-            ? (selectedPage.analysisData?.textLayers as EditorTextLayer[])
+        if (!selectedPageId || activePanel === 'text') return;
+        const layers = Array.isArray(selectedTextLayers)
+            ? (selectedTextLayers as EditorTextLayer[])
             : [];
         setTextLayers(layers);
         setActiveTextId(layers[0]?.id || null);
-    }, [selectedPage?.id, selectedPage?.analysisData, activePanel]);
+    }, [selectedPageId, selectedTextLayers, activePanel]);
 
     useEffect(() => {
         if (!hasProcessed && viewMode !== 'original') {
@@ -472,7 +477,7 @@ export function EditorCanvas({
 
             await onRefresh?.();
             onToast?.({ message: t('text.saved'), type: 'success' });
-        } catch (error) {
+        } catch {
             onToast?.({ message: t('text.failed'), type: 'error' });
         } finally {
             setIsSavingText(false);

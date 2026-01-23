@@ -93,7 +93,7 @@ export default function EditorPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [params.id, router]);
+    }, [params.id, router, t]);
 
     useEffect(() => {
         if (params.id) fetchProject();
@@ -321,7 +321,7 @@ export default function EditorPage() {
         } finally {
             setIsProcessing(false);
         }
-    }, [project, fetchProject]);
+    }, [project, fetchProject, t]);
 
     const handleRegeneratePage = async (
         withMagic = false,

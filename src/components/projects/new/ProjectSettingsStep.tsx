@@ -373,13 +373,6 @@ export function ProjectSettingsStep({
                         {RESOLUTIONS.map((res) => {
                             const isAvailable = res.available.includes(userPlan);
                             const resKey = res.model === 'pro' && res.value === 'HD' ? 'HD_PRO' : res.value;
-                            const currentKey = `${settings.resolution}_${settings.aiModel}`;
-                            const isSelected = (res.model === 'pro' && res.value === 'HD' && currentKey === 'HD_PRO') ||
-                                (res.model === 'flash' && res.value === 'HD' && currentKey === 'HD_FLASH') ||
-                                (resKey === settings.resolution && res.model.toUpperCase() === settings.aiModel);
-
-                            // The above isSelected logic might be slightly flawed if settings.aiModel is 'FLASH' or 'PRO'
-                            // Let's simplify based on the actual components used in NewProjectPage
                             const isActuallySelected = res.value === settings.resolution && res.model.toUpperCase() === settings.aiModel;
 
                             return (

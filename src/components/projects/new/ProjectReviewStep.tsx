@@ -1,8 +1,8 @@
 "use client";
 
 import { Button, Card } from '@/components/ui';
-import { COLOR_STYLES, RESOLUTIONS, SUPPORTED_LANGUAGES } from '@/types';
-import { AlertCircle, ArrowLeft, Check, Crown, Sparkles, Zap } from 'lucide-react';
+import { COLOR_STYLES, RESOLUTIONS } from '@/types';
+import { AlertCircle, ArrowLeft, Check, Sparkles, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 import type { ProjectSettings } from './types';

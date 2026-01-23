@@ -8,7 +8,7 @@ import { Button, Input, Card } from '@/components/ui';
 import { useTheme } from 'next-themes';
 import {
     User, Mail, CreditCard, Moon, Sun, Trash2, ShieldAlert, Check, AlertTriangle, Save,
-    Languages, Image, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity
+    Languages, Image as ImageIcon, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -415,7 +415,7 @@ export default function SettingsPage() {
                     {/* Right Column */}
                     <div className="space-y-4 bg-card/50 border border-border rounded-xl p-4">
                         <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                            <Image size={16} />
+                            <ImageIcon size={16} />
                             {t('preferences.imageProcessing')}
                         </div>
 

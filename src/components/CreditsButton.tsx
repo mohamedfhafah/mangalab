@@ -22,14 +22,6 @@ interface CreditsButtonProps {
     className?: string;
 }
 
-const actionLabels: Record<string, string> = {
-    colorize: 'Colorization',
-    translate: 'Translation',
-    colorize_translate: 'Colorize + Translate',
-    process: 'Page Processing',
-    process_project: 'Project Processing',
-};
-
 export function CreditsButton({ credits, isUnlimited = false, className }: CreditsButtonProps) {
     const t = useTranslations('credits');
     const [isHovered, setIsHovered] = useState(false);
@@ -176,7 +168,7 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                         <div className="flex items-center gap-2">
                             <Palette size={14} className="text-primary" />
                             <span className="text-sm text-foreground font-medium">
-                                {t(`actions.${lastUsage.action}` as any)}
+                                {t(`actions.${lastUsage.action}`)}
                             </span>
                         </div>
                         <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
