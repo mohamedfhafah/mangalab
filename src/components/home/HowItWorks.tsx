@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import { Upload, Wand2, Download, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SectionHeading } from './SectionHeading';
 
 import { useTranslations } from 'next-intl';
 
@@ -42,36 +43,13 @@ export function HowItWorks() {
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent pointer-events-none" />
 
             <div className="container px-4 md:px-6 mx-auto max-w-7xl relative">
-                <div className="text-center mb-20">
-                    <motion.span
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6"
-                    >
-                        {t('badge')}
-                    </motion.span>
-                    <motion.h2
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.1 }}
-                        className="text-4xl md:text-5xl font-bold mb-6"
-                    >
-                        {t('title')}
-                    </motion.h2>
-                    <motion.p
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.2 }}
-                        className="text-xl text-muted-foreground max-w-2xl mx-auto"
-                    >
-                        {t('subtitle')}
-                    </motion.p>
-                </div>
+                <SectionHeading
+                    eyebrow={t('badge')}
+                    title={t('title')}
+                    subtitle={t('subtitle')}
+                />
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+                <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8 relative">
                     {/* Connection line */}
                     <div className="hidden md:block absolute top-24 left-[16.5%] right-[16.5%] h-0.5 bg-gradient-to-r from-violet-500 via-cyan-500 to-pink-500 opacity-20" />
 
@@ -84,7 +62,7 @@ export function HowItWorks() {
                             transition={{ delay: i * 0.15 }}
                             className="relative group"
                         >
-                            <div className="flex flex-col items-center text-center p-8 rounded-3xl bg-card/50 border border-border/50 backdrop-blur-sm hover:border-primary/30 transition-all duration-300 hover:-translate-y-2 hover:shadow-xl">
+                            <div className="flex flex-col items-center text-center p-8 rounded-3xl bg-card/70 border border-border/60 backdrop-blur-sm hover:border-primary/30 transition-all duration-300 hover:-translate-y-2 hover:shadow-xl">
                                 {/* Step number */}
                                 <div className={cn(
                                     "absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-xs font-bold bg-gradient-to-r text-white shadow-lg",
@@ -118,4 +96,3 @@ export function HowItWorks() {
         </section>
     );
 }
-

@@ -8,6 +8,7 @@ import { Sparkles, Wand2, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
+import { SectionHeading } from './SectionHeading';
 
 export function Showcase() {
     const t = useTranslations('home.showcase');
@@ -42,43 +43,28 @@ export function Showcase() {
         <section className="py-32 bg-background relative overflow-hidden" id="showcase">
             <div className="container px-4 md:px-6 mx-auto max-w-7xl">
                 <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-8">
-                    <div className="max-w-2xl">
-                        <motion.span
-                            initial={{ opacity: 0, y: 20 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6"
-                        >
-                            {t('badge')}
-                        </motion.span>
-                        <motion.h2
-                            initial={{ opacity: 0, y: 20 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ delay: 0.1 }}
-                            className="text-4xl md:text-5xl font-bold mb-6"
-                        >
-                            {t('title1')} <br />
-                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-400">
-                                {t('title2')}
-                            </span>
-                        </motion.h2>
-                        <motion.p
-                            initial={{ opacity: 0, y: 20 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ delay: 0.2 }}
-                            className="text-xl text-muted-foreground"
-                        >
-                            {t('subtitle')}
-                        </motion.p>
-                    </div>
+                    <SectionHeading
+                        eyebrow={t('badge')}
+                        title={(
+                            <>
+                                {t('title1')} <br />
+                                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-400">
+                                    {t('title2')}
+                                </span>
+                            </>
+                        )}
+                        subtitle={t('subtitle')}
+                        align="left"
+                        className="max-w-2xl"
+                    />
 
                     <div className="flex gap-2">
                         {examples.map((_, i) => (
                             <button
                                 key={i}
                                 onClick={() => setActiveIndex(i)}
+                                aria-label={`Showcase ${i + 1}`}
+                                aria-pressed={activeIndex === i}
                                 className={cn(
                                     "w-12 h-1.5 rounded-full transition-all duration-300",
                                     activeIndex === i ? "bg-primary w-20" : "bg-muted-foreground/20 hover:bg-primary/40"

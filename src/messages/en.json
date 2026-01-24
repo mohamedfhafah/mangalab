@@ -278,6 +278,7 @@
             "statsLanguages": "Languages"
         },
         "features": {
+            "badge": "Core Features",
             "title": "Everything You Need to <br />",
             "subtitle": "Upgrade Your Library",
             "smartColor": "Smart Colorization",
@@ -325,12 +326,104 @@
             "marcusRole": "Collector",
             "marcusText": "4K upscaling is a game-changer for digital reading. The level of detail preserved is incredible."
         },
+        "trusted": {
+            "eyebrow": "Trusted by",
+            "title": "Creators, scanlation teams, and collectors",
+            "subtitle": "Built for personal libraries and professional workflows",
+            "logos": [
+                "Inkforge Studio",
+                "PanelPress",
+                "Scanline Guild",
+                "MonoCraft",
+                "Kuro Archive",
+                "FrameLab"
+            ]
+        },
+        "useCases": {
+            "badge": "Built for",
+            "title": "Every manga workflow, from casual to pro",
+            "subtitle": "Pick your path and MangaLab adapts to your pace.",
+            "cards": [
+                {
+                    "tag": "Creators",
+                    "title": "Consistent color across chapters",
+                    "desc": "Lock in character palettes and keep every volume on-model, even when scenes change.",
+                    "bullets": [
+                        "Character profiles for palette accuracy",
+                        "Style presets tuned to line art",
+                        "Batch exports for release-ready files"
+                    ]
+                },
+                {
+                    "tag": "Translators",
+                    "title": "Translation with layout intact",
+                    "desc": "Translate dialog while preserving bubbles, spacing, and typography.",
+                    "bullets": [
+                        "Multi-language support for JP/KR/CN",
+                        "Text detection tuned for manga",
+                        "Edit-friendly exports"
+                    ]
+                },
+                {
+                    "tag": "Collectors",
+                    "title": "Archive-grade upscaling",
+                    "desc": "Clean up old scans and rebuild a modern digital library.",
+                    "bullets": [
+                        "4K upscaling options",
+                        "ZIP and PDF exports",
+                        "Fast batch processing"
+                    ]
+                }
+            ]
+        },
+        "pricing": {
+            "badge": "Pricing",
+            "title": "Start free, scale when you are ready",
+            "subtitle": "Transparent plans for every reading style. Upgrade or pause anytime.",
+            "popular": "MOST POPULAR",
+            "priceFree": "Free",
+            "ctaPrimary": "View full pricing",
+            "ctaSecondary": "Start for free",
+            "note": "All plans include colorization, translation, and export tools.",
+            "tiers": {
+                "free": {
+                    "highlights": [
+                        "3 free credits to start",
+                        "HD colorization and translation",
+                        "Export as ZIP or PDF"
+                    ]
+                },
+                "pro": {
+                    "highlights": [
+                        "55 credits every month",
+                        "HD+ resolution and no watermark",
+                        "Priority processing queue"
+                    ]
+                },
+                "pro_plus": {
+                    "highlights": [
+                        "150 credits every month",
+                        "4K resolution and custom styles",
+                        "VIP support and early access"
+                    ]
+                }
+            }
+        },
+        "faq": {
+            "badge": "FAQ",
+            "title": "Questions, answered",
+            "subtitle": "Everything you need to know before your first project.",
+            "footer": "Still have questions?",
+            "contactLink": "Contact us"
+        },
         "cta": {
             "title": "Ready to see the magic?",
             "subtitleLogged": "Create a new project and transform your manga today!",
             "subtitleGuest": "Join thousands of manga fans and creators. Start transforming your library today with 3 free credits.",
             "buttonLogged": "Go to Dashboard",
-            "buttonGuest": "Get Started Free"
+            "buttonGuest": "Get Started Free",
+            "buttonSecondary": "See Pricing",
+            "note": "No credit card required to start."
         }
     },
     "pricing": {

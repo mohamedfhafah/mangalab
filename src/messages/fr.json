@@ -251,12 +251,104 @@
             "marcusRole": "Collectionneur",
             "marcusText": "La mise à l'échelle en 4K est indispensable pour lire sur tablette. Les détails sont incroyables."
         },
+        "trusted": {
+            "eyebrow": "Ils nous font confiance",
+            "title": "Créateurs, équipes de scanlation et collectionneurs",
+            "subtitle": "Conçu pour les bibliothèques personnelles et les flux professionnels",
+            "logos": [
+                "Inkforge Studio",
+                "PanelPress",
+                "Scanline Guild",
+                "MonoCraft",
+                "Kuro Archive",
+                "FrameLab"
+            ]
+        },
+        "useCases": {
+            "badge": "Pensé pour",
+            "title": "Chaque flux manga, du lecteur au pro",
+            "subtitle": "Choisissez votre voie, MangaLab s'adapte à votre rythme.",
+            "cards": [
+                {
+                    "tag": "Créateurs",
+                    "title": "Couleurs cohérentes chapitre après chapitre",
+                    "desc": "Verrouillez les palettes des personnages et gardez chaque volume cohérent, même quand les scènes changent.",
+                    "bullets": [
+                        "Profils de personnages pour des palettes fiables",
+                        "Styles ajustés au line art",
+                        "Exports par lot prêts à publier"
+                    ]
+                },
+                {
+                    "tag": "Traducteurs",
+                    "title": "Traduction sans casser la mise en page",
+                    "desc": "Traduisez les dialogues tout en préservant les bulles, les espacements et la typographie.",
+                    "bullets": [
+                        "Support multilingue JP/KR/CN",
+                        "Détection de texte adaptée au manga",
+                        "Exports faciles à retoucher"
+                    ]
+                },
+                {
+                    "tag": "Collectionneurs",
+                    "title": "Upscaling pour archivage",
+                    "desc": "Nettoyez d'anciens scans et reconstruisez une bibliothèque moderne.",
+                    "bullets": [
+                        "Options d'upscaling 4K",
+                        "Exports ZIP et PDF",
+                        "Traitement par lot rapide"
+                    ]
+                }
+            ]
+        },
+        "pricing": {
+            "badge": "Tarifs",
+            "title": "Commencez gratuitement, évoluez quand vous voulez",
+            "subtitle": "Des plans transparents pour chaque style de lecture. Passez à niveau ou mettez en pause quand vous voulez.",
+            "popular": "LE PLUS POPULAIRE",
+            "priceFree": "Gratuit",
+            "ctaPrimary": "Voir les tarifs",
+            "ctaSecondary": "Commencer gratuitement",
+            "note": "Tous les plans incluent la colorisation, la traduction et les exports.",
+            "tiers": {
+                "free": {
+                    "highlights": [
+                        "3 crédits gratuits pour commencer",
+                        "Colorisation et traduction HD",
+                        "Export ZIP ou PDF"
+                    ]
+                },
+                "pro": {
+                    "highlights": [
+                        "55 crédits par mois",
+                        "Résolution HD+ et sans filigrane",
+                        "File de traitement prioritaire"
+                    ]
+                },
+                "pro_plus": {
+                    "highlights": [
+                        "150 crédits par mois",
+                        "Résolution 4K et styles personnalisés",
+                        "Support VIP et accès anticipé"
+                    ]
+                }
+            }
+        },
+        "faq": {
+            "badge": "FAQ",
+            "title": "Questions, réponses",
+            "subtitle": "Tout ce qu'il faut savoir avant votre premier projet.",
+            "footer": "Encore des questions ?",
+            "contactLink": "Contactez-nous"
+        },
         "cta": {
             "title": "Prêt à voir la magie ?",
             "subtitleGuest": "Inscrivez-vous aujourd'hui et obtenez 3 crédits gratuits pour commencer votre voyage.",
             "subtitleLogged": "Continuez votre aventure et transformez plus de mangas dès maintenant.",
             "buttonGuest": "Commencer Maintenant",
-            "buttonLogged": "Aller au Tableau de Bord"
+            "buttonLogged": "Aller au Tableau de Bord",
+            "buttonSecondary": "Voir les tarifs",
+            "note": "Aucune carte bancaire requise pour commencer."
         }
     },
     "settings": {

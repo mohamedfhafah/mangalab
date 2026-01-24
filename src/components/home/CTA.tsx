@@ -49,7 +49,13 @@ export function CTA() {
                                     {session ? t('buttonLogged') : t('buttonGuest')}
                                 </Button>
                             </Link>
+                            <Link href="/pricing">
+                                <Button size="xl" variant="glass" className="w-full sm:w-auto rounded-2xl px-10">
+                                    {t('buttonSecondary')}
+                                </Button>
+                            </Link>
                         </motion.div>
+                        <p className="text-sm text-white/70">{t('note')}</p>
                     </div>
                 </div>
             </div>

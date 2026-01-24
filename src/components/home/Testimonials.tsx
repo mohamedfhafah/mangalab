@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Star } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
+import { SectionHeading } from './SectionHeading';
 
 export function Testimonials() {
     const t = useTranslations('home.testimonials');
@@ -38,36 +39,13 @@ export function Testimonials() {
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,hsl(var(--primary)/0.03)_0%,transparent_50%)]" />
 
             <div className="container px-4 md:px-6 mx-auto max-w-7xl relative">
-                <div className="text-center mb-20">
-                    <motion.span
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6"
-                    >
-                        {t('badge')}
-                    </motion.span>
-                    <motion.h2
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.1 }}
-                        className="text-4xl md:text-5xl font-bold mb-6"
-                    >
-                        {t('title')}
-                    </motion.h2>
-                    <motion.p
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.2 }}
-                        className="text-xl text-muted-foreground max-w-2xl mx-auto"
-                    >
-                        {t('subtitle')}
-                    </motion.p>
-                </div>
+                <SectionHeading
+                    eyebrow={t('badge')}
+                    title={t('title')}
+                    subtitle={t('subtitle')}
+                />
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
                     {testimonials.map((testimonial, i) => (
                         <motion.div
                             key={i}
@@ -76,7 +54,7 @@ export function Testimonials() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                             whileHover={{ y: -10 }}
-                            className="p-8 rounded-3xl bg-card border border-border/50 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full"
+                            className="p-8 rounded-3xl bg-card/80 border border-border/60 shadow-sm hover:shadow-2xl transition-all duration-300 flex flex-col h-full"
                         >
                             <div className="flex gap-1 mb-6">
                                 {[...Array(5)].map((_, j) => (
@@ -107,4 +85,3 @@ export function Testimonials() {
         </section>
     );
 }
-
