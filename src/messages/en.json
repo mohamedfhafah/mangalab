@@ -61,7 +61,9 @@
             "subtitleUnread": "{count} unread",
             "subtitleAllCaughtUp": "All caught up!",
             "emptyTitle": "No notifications",
-            "emptySubtitle": "You're all caught up!"
+            "emptySubtitle": "You're all caught up!",
+            "loadMore": "Load more",
+            "loadingMore": "Loading..."
         },
         "time": {
             "justNow": "Just now",
