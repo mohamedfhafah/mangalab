@@ -1466,6 +1466,7 @@
             "title": "Usage by Action",
             "totalConsumption": "Total consumption",
             "count": "{count} times",
+            "creditsLabel": "{count, plural, one {# credit} other {# credits}}",
             "noActivity": "No recent activity",
             "actions": {
                 "colorize": "Colorization",
@@ -1473,6 +1474,24 @@
                 "analyze": "Analysis",
                 "process": "Processing"
             }
+        },
+        "activity": {
+            "title": "Recent Activity",
+            "subtitle": "Latest usage events",
+            "limit": "Showing {count, plural, one {# entry} other {# entries}}",
+            "empty": "No activity yet",
+            "creditsLabel": "{count, plural, one {# credit} other {# credits}}",
+            "status": {
+                "success": "Success",
+                "failed": "Failed"
+            }
+        },
+        "errors": {
+            "title": "Something went wrong",
+            "loadFailed": "We couldn't load your profile statistics.",
+            "unauthorized": "Please sign in to view your profile.",
+            "retry": "Retry",
+            "back": "Back to dashboard"
         },
         "projectStatus": {
             "title": "Project Status",
