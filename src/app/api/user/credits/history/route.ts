@@ -91,15 +91,15 @@ export async function GET() {
             const creditsUsed = completedPages * creditsPerPage;
 
             // Get processing details
-            const operations = [];
-            if (project.doColorize) operations.push('Colorization');
-            if (project.doTranslate) operations.push('Translation');
+            const operations: string[] = [];
+            if (project.doColorize) operations.push('COLORIZE');
+            if (project.doTranslate) operations.push('TRANSLATE');
 
             return {
                 id: project.id,
                 name: project.name,
                 status: project.status,
-                operations: operations.join(' + ') || 'None',
+                operations,
                 resolution: project.resolution,
                 creditsPerPage, // Include this for display
                 colorStyle: project.colorStyle,
@@ -136,7 +136,7 @@ export async function GET() {
             }).reduce((sum, log) => sum + log.credits, 0);
 
             monthlyBreakdown.push({
-                month: monthStart.toLocaleString('default', { month: 'short', year: 'numeric' }),
+                month: monthStart.toISOString(),
                 credits: monthCredits,
             });
         }

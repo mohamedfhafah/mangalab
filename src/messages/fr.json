@@ -84,6 +84,69 @@
         },
         "usage": "-{count} crédits"
     },
+    "creditsHistory": {
+        "title": "Historique des crédits",
+        "subtitle": "Détail de l'utilisation de vos crédits",
+        "backToDashboard": "Retour au tableau de bord",
+        "loading": "Chargement de l'historique des crédits...",
+        "errorTitle": "Impossible de charger l'historique des crédits",
+        "retry": "Réessayer",
+        "summary": {
+            "creditsLeft": "Crédits restants",
+            "unlimited": "Illimité",
+            "totalUsed": "Total utilisé",
+            "pagesProcessed": "Pages traitées",
+            "projects": "Projets"
+        },
+        "monthlyUsage": "Utilisation mensuelle",
+        "monthlyEmpty": "L'utilisation mensuelle apparaîtra après les premières dépenses de crédits.",
+        "usageByProject": "Utilisation par projet",
+        "projectsCount": "{count, plural, one {# projet} other {# projets}}",
+        "estimateNote": "L'utilisation par projet est estimée à partir des pages traitées.",
+        "empty": {
+            "title": "Aucun projet pour le moment",
+            "description": "Commencez à traiter des pages de manga pour voir l'utilisation de vos crédits",
+            "cta": "Créer un projet"
+        },
+        "operations": {
+            "colorize": "Colorisation",
+            "translate": "Traduction",
+            "none": "Aucune",
+            "separator": " + "
+        },
+        "status": {
+            "completed": "Terminé",
+            "processing": "En cours",
+            "failed": "Échec",
+            "pending": "En attente",
+            "skipped": "Ignoré"
+        },
+        "project": {
+            "creditsUsed": "crédits utilisés",
+            "pages": "pages",
+            "details": {
+                "resolution": "Résolution",
+                "creditsPerPage": "Crédits/Page",
+                "colorStyle": "Style de couleur",
+                "targetLanguage": "Langue cible",
+                "created": "Créé"
+            },
+            "creditPerPageValue": "{count, plural, one {# crédit} other {# crédits}}",
+            "table": {
+                "page": "Page",
+                "status": "Statut",
+                "processed": "Traitée",
+                "credits": "Crédits"
+            },
+            "pageLabel": "Page {number}",
+            "viewProject": "Voir le projet"
+        },
+        "cta": {
+            "title": "Besoin de plus de crédits ?",
+            "subtitle": "Passez à un plan supérieur ou achetez des packs de crédits pour plus de puissance",
+            "button": "Voir les tarifs"
+        }
+    },
     "header": {
         "toggleTheme": "Changer le thème",
         "lightMode": "Mode Clair",
