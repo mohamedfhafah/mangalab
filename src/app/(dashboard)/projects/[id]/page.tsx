@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { Button, Card } from '@/components/ui';
-import { CharacterList } from '@/components/CharacterProfile';
+import { CharacterList } from '@/components/character-profile';
 import { Download, Check, AlertTriangle, Zap, ArrowLeft, FileText, Image as ImageIcon, FolderDown, FileIcon, Users, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createLogger } from '@/lib/utils/logger';

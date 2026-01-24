@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Card } from '@/components/ui';
-import { InlineErrorHelp } from '../../../components/InlineErrorHelp';
+import { InlineErrorHelp } from '@/components/common/InlineErrorHelp';
 import { AlertTriangle, CheckCircle2, Loader2, Activity } from 'lucide-react';
 import type { PageAnalysisResult } from '@/lib/ai/analysis';
 

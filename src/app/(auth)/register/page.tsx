@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { Button, Input, Card } from '@/components/ui';
-import { WelcomeModal } from '@/components/WelcomeModal';
+import { WelcomeModal } from '@/components/onboarding/WelcomeModal';
 import { Sparkles, AlertCircle, Check, Github, Loader2 } from 'lucide-react';
 import { useRecaptcha } from '@/hooks/useRecaptcha';
 import { cn } from '@/lib/utils';
@@ -290,4 +290,3 @@ export default function RegisterPage() {
         </>
     );
 }
-

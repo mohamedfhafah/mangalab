@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { Search, Sparkles, Loader2 } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
-import { InlineErrorHelp } from '../InlineErrorHelp';
+import { InlineErrorHelp } from '@/components/common/InlineErrorHelp';
 import { useTranslations } from 'next-intl';
 
 interface SearchResult {

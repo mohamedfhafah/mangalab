@@ -1,6 +1,6 @@
 'use client';
 
-import { CharacterLibraryManager } from '@/components/CharacterProfile/CharacterLibraryManager';
+import { CharacterLibraryManager } from '@/components/character-profile/CharacterLibraryManager';
 import { useTranslations } from 'next-intl';
 
 export default function CharacterLibraryPage() {

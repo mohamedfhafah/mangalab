@@ -3,9 +3,9 @@ import { Inter, Space_Grotesk } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { Providers } from '@/providers/Providers';
-import { Header } from '@/components/Header';
-import { Footer } from '@/components/Footer';
-import { MangaBackground } from '@/components/ui/MangaBackground/MangaBackground';
+import { Header } from '@/components/layout/Header';
+import { Footer } from '@/components/layout/Footer';
+import { MangaBackground } from '@/components/ui';
 import './globals.css';
 
 const inter = Inter({
