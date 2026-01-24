@@ -17,6 +17,7 @@
     "@google/generative-ai": "^0.24.1",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-slot": "^1.2.4",
+    "@swc/helpers": "^0.5.18",
     "@types/archiver": "^7.0.0",
     "@vercel/blob": "^2.0.0",
     "archiver": "^7.0.1",
