@@ -117,7 +117,25 @@
             "passwordMismatch": "Passwords do not match",
             "passwordMinLength": "Password must be at least 8 characters",
             "passwordSuccess": "Password changed successfully!",
-            "passwordError": "Failed to change password"
+            "passwordError": "Failed to change password",
+            "oauthTitle": "Password unavailable",
+            "oauthBody": "This account uses single sign-on, so there is no password to change.",
+            "sessionsTitle": "Active sessions",
+            "sessionsSubtitle": "Manage where you're signed in",
+            "sessionsRefresh": "Refresh",
+            "sessionsLoading": "Loading sessions...",
+            "sessionsEmpty": "No active sessions",
+            "sessionsError": "Failed to load sessions",
+            "sessionsRevokeSuccess": "Session revoked",
+            "sessionsRevokeError": "Failed to revoke session",
+            "sessionCurrent": "Current",
+            "sessionSignOut": "Sign out",
+            "sessionRevoke": "Revoke",
+            "sessionUnknown": "Unknown device",
+            "sessionUnknownIp": "Unknown IP",
+            "sessionSignedIn": "Signed in {date}",
+            "sessionLastActive": "Last active {date}",
+            "sessionIp": "IP {ip}"
         },
         "preferences": {
             "title": "Preferences",
@@ -173,7 +191,12 @@
             "title": "Danger Zone",
             "subtitle": "Irreversible actions for your account",
             "deleteAccount": "Delete Account",
-            "deleteWarning": "Permanently delete your account and all associated data. This action cannot be undone."
+            "deleteWarning": "Permanently delete your account and all associated data. This action cannot be undone.",
+            "deleteConfirmTitle": "Delete your account?",
+            "deleteConfirmBody": "This will permanently remove your account and data. You will be signed out immediately.",
+            "deleteConfirm": "Delete account",
+            "deleteCancel": "Cancel",
+            "deleteError": "Failed to delete account. Please try again."
         }
     },
     "auth": {

@@ -23,13 +23,17 @@ export const authConfig = {
                     plan?: Plan;
                     credits?: number;
                     isUnlimited?: boolean;
-                    isAdmin?: boolean
+                    isAdmin?: boolean;
+                    hasPassword?: boolean;
+                    sessionId?: string;
                 };
                 user.id = token.id as string;
                 user.plan = token.plan as Plan;
                 user.credits = token.credits as number;
                 user.isUnlimited = token.isUnlimited as boolean;
                 user.isAdmin = token.isAdmin as boolean;
+                user.hasPassword = token.hasPassword as boolean | undefined;
+                user.sessionId = token.sessionId as string | undefined;
             }
             return session;
         },

@@ -377,7 +377,25 @@
             "passwordMismatch": "Les mots de passe ne correspondent pas",
             "passwordMinLength": "Le mot de passe doit contenir au moins 8 caractères",
             "passwordSuccess": "Mot de passe mis à jour avec succès !",
-            "passwordError": "Échec de la mise à jour du mot de passe"
+            "passwordError": "Échec de la mise à jour du mot de passe",
+            "oauthTitle": "Mot de passe indisponible",
+            "oauthBody": "Ce compte utilise la connexion SSO, aucun mot de passe n'est disponible.",
+            "sessionsTitle": "Sessions actives",
+            "sessionsSubtitle": "Gérez les connexions à votre compte",
+            "sessionsRefresh": "Actualiser",
+            "sessionsLoading": "Chargement des sessions...",
+            "sessionsEmpty": "Aucune session active",
+            "sessionsError": "Échec du chargement des sessions",
+            "sessionsRevokeSuccess": "Session révoquée",
+            "sessionsRevokeError": "Échec de la révocation de la session",
+            "sessionCurrent": "Actuelle",
+            "sessionSignOut": "Se déconnecter",
+            "sessionRevoke": "Révoquer",
+            "sessionUnknown": "Appareil inconnu",
+            "sessionUnknownIp": "IP inconnue",
+            "sessionSignedIn": "Connecté le {date}",
+            "sessionLastActive": "Dernière activité {date}",
+            "sessionIp": "IP {ip}"
         },
         "preferences": {
             "title": "Préférences",
@@ -433,7 +451,12 @@
             "title": "Zone de danger",
             "subtitle": "Actions irréversibles pour votre compte",
             "deleteAccount": "Supprimer le compte",
-            "deleteWarning": "Supprime définitivement votre compte et toutes les données associées. Cette action est irréversible."
+            "deleteWarning": "Supprime définitivement votre compte et toutes les données associées. Cette action est irréversible.",
+            "deleteConfirmTitle": "Supprimer votre compte ?",
+            "deleteConfirmBody": "Cette action supprimera définitivement votre compte et vos données. Vous serez déconnecté immédiatement.",
+            "deleteConfirm": "Supprimer le compte",
+            "deleteCancel": "Annuler",
+            "deleteError": "Impossible de supprimer le compte. Veuillez réessayer."
         }
     },
     "pricing": {

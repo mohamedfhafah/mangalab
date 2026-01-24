@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
+import { getClientIp, logSecurityEvent } from '@/lib/security';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
@@ -63,6 +64,14 @@ export async function POST(request: Request) {
         await prisma.user.update({
             where: { id: session.user.id },
             data: { password: hashedPassword },
+        });
+
+        const ipAddress = await getClientIp();
+        await logSecurityEvent({
+            type: 'PASSWORD_CHANGED',
+            ipAddress,
+            userId: session.user.id,
+            reason: 'Password updated',
         });
 
         return NextResponse.json({ message: 'Password changed successfully' });

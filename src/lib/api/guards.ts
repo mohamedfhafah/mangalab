@@ -25,7 +25,43 @@ export async function requireSession(options: RequireSessionOptions = {}): Promi
         return { response };
     }
 
-    return { session, userId: session.user.id };
+    const userId = session.user.id;
+    const sessionId = (session.user as { sessionId?: string }).sessionId;
+
+    if (sessionId) {
+        const activeSession = await prisma.userSession.findFirst({
+            where: {
+                id: sessionId,
+                userId,
+                revokedAt: null,
+                expiresAt: { gt: new Date() },
+            },
+            select: { id: true },
+        });
+
+        if (!activeSession) {
+            const response = options.onUnauthorized
+                ? options.onUnauthorized()
+                : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+            return { response };
+        }
+    } else {
+        const userExists = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { id: true },
+        });
+
+        if (!userExists) {
+            const response = options.onUnauthorized
+                ? options.onUnauthorized()
+                : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+            return { response };
+        }
+    }
+
+    return { session, userId };
 }
 
 type ProjectQuery = {

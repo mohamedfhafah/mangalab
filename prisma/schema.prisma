@@ -48,6 +48,7 @@ model User {
   // Relations
   accounts      Account[]
   sessions      Session[]
+  userSessions  UserSession[]
   projects      Project[]
   characterLibrary CharacterLibraryEntry[]
   usageLogs     UsageLog[]
@@ -90,6 +91,24 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSession {
+  id           String   @id @default(cuid())
+  userId       String
+  createdAt    DateTime @default(now())
+  lastActiveAt DateTime @default(now())
+  expiresAt    DateTime
+  ipAddress    String?
+  userAgent    String?
+  revokedAt    DateTime?
+  revokedReason String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 model VerificationToken {
@@ -475,6 +494,9 @@ enum SecurityEventType {
   CAPTCHA_REQUIRED
   CAPTCHA_FAILED
   BLOCKED
+  SESSION_REVOKED
+  PASSWORD_CHANGED
+  ACCOUNT_DELETED
 }
 
 // ============ NOTIFICATIONS ============

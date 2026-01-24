@@ -8,13 +8,14 @@ import GitHub from 'next-auth/providers/github';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db/prisma';
 import { authConfig } from './config';
-import { checkRateLimit, getClientIp, logSecurityEvent } from '@/lib/security';
+import { checkRateLimit, getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security';
 
 // Password validation regex
 // At least 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char
 export const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 export const SALT_ROUNDS = 12;
+const SESSION_MAX_AGE_MS = (authConfig.session?.maxAge ?? 30 * 24 * 60 * 60) * 1000;
 
 export async function hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, SALT_ROUNDS);
@@ -97,20 +98,53 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     callbacks: {
         ...authConfig.callbacks,
         async jwt({ token, user, trigger, session }) {
+            const ensureSessionId = async (userId: string) => {
+                if (token.sessionId) return;
+                const now = new Date();
+                let ipAddress: string | undefined;
+                let userAgent: string | null = null;
+
+                try {
+                    ipAddress = await getClientIp();
+                    userAgent = await getUserAgent();
+                } catch {
+                    ipAddress = undefined;
+                    userAgent = null;
+                }
+
+                try {
+                    const record = await prisma.userSession.create({
+                        data: {
+                            userId,
+                            createdAt: now,
+                            lastActiveAt: now,
+                            expiresAt: new Date(now.getTime() + SESSION_MAX_AGE_MS),
+                            ipAddress,
+                            userAgent,
+                        },
+                    });
+                    token.sessionId = record.id;
+                } catch (error) {
+                    console.error('Failed to create user session record', error);
+                }
+            };
+
             // Initial login - populate token with user data
             if (user) {
                 token.id = user.id;
                 // Fetch initial user data from DB
                 const dbUser = await prisma.user.findUnique({
                     where: { id: user.id },
-                    select: { plan: true, credits: true, isUnlimited: true, isAdmin: true },
+                    select: { plan: true, credits: true, isUnlimited: true, isAdmin: true, password: true },
                 });
                 if (dbUser) {
                     token.plan = dbUser.plan;
                     token.credits = dbUser.credits;
                     token.isUnlimited = dbUser.isUnlimited;
                     token.isAdmin = dbUser.isAdmin;
+                    token.hasPassword = !!dbUser.password;
                 }
+                await ensureSessionId(user.id);
                 token.lastFetched = Date.now();
             }
 
@@ -144,6 +178,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                         credits: true,
                         isUnlimited: true,
                         isAdmin: true,
+                        password: true,
                     },
                 });
 
@@ -155,8 +190,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     token.name = dbUser.name;
                     token.email = dbUser.email;
                     token.picture = dbUser.image;
+                    token.hasPassword = !!dbUser.password;
                     token.lastFetched = Date.now();
                 }
+            }
+
+            if (token.id && !token.sessionId) {
+                await ensureSessionId(token.id as string);
             }
 
             return token;
