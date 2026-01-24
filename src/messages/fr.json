@@ -382,6 +382,7 @@
         "preferences": {
             "title": "Préférences",
             "subtitle": "Personnalisez votre expérience MangaLab",
+            "reset": "Réinitialiser",
             "language": "Langue et traduction",
             "interfaceLanguage": "Langue de l'interface",
             "defaultTranslation": "Traduction par défaut",

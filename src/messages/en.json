@@ -122,6 +122,7 @@
         "preferences": {
             "title": "Preferences",
             "subtitle": "Customize your MangaLab experience",
+            "reset": "Reset to defaults",
             "language": "Language & Translation",
             "interfaceLanguage": "Interface Language",
             "defaultTranslation": "Default Translation",

@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Button, Card, MangaBackground } from '@/components/ui';
 import { UploadedFile } from '@/components/common/FileUpload';
 import { CharacterWizardStep, CharacterProfileData } from '@/components/character-profile';
-import { RESOLUTIONS } from '@/config';
+import { RESOLUTIONS, SUPPORTED_LANGUAGES } from '@/config';
 import { ProjectWizardProgress } from '@/components/projects/new/ProjectWizardProgress';
 import { ProjectQuickGuide } from '@/components/projects/new/ProjectQuickGuide';
 import { ProjectUploadStep } from '@/components/projects/new/ProjectUploadStep';
@@ -17,6 +17,7 @@ import { extractPagesFromPDF } from '@/lib/storage/pdf';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
+import { readPreferences, getProjectDefaults } from '@/lib/preferences';
 
 const logger = createLogger('project-wizard');
 
@@ -51,6 +52,22 @@ export default function NewProjectPage() {
     const isProPlus = userPlan === 'PRO_PLUS';
 
     const selectedPages = extractedPages.filter(p => p.isSelected);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const prefs = readPreferences(localStorage);
+        const defaults = getProjectDefaults(
+            prefs,
+            SUPPORTED_LANGUAGES.map(lang => lang.code)
+        );
+        setSettings(prev => ({
+            ...prev,
+            colorize: defaults.colorize,
+            targetLang: defaults.targetLang,
+            resolution: defaults.resolution,
+            aiModel: defaults.aiModel,
+        }));
+    }, []);
 
     const getCreditsPerPage = () => {
         const resolution = RESOLUTIONS.find(
