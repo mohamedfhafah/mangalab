@@ -136,6 +136,27 @@ model ProcessedPayment {
   @@index([stripeSessionId])
 }
 
+// Tracks processed Stripe webhook events to prevent double fulfillment
+model ProcessedStripeEvent {
+  id          String           @id @default(cuid())
+  eventId     String           @unique
+  eventType   String
+  status      StripeEventStatus @default(PROCESSING)
+  lastError   String?
+  processedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([eventType])
+  @@index([status])
+}
+
+enum StripeEventStatus {
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
 // ============ PROJECTS ============
 
 model Project {

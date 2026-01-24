@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { getInvoiceSubscriptionId, getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
+import { beginStripeEventProcessing, markStripeEventFailed, markStripeEventProcessed } from '@/lib/billing/stripe-events';
 import { prisma } from '@/lib/db/prisma';
 import Stripe from 'stripe';
 import { notifyCreditsAdded } from '@/lib/comms/notifications';
@@ -34,6 +35,12 @@ export async function POST(req: NextRequest) {
     }
 
     logger.info(`Processing event: ${event.type}`);
+
+    const processingGuard = await beginStripeEventProcessing(event.id, event.type);
+    if (!processingGuard.shouldProcess) {
+        logger.info(`Skipping duplicate Stripe event ${event.id}`, processingGuard.reason);
+        return NextResponse.json({ received: true, duplicate: true, reason: processingGuard.reason });
+    }
 
     try {
         switch (event.type) {
@@ -73,8 +80,10 @@ export async function POST(req: NextRequest) {
             default:
                 logger.debug(`Unhandled event type: ${event.type}`);
         }
+        await markStripeEventProcessed(event.id);
     } catch (error) {
         logger.error('Error handling webhook event', error);
+        await markStripeEventFailed(event.id, error);
         return NextResponse.json({ error: 'Handler Error' }, { status: 500 });
     }
 
