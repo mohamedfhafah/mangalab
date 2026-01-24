@@ -1,0 +1,29 @@
+Schema & Migration Runbook
+==========================
+
+Scope: Prisma schema changes, migrations, and data backfills.
+
+1) Before making changes
+- Ensure `DATABASE_URL` points to a dev database.
+- Start from a clean working tree.
+
+2) Local workflow
+- Update `prisma/schema.prisma`.
+- Format schema: `npx prisma format`.
+- Create a migration: `npx prisma migrate dev --name <short_name>`.
+- Review SQL in `prisma/migrations/<timestamp>_<name>/migration.sql`.
+- Run checks: `npm run lint` and `npm test`.
+
+3) Data backfills
+- If a change requires backfill, add a script in `scripts/maintenance/`.
+- Run after migration: `npx tsx scripts/maintenance/<script>.ts`.
+- Keep backfill scripts idempotent when possible.
+
+4) CI drift check
+- CI runs `prisma migrate diff` against migrations to detect schema drift.
+- If CI fails, generate the missing migration or reconcile schema changes.
+
+5) Production deploy
+- Apply migrations: `npx prisma migrate deploy`.
+- Run required backfill scripts.
+- Validate core flows (auth, billing, processing) after deploy.
