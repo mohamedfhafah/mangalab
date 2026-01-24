@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -9,6 +8,7 @@ import { withRateLimit } from '@/lib/security/rate-limit';
 import { getFileAsBase64 } from '@/lib/storage';
 import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
 import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-ultra-analysis');
 
@@ -48,17 +48,18 @@ export async function POST(
     if (rateLimitError) return rateLimitError;
 
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
         const isTemp = projectId === 'temp';
 
         // Get user and verify credits
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { credits: true, isUnlimited: true },
         });
 
@@ -76,17 +77,16 @@ export async function POST(
         // For temp projects, skip project lookup
         let project: ProjectWithReferences | null = null;
         if (!isTemp) {
-            project = await prisma.project.findFirst({
-                where: { id: projectId, userId: session.user.id },
+            const projectResult = await requireProject(projectId, userId, {
                 include: {
                     pages: { take: 5, orderBy: { pageNumber: 'asc' } },
                     references: { include: { extractedCharacters: true } },
                 },
             });
-
-            if (!project) {
-                return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+            if ('response' in projectResult) {
+                return projectResult.response;
             }
+            project = projectResult.project as ProjectWithReferences;
         }
 
         const { mangaName, textDescription } = await req.json();

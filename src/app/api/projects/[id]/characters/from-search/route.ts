@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { withRateLimit } from '@/lib/security/rate-limit';
 import { searchCharactersOnline } from '@/lib/characters/character-search';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-from-search');
 
@@ -20,23 +19,20 @@ export async function POST(
     if (rateLimitError) return rateLimitError;
 
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
 
         // For wizard: allow 'temp' projectId before project creation
         // Otherwise verify project ownership
         if (projectId !== 'temp') {
-            const project = await prisma.project.findFirst({
-                where: { id: projectId, userId: session.user.id },
-                select: { id: true },
-            });
-
-            if (!project) {
-                return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+            const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+            if ('response' in projectResult) {
+                return projectResult.response;
             }
         }
 

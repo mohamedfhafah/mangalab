@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { uploadFile } from '@/lib/storage';
 import { createLogger } from '@/lib/utils/logger';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project');
 
@@ -13,30 +13,17 @@ export async function POST(
     params: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await params.params;
 
-        // Verify project belongs to user
-        const project = await prisma.project.findFirst({
-            where: {
-                id: projectId,
-                userId: session.user.id,
-            },
-        });
-
-        if (!project) {
-            return NextResponse.json(
-                { error: 'Project not found' },
-                { status: 404 }
-            );
+        const projectResult = await requireProject(projectId, userId);
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         const formData = await request.formData();
@@ -108,22 +95,15 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await params;
 
-        const project = await prisma.project.findFirst({
-            where: {
-                id: projectId,
-                userId: session.user.id,
-            },
+        const projectResult = await requireProject(projectId, userId, {
             include: {
                 pages: {
                     orderBy: { pageNumber: 'asc' },
@@ -148,13 +128,10 @@ export async function GET(
                 },
             },
         });
-
-        if (!project) {
-            return NextResponse.json(
-                { error: 'Project not found' },
-                { status: 404 }
-            );
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
+        const { project } = projectResult;
 
         return NextResponse.json({ project });
     } catch (error) {
@@ -172,30 +149,17 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await params;
 
-        // Verify project belongs to user
-        const project = await prisma.project.findFirst({
-            where: {
-                id: projectId,
-                userId: session.user.id,
-            },
-        });
-
-        if (!project) {
-            return NextResponse.json(
-                { error: 'Project not found' },
-                { status: 404 }
-            );
+        const projectResult = await requireProject(projectId, userId);
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         // Delete all pages first

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { deleteFile } from '@/lib/storage';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project-page');
 
@@ -12,30 +12,17 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string; pageId: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId, pageId } = await params;
 
-        // Verify project belongs to user
-        const project = await prisma.project.findFirst({
-            where: {
-                id: projectId,
-                userId: session.user.id,
-            },
-        });
-
-        if (!project) {
-            return NextResponse.json(
-                { error: 'Project not found' },
-                { status: 404 }
-            );
+        const projectResult = await requireProject(projectId, userId);
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         // Get page to find file path

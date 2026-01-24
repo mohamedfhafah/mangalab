@@ -1,23 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { CharacterInputSchema, normalizeProfileInput } from '@/lib/characters/character-profile';
 import { findDuplicateGroups, findDuplicatesForEntry, LibraryEntry } from '@/lib/characters/character-library';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-library');
 
 export async function GET(req: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const includeDuplicates = req.nextUrl.searchParams.get('includeDuplicates') === 'true';
 
         const entries = await prisma.characterLibraryEntry.findMany({
-            where: { userId: session.user.id },
+            where: { userId },
             orderBy: { updatedAt: 'desc' },
         });
 
@@ -41,10 +42,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const body = await req.json();
         const validation = CharacterInputSchema.safeParse(body);
@@ -62,7 +64,7 @@ export async function POST(req: NextRequest) {
 
         const profile = await prisma.characterLibraryEntry.create({
             data: {
-                userId: session.user.id,
+                userId,
                 name: normalized.name,
                 description: normalized.description,
                 hairColor: normalized.hairColor,
@@ -76,7 +78,7 @@ export async function POST(req: NextRequest) {
         });
 
         const existing = await prisma.characterLibraryEntry.findMany({
-            where: { userId: session.user.id, NOT: { id: profile.id } },
+            where: { userId, NOT: { id: profile.id } },
         });
         const duplicates = findDuplicatesForEntry(profile as unknown as LibraryEntry, existing as unknown as LibraryEntry[]);
 

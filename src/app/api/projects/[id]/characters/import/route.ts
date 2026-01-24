@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-import');
 
@@ -15,18 +15,16 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-            select: { id: true },
-        });
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         const body = await req.json();
@@ -39,7 +37,7 @@ export async function POST(
         }
 
         const libraryEntries = await prisma.characterLibraryEntry.findMany({
-            where: { id: { in: validation.data.libraryIds }, userId: session.user.id },
+            where: { id: { in: validation.data.libraryIds }, userId },
         });
 
         if (libraryEntries.length === 0) {

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
 import { mergeLibraryEntries, LibraryEntry } from '@/lib/characters/character-library';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-library-merge');
 
@@ -14,10 +14,11 @@ const MergeSchema = z.object({
 
 export async function POST(req: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const body = await req.json();
         const validation = MergeSchema.safeParse(body);
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
         }
 
         const entries = await prisma.characterLibraryEntry.findMany({
-            where: { id: { in: [primaryId, ...uniqueMergeIds] }, userId: session.user.id },
+            where: { id: { in: [primaryId, ...uniqueMergeIds] }, userId },
         });
 
         const primary = entries.find(entry => entry.id === primaryId);
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
         });
 
         await prisma.characterLibraryEntry.deleteMany({
-            where: { id: { in: candidates.map(entry => entry.id) }, userId: session.user.id },
+            where: { id: { in: candidates.map(entry => entry.id) }, userId },
         });
 
         return NextResponse.json({ profile: updated, mergedIds: candidates.map(entry => entry.id) });

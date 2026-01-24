@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/ai/gemini';
 import { analyzePage } from '@/lib/ai/analysis';
@@ -12,6 +11,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { classifyProcessingError, type ProcessingErrorDetails } from '@/lib/processing/processing-errors';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
+import { requireProject, requireSession } from '@/lib/api/guards';
 import {
     detectActiveCharactersFromBase64,
     filterActiveProfiles,
@@ -767,14 +767,11 @@ export async function POST(
     params: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await params.params;
         let body: unknown = {};
@@ -791,18 +788,11 @@ export async function POST(
 
         const { action = 'start', mode } = parseResult.data;
 
-        const project = await prisma.project.findUnique({
-            where: { id: projectId },
-            include: { user: true },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId, { include: { user: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
-
-        if (project.userId !== session.user.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-        }
+        const { project } = projectResult;
 
         if (action === 'pause') {
             const activeJob = await prisma.processingJob.findFirst({
@@ -846,7 +836,7 @@ export async function POST(
             await syncProjectProcessingState(projectId);
 
             after(async () => {
-                await runProcessingJob(pausedJob.id, session.user.id);
+                await runProcessingJob(pausedJob.id, userId);
             });
 
             return NextResponse.json({ success: true, jobId: pausedJob.id, status: 'RUNNING' });
@@ -887,7 +877,7 @@ export async function POST(
         const isUnlimited = project.user.isUnlimited;
 
         if (!isUnlimited && userCredits < estimatedCost) {
-            logger.warn(`⛔ blocked processing: User ${session.user.id} has ${userCredits} credits, needs ${estimatedCost}`);
+            logger.warn(`⛔ blocked processing: User ${userId} has ${userCredits} credits, needs ${estimatedCost}`);
             return NextResponse.json({
                 error: 'Insufficient credits',
                 required: estimatedCost,
@@ -908,7 +898,7 @@ export async function POST(
         await syncProjectProcessingState(projectId);
 
         after(async () => {
-            await runProcessingJob(job.id, session.user.id);
+            await runProcessingJob(job.id, userId);
         });
 
         return NextResponse.json({

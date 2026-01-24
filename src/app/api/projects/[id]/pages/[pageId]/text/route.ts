@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { uploadFileForUser } from '@/lib/storage';
 import { createLogger } from '@/lib/utils/logger';
@@ -8,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/config';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('page-text');
 const MAX_REVISIONS = 20;
@@ -54,19 +54,17 @@ export async function POST(
     { params }: { params: Promise<{ id: string; pageId: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { session, userId } = authResult;
 
         const { id: projectId, pageId } = await params;
 
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId);
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         const page = await prisma.page.findFirst({
@@ -97,7 +95,7 @@ export async function POST(
         }
 
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { plan: true },
         });
 
@@ -128,7 +126,7 @@ export async function POST(
         const filename = `page-${paddedPage}-text-${Date.now()}.png`;
 
         const upload = await uploadFileForUser(
-            session.user.id,
+            userId,
             buffer,
             projectId,
             filename,

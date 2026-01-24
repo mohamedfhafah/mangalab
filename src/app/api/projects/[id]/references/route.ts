@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { uploadFile } from '@/lib/storage';
 import { z } from 'zod';
@@ -8,6 +7,7 @@ import { getVisionGenAI } from '@/lib/ai/gemini';
 import { CharacterInputSchema, normalizeProfileInput } from '@/lib/characters/character-profile';
 import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 import { Prisma } from '@prisma/client';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project-references');
 const ExtractedSchema = z.object({
@@ -25,20 +25,17 @@ export async function GET(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
 
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-            select: { id: true },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         const references = await prisma.projectReference.findMany({
@@ -62,20 +59,17 @@ export async function POST(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
 
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-            select: { id: true },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         const formData = await req.formData();
@@ -206,10 +200,11 @@ export async function DELETE(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
         const { searchParams } = new URL(req.url);
@@ -219,11 +214,15 @@ export async function DELETE(
             return NextResponse.json({ error: 'refId required' }, { status: 400 });
         }
 
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
+        }
+
         const reference = await prisma.projectReference.findFirst({
             where: {
                 id: refId,
                 projectId,
-                project: { userId: session.user.id },
             },
         });
 

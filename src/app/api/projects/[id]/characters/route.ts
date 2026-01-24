@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { CharacterInputSchema, normalizeProfileInput } from '@/lib/characters/character-profile';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('characters-api');
 
@@ -17,21 +17,18 @@ export async function GET(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
 
         // Verify project ownership
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-            select: { id: true },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         const profiles = await prisma.characterProfile.findMany({
@@ -57,27 +54,25 @@ export async function POST(
     logger.debug('\n📝 [CHAR_API_POST] === Starting character create ===');
 
     try {
-        const session = await auth();
-        logger.debug('📝 [CHAR_API_POST] Auth check:', !!session?.user?.id);
+        const authResult = await requireSession();
+        const hasSession = !('response' in authResult);
+        logger.debug('📝 [CHAR_API_POST] Auth check:', hasSession);
 
-        if (!session?.user?.id) {
+        if ('response' in authResult) {
             logger.debug('❌ [CHAR_API_POST] Unauthorized - no session');
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await context.params;
         logger.debug('📝 [CHAR_API_POST] Project ID:', projectId);
 
         // Verify project ownership
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-            select: { id: true },
-        });
-
-        logger.debug('📝 [CHAR_API_POST] Project found:', !!project);
-        if (!project) {
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        logger.debug('📝 [CHAR_API_POST] Project found:', !('response' in projectResult));
+        if ('response' in projectResult) {
             logger.debug('❌ [CHAR_API_POST] Project not found');
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+            return projectResult.response;
         }
 
         const body = await req.json();
