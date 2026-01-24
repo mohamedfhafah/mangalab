@@ -1,3 +1,5 @@
+import 'server-only';
+
 // Basic color palette for semantic mapping
 const COLOR_NAMES: Record<string, string> = {
     '#ffffff': 'Complete White', '#000000': 'Pure Black', '#808080': 'Grey',

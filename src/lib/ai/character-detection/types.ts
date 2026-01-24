@@ -1,3 +1,5 @@
+import 'server-only';
+
 export interface DetectionResult {
     characters: string[];       // Names of detected characters
     sceneContext: SceneContext;

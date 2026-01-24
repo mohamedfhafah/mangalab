@@ -1,3 +1,5 @@
+import 'server-only';
+
 import type { CharacterProfile } from '@prisma/client';
 import type { DetectionResult, SceneContext } from './types';
 import { getSemanticColorName } from './colors';

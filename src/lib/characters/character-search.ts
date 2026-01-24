@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { createLogger } from '@/lib/utils/logger';
 import { getVisionGenAI } from '@/lib/ai/gemini';
 import { getFileAsBase64 } from '@/lib/storage';

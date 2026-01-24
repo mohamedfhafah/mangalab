@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { GoogleGenAI } from '@google/genai';
 import type { ColorStyle, Resolution } from '@/types';
 import { createLogger } from '@/lib/utils/logger';

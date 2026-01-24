@@ -4,6 +4,8 @@
  * appear on a page before colorization, so we only inject relevant profiles.
  */
 
+import 'server-only';
+
 import { createHash } from 'crypto';
 import { getVisionGenAI } from '@/lib/ai/gemini';
 import { getFileAsBase64 } from '@/lib/storage';

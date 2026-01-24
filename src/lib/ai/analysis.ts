@@ -3,8 +3,13 @@
  * Uses Gemini Vision to analyze manga pages
  */
 
+import 'server-only';
+
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createLogger } from '@/lib/utils/logger';
+import type { PageAnalysisResult } from '@/types/analysis';
+
+export type { PageAnalysisResult } from '@/types/analysis';
 
 // Lazy-initialized Gemini client
 let genAI: GoogleGenerativeAI | null = null;
@@ -20,15 +25,6 @@ function getGenAI(): GoogleGenerativeAI {
         genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     }
     return genAI;
-}
-
-export interface PageAnalysisResult {
-    isBlankPage: boolean;
-    isMangaPage: boolean;
-    hasText: boolean;
-    textLanguage: string | null;
-    confidence: number;
-    description: string;
 }
 
 /**
