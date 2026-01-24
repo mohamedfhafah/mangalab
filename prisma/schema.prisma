@@ -170,6 +170,8 @@ model Project {
   processingJobs    ProcessingJob[]
   
   @@index([userId])
+  @@index([userId, createdAt])
+  @@index([userId, updatedAt])
 }
 
 enum JobStatus {
@@ -226,6 +228,7 @@ model ProcessingJob {
   project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
+  @@index([projectId, status, createdAt])
 }
 
 model Page {
@@ -257,6 +260,7 @@ model Page {
   
   @@unique([projectId, pageNumber])
   @@index([projectId])
+  @@index([projectId, status, pageNumber])
 }
 
 enum PageStatus {
@@ -371,9 +375,12 @@ model UsageLog {
   user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   
   @@index([userId])
+  @@index([userId, success, createdAt])
   @@index([ipAddress])
+  @@index([ipAddress, createdAt])
   @@index([createdAt])
   @@index([fingerprint])
+  @@index([fingerprint, createdAt])
 }
 
 model BlockedEntity {
