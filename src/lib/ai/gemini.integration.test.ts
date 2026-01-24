@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ColorStyle, Resolution } from '@/types';
+import type { ColorStyle, Resolution } from '@/types';
 
 const generateContentMock = vi.hoisted(() => vi.fn());
 const googleGenAIMock = vi.hoisted(() =>

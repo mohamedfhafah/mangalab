@@ -6,7 +6,7 @@ import { createLogger } from '@/lib/utils/logger';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
+import { FILE_LIMITS, PLAN_FEATURES } from '@/config';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 
 const logger = createLogger('page-text');

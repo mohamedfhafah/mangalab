@@ -2,7 +2,7 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 import { Button, Card, Input } from '@/components/ui';
-import { COLOR_STYLES, RESOLUTIONS, SUPPORTED_LANGUAGES } from '@/types';
+import { COLOR_STYLES, RESOLUTIONS, SUPPORTED_LANGUAGES } from '@/config';
 import { AlertCircle, ArrowLeft, ArrowRight, Clock, Crown, Globe, Maximize2, Palette, Sparkles, Wand2, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProjectSettings } from './types';

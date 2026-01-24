@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { Button, Card, MangaBackground } from '@/components/ui';
 import { UploadedFile } from '@/components/common/FileUpload';
 import { CharacterWizardStep, CharacterProfileData } from '@/components/character-profile';
-import { RESOLUTIONS } from '@/types';
+import { RESOLUTIONS } from '@/config';
 import { ProjectWizardProgress } from '@/components/projects/new/ProjectWizardProgress';
 import { ProjectQuickGuide } from '@/components/projects/new/ProjectQuickGuide';
 import { ProjectUploadStep } from '@/components/projects/new/ProjectUploadStep';

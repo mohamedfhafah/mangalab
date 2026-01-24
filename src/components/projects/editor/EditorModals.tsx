@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Card } from '@/components/ui';
-import { RESOLUTIONS } from '@/types';
+import { RESOLUTIONS } from '@/config';
 import { Check, Crown, Languages, Palette, SlidersHorizontal, Sparkles, Wand2, X, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';

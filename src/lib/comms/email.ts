@@ -1,3 +1,4 @@
+import 'server-only';
 import { Resend } from 'resend';
 import crypto from 'crypto';
 import { prisma } from '@/lib/db/prisma';

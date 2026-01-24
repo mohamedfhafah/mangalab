@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db/prisma';
 import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/ai/gemini';
 import { analyzePage } from '@/lib/ai/analysis';
 import { getFileAsBase64, uploadFile } from '@/lib/storage';
-import { ColorStyle, Resolution } from '@/types';
+import type { ColorStyle, Resolution } from '@/types';
 import { notifyProcessingStatus, checkAndNotifyCredits, pushToSSE } from '@/lib/comms/notifications';
 import { Prisma, type CharacterProfile } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
