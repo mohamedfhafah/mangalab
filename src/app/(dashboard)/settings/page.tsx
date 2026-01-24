@@ -224,12 +224,6 @@ export default function SettingsPage() {
         }
     }, [session]);
 
-    useEffect(() => {
-        if (status === 'authenticated') {
-            fetchSecurityInfo();
-        }
-    }, [fetchSecurityInfo, status]);
-
     const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, {
         year: 'numeric',
         month: 'short',
@@ -309,6 +303,12 @@ export default function SettingsPage() {
             setSecurityLoading(false);
         }
     }, [t]);
+
+    useEffect(() => {
+        if (status === 'authenticated') {
+            fetchSecurityInfo();
+        }
+    }, [fetchSecurityInfo, status]);
 
     useEffect(() => {
         if (status !== 'authenticated') return;

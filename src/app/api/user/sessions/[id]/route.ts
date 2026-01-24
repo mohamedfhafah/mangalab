@@ -1,21 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getClientIp, logSecurityEvent } from '@/lib/security';
 
-type RouteContext = {
-    params: {
-        id: string;
-    };
-};
-
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
         const authResult = await requireSession();
         if ('response' in authResult) return authResult.response;
 
         const { userId } = authResult;
-        const sessionId = params.id;
+        const { id: sessionId } = await params;
 
         if (!sessionId) {
             return NextResponse.json({ error: 'Session id is required' }, { status: 400 });

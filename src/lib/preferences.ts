@@ -12,6 +12,13 @@ export type PreferenceStore = {
     setItem: (key: string, value: string) => void;
 };
 
+export type ProjectDefaults = {
+    colorize: boolean;
+    targetLang: string;
+    resolution: 'HD' | 'HD_PLUS' | 'FOUR_K';
+    aiModel: 'FLASH' | 'PRO';
+};
+
 export const DEFAULT_PREFERENCES: UserPreferences = {
     language: 'en',
     defaultTranslation: 'EN',
@@ -47,12 +54,15 @@ export function writePreferences(store: PreferenceStore, prefs: UserPreferences)
     });
 }
 
-export function getProjectDefaults(prefs: UserPreferences, supportedLanguages: string[]) {
+export function getProjectDefaults(prefs: UserPreferences, supportedLanguages: string[]): ProjectDefaults {
     const languageCandidate = prefs.defaultTranslation.toLowerCase();
     const targetLang = supportedLanguages.includes(languageCandidate) ? languageCandidate : 'en';
-    const allowedResolutions = new Set(['HD', 'HD_PLUS', 'FOUR_K']);
-    const resolution = allowedResolutions.has(prefs.defaultResolution) ? prefs.defaultResolution : 'HD';
-    const aiModel = resolution === 'HD' ? 'FLASH' : 'PRO';
+    const allowedResolutions = ['HD', 'HD_PLUS', 'FOUR_K'] as const;
+    type AllowedResolution = (typeof allowedResolutions)[number];
+    const resolution = (allowedResolutions.includes(prefs.defaultResolution as AllowedResolution)
+        ? prefs.defaultResolution
+        : 'HD') as AllowedResolution;
+    const aiModel: ProjectDefaults['aiModel'] = resolution === 'HD' ? 'FLASH' : 'PRO';
 
     return {
         colorize: prefs.autoColorize,
