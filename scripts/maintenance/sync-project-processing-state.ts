@@ -1,5 +1,5 @@
-import { prisma } from '../../src/lib/prisma';
-import { syncProjectProcessingState } from '../../src/lib/project-processing';
+import { prisma } from '../../src/lib/db/prisma';
+import { syncProjectProcessingState } from '../../src/lib/processing/project-processing';
 
 const run = async () => {
     const projects = await prisma.project.findMany({
