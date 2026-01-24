@@ -6,8 +6,9 @@ const prismaMock = vi.hoisted(() => ({
         create: vi.fn(),
         findMany: vi.fn(),
         count: vi.fn(),
-        update: vi.fn(),
         updateMany: vi.fn(),
+        update: vi.fn(),
+        findUnique: vi.fn(),
         deleteMany: vi.fn(),
     },
     user: {
@@ -102,15 +103,19 @@ describe('notifications', () => {
     });
 
     it('marks notifications as read', async () => {
-        prismaMock.notification.update.mockResolvedValue(baseNotification);
+        prismaMock.notification.updateMany.mockResolvedValue({ count: 1 });
+        prismaMock.notification.findUnique.mockResolvedValue(baseNotification);
 
         const result = await markAsRead('notif-1', 'user-1');
 
         expect(result).toBe(baseNotification);
-        expect(prismaMock.notification.update).toHaveBeenCalledWith(expect.objectContaining({
+        expect(prismaMock.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({
             where: { id: 'notif-1', userId: 'user-1' },
             data: { read: true, readAt: expect.any(Date) },
         }));
+        expect(prismaMock.notification.findUnique).toHaveBeenCalledWith({
+            where: { id: 'notif-1' },
+        });
     });
 
     it('marks all notifications as read', async () => {
@@ -125,15 +130,19 @@ describe('notifications', () => {
     });
 
     it('dismisses notifications', async () => {
-        prismaMock.notification.update.mockResolvedValue(baseNotification);
+        prismaMock.notification.updateMany.mockResolvedValue({ count: 1 });
+        prismaMock.notification.findUnique.mockResolvedValue(baseNotification);
 
         const result = await dismissNotification('notif-1', 'user-1');
 
         expect(result).toBe(baseNotification);
-        expect(prismaMock.notification.update).toHaveBeenCalledWith(expect.objectContaining({
+        expect(prismaMock.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({
             where: { id: 'notif-1', userId: 'user-1' },
             data: { dismissed: true },
         }));
+        expect(prismaMock.notification.findUnique).toHaveBeenCalledWith({
+            where: { id: 'notif-1' },
+        });
     });
 
     it('cleans up old notifications', async () => {

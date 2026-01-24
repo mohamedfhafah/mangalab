@@ -160,9 +160,17 @@ export async function getUserNotifications(
  * Mark notification(s) as read
  */
 export async function markAsRead(notificationId: string, userId: string): Promise<Notification | null> {
-    return prisma.notification.update({
+    const result = await prisma.notification.updateMany({
         where: { id: notificationId, userId },
         data: { read: true, readAt: new Date() },
+    });
+
+    if (result.count === 0) {
+        return null;
+    }
+
+    return prisma.notification.findUnique({
+        where: { id: notificationId },
     });
 }
 
@@ -181,9 +189,17 @@ export async function markAllAsRead(userId: string): Promise<number> {
  * Dismiss a notification
  */
 export async function dismissNotification(notificationId: string, userId: string): Promise<Notification | null> {
-    return prisma.notification.update({
+    const result = await prisma.notification.updateMany({
         where: { id: notificationId, userId },
         data: { dismissed: true },
+    });
+
+    if (result.count === 0) {
+        return null;
+    }
+
+    return prisma.notification.findUnique({
+        where: { id: notificationId },
     });
 }
 
