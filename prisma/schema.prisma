@@ -211,8 +211,6 @@ enum AIModel {
 
 enum ProjectStatus {
   DRAFT
-  ANALYZING
-  READY
   PROCESSING
   COMPLETED
   FAILED
@@ -287,7 +285,6 @@ model Page {
 enum PageStatus {
   PENDING
   ANALYZING
-  ANALYZED
   PROCESSING
   COMPLETED
   SKIPPED

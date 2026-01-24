@@ -17,7 +17,6 @@ const logger = createLogger('projects-page');
 const statusVariants: Record<string, string> = {
     DRAFT: 'bg-zinc-800 text-zinc-400 border-zinc-700',
     PROCESSING: 'bg-primary/20 text-primary border-primary/50 animate-pulse shadow-[0_0_10px_rgba(124,58,237,0.3)]',
-    ANALYZING: 'bg-blue-500/20 text-blue-400 border-blue-500/50 animate-pulse',
     COMPLETED: 'bg-green-500 text-white border-green-400 shadow-[0_0_15px_rgba(34,197,94,0.4)]',
     FAILED: 'bg-red-500/20 text-red-400 border-red-500/50',
 };

@@ -232,7 +232,7 @@ export default async function DashboardPage() {
                                             "inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider w-fit border",
                                             project.status === 'COMPLETED' ? "bg-green-500/10 text-green-500 border-green-500/20 shadow-[0_0_10px_rgba(34,197,94,0.1)]" :
                                                 project.status === 'FAILED' ? "bg-red-500/10 text-red-500 border-red-500/20" :
-                                                    project.status === 'PROCESSING' || project.status === 'ANALYZING' ? "bg-blue-500/10 text-blue-500 border-blue-500/20 animate-pulse" :
+                                                    project.status === 'PROCESSING' ? "bg-blue-500/10 text-blue-500 border-blue-500/20 animate-pulse" :
                                                         "bg-muted text-muted-foreground border-border"
                                         )}>
                                             {tp(`status.${project.status}`)}
