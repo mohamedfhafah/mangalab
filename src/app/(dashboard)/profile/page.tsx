@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Card, Button } from '@/components/ui';
 import { Crown, Star, Sparkles, User, Zap, Folder, FileText, BarChart3, Settings, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { cn, capitalize, getInitials } from '@/lib/utils';
@@ -235,7 +236,13 @@ export default function ProfilePage() {
                 <div className="flex flex-col md:flex-row items-center md:items-start gap-8 relative z-10">
                     <div className="w-32 h-32 rounded-full border-4 border-card shadow-2xl overflow-hidden bg-muted flex items-center justify-center text-3xl font-bold text-muted-foreground ring-2 ring-border/50">
                         {stats.user.image ? (
-                            <img src={stats.user.image} alt={stats.user.name} className="w-full h-full object-cover" />
+                            <Image
+                                src={stats.user.image}
+                                alt={stats.user.name}
+                                width={128}
+                                height={128}
+                                className="w-full h-full object-cover"
+                            />
                         ) : (
                             <span>{getInitials(stats.user.name || 'U')}</span>
                         )}
@@ -284,7 +291,14 @@ export default function ProfilePage() {
                 {[
                     { label: t('stats.creditsRemaining'), value: stats.user.isUnlimited ? '∞' : formatNumber(stats.user.credits), icon: Zap, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
                     { label: t('stats.projectsCreated'), value: formatNumber(stats.projects.total), icon: Folder, color: 'text-purple-400', bg: 'bg-purple-400/10' },
-                    { label: t('stats.pagesProcessed'), value: formatNumber(stats.pages.total), icon: FileText, color: 'text-cyan-400', bg: 'bg-cyan-400/10' },
+                    {
+                        label: t('stats.pagesProcessed'),
+                        value: formatNumber(stats.pages.total),
+                        icon: FileText,
+                        color: 'text-cyan-400',
+                        bg: 'bg-cyan-400/10',
+                        meta: t('stats.processingRate', { count: stats.pages.processingRate }),
+                    },
                     { label: t('stats.creditsUsed'), value: formatNumber(stats.usage.totalCreditsUsed), icon: BarChart3, color: 'text-pink-400', bg: 'bg-pink-400/10' },
                 ].map((stat, i) => (
                     <Card key={i} className="p-6 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
@@ -294,6 +308,9 @@ export default function ProfilePage() {
                         <div>
                             <div className="text-2xl font-bold font-display">{stat.value}</div>
                             <div className="text-sm text-muted-foreground font-medium">{stat.label}</div>
+                            {stat.meta && (
+                                <div className="text-xs text-muted-foreground mt-1">{stat.meta}</div>
+                            )}
                         </div>
                     </Card>
                 ))}
