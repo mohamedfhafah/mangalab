@@ -32,6 +32,8 @@ const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;
 const MAX_RETRIES = 3;
 const RETRY_DELAY_BASE = 5000; // 5 seconds base delay
+const PROCESSING_ASYNC_MODE = process.env.PROCESSING_ASYNC_MODE || 'after';
+const USE_AFTER = PROCESSING_ASYNC_MODE !== 'inline';
 
 // Force dynamic to prevent caching processing results
 export const dynamic = 'force-dynamic';
@@ -762,6 +764,16 @@ const runProcessingJob = async (jobId: string, userId: string) => {
     }
 };
 
+const scheduleProcessingJob = async (jobId: string, userId: string): Promise<'after' | 'inline'> => {
+    if (USE_AFTER) {
+        after(() => runProcessingJob(jobId, userId));
+        return 'after';
+    }
+
+    await runProcessingJob(jobId, userId);
+    return 'inline';
+};
+
 export async function POST(
     request: NextRequest,
     params: { params: Promise<{ id: string }> }
@@ -835,11 +847,14 @@ export async function POST(
             });
             await syncProjectProcessingState(projectId);
 
-            after(async () => {
-                await runProcessingJob(pausedJob.id, userId);
-            });
+            const executionMode = await scheduleProcessingJob(pausedJob.id, userId);
 
-            return NextResponse.json({ success: true, jobId: pausedJob.id, status: 'RUNNING' });
+            return NextResponse.json({
+                success: true,
+                jobId: pausedJob.id,
+                status: 'RUNNING',
+                executionMode,
+            });
         }
 
         const processingMode = getProcessingMode(mode, action);
@@ -897,15 +912,14 @@ export async function POST(
 
         await syncProjectProcessingState(projectId);
 
-        after(async () => {
-            await runProcessingJob(job.id, userId);
-        });
+        const executionMode = await scheduleProcessingJob(job.id, userId);
 
         return NextResponse.json({
             success: true,
             jobId: job.id,
             queued: pagesToProcess.length,
             mode: processingMode,
+            executionMode,
         }, { status: 202 });
 
     } catch (error) {

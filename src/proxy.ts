@@ -35,12 +35,19 @@ const { auth } = NextAuth(authConfig);
 const protectedRoutes = [
     '/dashboard',
     '/projects',
+    '/characters',
     '/admin',
+    '/diagnostics',
     '/settings',
     '/profile',
     '/credits',
     '/notifications',
     '/billing', // Added billing page
+];
+
+const adminRoutes = [
+    '/admin',
+    '/diagnostics',
 ];
 
 // API routes that require authentication (excluding auth endpoints)
@@ -119,7 +126,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // Admin routes - check if user has admin role
-        if (pathname.startsWith('/admin')) {
+        if (adminRoutes.some(route => pathname.startsWith(route))) {
             const isAdmin = (session.user as { isAdmin?: boolean }).isAdmin === true;
             if (!isAdmin) {
                 // Redirect non-admin users to dashboard

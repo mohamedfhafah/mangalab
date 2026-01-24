@@ -479,7 +479,6 @@
             "COMPLETED": "Completed",
             "FAILED": "Failed",
             "PROCESSING": "Processing",
-            "ANALYZING": "Analyzing",
             "DRAFT": "Draft"
         },
         "new": {

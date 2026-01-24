@@ -467,7 +467,6 @@
             "COMPLETED": "Terminé",
             "FAILED": "Échec",
             "PROCESSING": "En cours",
-            "ANALYZING": "Analyse",
             "DRAFT": "Brouillon"
         },
         "new": {

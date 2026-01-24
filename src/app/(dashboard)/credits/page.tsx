@@ -58,7 +58,6 @@ const statusIcons: Record<string, typeof CheckCircle> = {
     PROCESSING: Loader2,
     FAILED: XCircle,
     PENDING: Clock,
-    ANALYZED: CheckCircle,
     SKIPPED: XCircle,
 };
 
@@ -67,7 +66,6 @@ const statusColors: Record<string, string> = {
     PROCESSING: 'text-yellow-500 animate-spin',
     FAILED: 'text-red-500',
     PENDING: 'text-muted-foreground',
-    ANALYZED: 'text-blue-500',
     SKIPPED: 'text-orange-500',
 };
 

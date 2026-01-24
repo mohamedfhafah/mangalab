@@ -17,6 +17,17 @@ export interface UploadResult {
 const HAS_BLOB_TOKEN = !!process.env.BLOB_READ_WRITE_TOKEN;
 const logger = createLogger('storage');
 const UPLOADS_URL_PREFIX = '/uploads/';
+const PATH_SEGMENT_REGEX = /[^a-zA-Z0-9_-]/g;
+
+const sanitizePathComponent = (value: string): string =>
+    value.replace(PATH_SEGMENT_REGEX, '');
+
+const sanitizePath = (value: string): string =>
+    value
+        .split(/[\\/]+/)
+        .map(segment => sanitizePathComponent(segment))
+        .filter(Boolean)
+        .join('/');
 
 function getLocalUploadRoot(): string {
     const root = process.env.LOCAL_UPLOAD_ROOT;
@@ -99,7 +110,11 @@ export async function uploadFile(
 
     // Create unique path
     const timestamp = Date.now();
-    const pathname = `${session.user.id}/${folder}/${timestamp}-${filename}`;
+    const safeUserId = sanitizePathComponent(session.user.id);
+    const safeFolder = sanitizePath(folder);
+    const pathname = [safeUserId, safeFolder, `${timestamp}-${filename}`]
+        .filter(Boolean)
+        .join('/');
 
     if (HAS_BLOB_TOKEN) {
         // Upload to Vercel Blob
@@ -172,7 +187,11 @@ export async function uploadFileForUser(
     }
 
     const timestamp = Date.now();
-    const pathname = `${userId}/${folder}/${timestamp}-${filename}`;
+    const safeUserId = sanitizePathComponent(userId);
+    const safeFolder = sanitizePath(folder);
+    const pathname = [safeUserId, safeFolder, `${timestamp}-${filename}`]
+        .filter(Boolean)
+        .join('/');
 
     if (HAS_BLOB_TOKEN) {
         const blob = await put(pathname, file, {
@@ -278,6 +297,25 @@ export async function getFileAsBase64(url: string): Promise<string> {
         const filepath = toLocalUploadPathFromUrl(url);
         const buffer = await readFile(filepath);
         return buffer.toString('base64');
+    }
+
+    throw new Error(`Unsupported file URL format: ${url}`);
+}
+
+/**
+ * Get file content as Buffer
+ */
+export async function getFileBuffer(url: string): Promise<Buffer> {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Failed to fetch file: ${url}`);
+        const arrayBuffer = await response.arrayBuffer();
+        return Buffer.from(arrayBuffer);
+    }
+
+    if (url.startsWith(UPLOADS_URL_PREFIX)) {
+        const filepath = toLocalUploadPathFromUrl(url);
+        return readFile(filepath);
     }
 
     throw new Error(`Unsupported file URL format: ${url}`);

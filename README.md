@@ -60,6 +60,8 @@ GOOGLE_APPLICATION_CREDENTIALS="./your-service-account.json"
 STRIPE_SECRET_KEY="sk_test_..."
 STRIPE_PUBLISHABLE_KEY="pk_test_..."
 STRIPE_WEBHOOK_SECRET="whsec_..."
+# Optional: Stripe API version
+STRIPE_API_VERSION="2023-10-16"
 
 # reCAPTCHA v3 (optional)
 NEXT_PUBLIC_RECAPTCHA_SITE_KEY=""
@@ -69,6 +71,17 @@ RECAPTCHA_SECRET_KEY=""
 RESEND_API_KEY=""
 EMAIL_FROM="MangaLab <noreply@yourdomain.com>"
 REQUIRE_EMAIL_VERIFICATION="false"
+
+# Download safeguards (optional)
+MAX_DOWNLOAD_PAGES="500"
+MAX_PDF_PAGES="200"
+
+# Notifications transport (optional)
+NEXT_PUBLIC_NOTIFICATIONS_TRANSPORT="sse"
+NEXT_PUBLIC_NOTIFICATIONS_POLL_INTERVAL_MS="30000"
+
+# Processing execution mode (optional)
+PROCESSING_ASYNC_MODE="after"
 ```
 
 ### 3. Database Setup

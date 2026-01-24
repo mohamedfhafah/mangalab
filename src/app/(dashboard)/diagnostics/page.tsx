@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Card } from '@/components/ui';
 import { InlineErrorHelp } from '@/components/common/InlineErrorHelp';
@@ -16,9 +18,30 @@ type DiagnosticResult = {
 export default function DiagnosticsPage() {
     const t = useTranslations('diagnostics');
     const tCommon = useTranslations('common');
+    const { data: session, status } = useSession();
+    const router = useRouter();
+    const isAdmin = session?.user?.isAdmin === true;
     const [isRunning, setIsRunning] = useState(false);
     const [error, setError] = useState('');
     const [result, setResult] = useState<DiagnosticResult | null>(null);
+
+    useEffect(() => {
+        if (status === 'authenticated' && !isAdmin) {
+            router.replace('/dashboard');
+        }
+    }, [status, isAdmin, router]);
+
+    if (status === 'loading') {
+        return (
+            <div className="min-h-screen flex items-center justify-center p-6 text-muted-foreground">
+                {tCommon('loading')}
+            </div>
+        );
+    }
+
+    if (status === 'authenticated' && !isAdmin) {
+        return null;
+    }
 
     const handleRun = async () => {
         setIsRunning(true);

@@ -151,6 +151,25 @@ describe('Auth Registration', () => {
 });
 
 describe('Auth Security', () => {
+    describe('Captcha requirement', () => {
+        const requiresCaptcha = (secretKey: string | undefined, token?: string | null) =>
+            Boolean(secretKey) && !token;
+
+        it('requires a token when captcha is configured', () => {
+            expect(requiresCaptcha('secret', null)).toBe(true);
+            expect(requiresCaptcha('secret', '')).toBe(true);
+        });
+
+        it('does not require a token when captcha is not configured', () => {
+            expect(requiresCaptcha(undefined, null)).toBe(false);
+            expect(requiresCaptcha('', null)).toBe(false);
+        });
+
+        it('accepts a token when captcha is configured', () => {
+            expect(requiresCaptcha('secret', 'token')).toBe(false);
+        });
+    });
+
     describe('Rate Limiting', () => {
         it('should track failed login attempts', () => {
             const failedAttempts = new Map<string, number>();
