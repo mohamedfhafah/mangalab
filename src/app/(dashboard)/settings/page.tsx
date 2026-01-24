@@ -29,14 +29,6 @@ const TRANSLATION_LANGUAGES = [
 ];
 
 const LOCALE_COOKIE_NAME = 'mangalab_locale';
-
-const RESOLUTIONS = [
-    { code: 'SD', label: 'SD (1x)', desc: 'Fast' },
-    { code: 'HD', label: 'HD (2x)', desc: 'Recommended' },
-    { code: 'HD_PLUS', label: 'HD+ (3x)', desc: 'Pro' },
-    { code: 'FOUR_K', label: '4K (4x)', desc: 'Ultra' },
-];
-
 function ToggleSwitch({ checked, onChange, label, description }: {
     checked: boolean;
     onChange: (v: boolean) => void;
@@ -53,12 +45,12 @@ function ToggleSwitch({ checked, onChange, label, description }: {
                 type="button"
                 onClick={() => onChange(!checked)}
                 className={cn(
-                    "relative w-12 h-6 rounded-full transition-colors",
-                    checked ? "bg-primary" : "bg-zinc-700"
+                    "relative w-12 h-6 rounded-full transition-colors border",
+                    checked ? "bg-primary border-primary/50" : "bg-muted border-border/60"
                 )}
             >
                 <div className={cn(
-                    "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
+                    "absolute top-1 w-4 h-4 rounded-full bg-background shadow-sm transition-transform",
                     checked ? "translate-x-7" : "translate-x-1"
                 )} />
             </button>
@@ -78,7 +70,7 @@ function SelectOption({ value, options, onChange, label }: {
             <select
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                className="w-full bg-zinc-800 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-transparent"
+                className="w-full bg-background border border-border/60 text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:border-transparent shadow-sm"
             >
                 {options.map(opt => (
                     <option key={opt.code} value={opt.code}>
@@ -109,8 +101,8 @@ function PasswordInput({ label, value, onChange, placeholder, error }: {
                     onChange={(e) => onChange(e.target.value)}
                     placeholder={placeholder}
                     className={cn(
-                        "w-full bg-zinc-800 border rounded-lg pl-10 pr-10 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-transparent",
-                        error ? "border-red-500" : "border-border"
+                        "w-full bg-background border rounded-lg pl-10 pr-10 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-primary/40 focus:border-transparent shadow-sm",
+                        error ? "border-red-500/70" : "border-border/60"
                     )}
                 />
                 <button
@@ -134,6 +126,13 @@ export default function SettingsPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
     const [mounted, setMounted] = useState(false);
+    const isAdmin = session?.user?.isAdmin === true;
+    const resolutionOptions = [
+        { code: 'SD', label: t('preferences.resolutionOptions.sd.label'), desc: t('preferences.resolutionOptions.sd.desc') },
+        { code: 'HD', label: t('preferences.resolutionOptions.hd.label'), desc: t('preferences.resolutionOptions.hd.desc') },
+        { code: 'HD_PLUS', label: t('preferences.resolutionOptions.hdPlus.label'), desc: t('preferences.resolutionOptions.hdPlus.desc') },
+        { code: 'FOUR_K', label: t('preferences.resolutionOptions.fourK.label'), desc: t('preferences.resolutionOptions.fourK.desc') },
+    ];
 
     const [formData, setFormData] = useState({
         name: '',
@@ -237,12 +236,12 @@ export default function SettingsPage() {
 
             if (response.ok) {
                 await update({ name: formData.name });
-                setMessage({ type: 'success', text: 'Profile updated successfully!' });
+                setMessage({ type: 'success', text: t('profile.updateSuccess') });
             } else {
-                setMessage({ type: 'error', text: 'Failed to update profile' });
+                setMessage({ type: 'error', text: t('profile.updateError') });
             }
         } catch {
-            setMessage({ type: 'error', text: 'An error occurred' });
+            setMessage({ type: 'error', text: t('profile.updateError') });
         } finally {
             setIsLoading(false);
         }
@@ -254,11 +253,11 @@ export default function SettingsPage() {
 
         // Validate
         if (passwordData.newPassword !== passwordData.confirmPassword) {
-            setPasswordMessage({ type: 'error', text: 'New passwords do not match' });
+            setPasswordMessage({ type: 'error', text: t('security.passwordMismatch') });
             return;
         }
         if (passwordData.newPassword.length < 8) {
-            setPasswordMessage({ type: 'error', text: 'Password must be at least 8 characters' });
+            setPasswordMessage({ type: 'error', text: t('security.passwordMinLength') });
             return;
         }
 
@@ -276,13 +275,13 @@ export default function SettingsPage() {
             const data = await response.json();
 
             if (response.ok) {
-                setPasswordMessage({ type: 'success', text: 'Password changed successfully!' });
+                setPasswordMessage({ type: 'success', text: t('security.passwordSuccess') });
                 setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
             } else {
-                setPasswordMessage({ type: 'error', text: data.error || 'Failed to change password' });
+                setPasswordMessage({ type: 'error', text: data.error || t('security.passwordError') });
             }
         } catch {
-            setPasswordMessage({ type: 'error', text: 'An error occurred' });
+            setPasswordMessage({ type: 'error', text: t('security.passwordError') });
         } finally {
             setPasswordLoading(false);
         }
@@ -369,25 +368,25 @@ export default function SettingsPage() {
                     )}
 
                     <PasswordInput
-                        label="Current Password"
+                        label={t('security.currentPassword')}
                         value={passwordData.currentPassword}
                         onChange={(v) => setPasswordData(prev => ({ ...prev, currentPassword: v }))}
-                        placeholder="Enter current password"
+                        placeholder={t('security.currentPasswordPlaceholder')}
                     />
 
                     <PasswordInput
-                        label="New Password"
+                        label={t('security.newPassword')}
                         value={passwordData.newPassword}
                         onChange={(v) => setPasswordData(prev => ({ ...prev, newPassword: v }))}
-                        placeholder="Enter new password (min 8 characters)"
+                        placeholder={t('security.newPasswordPlaceholder')}
                     />
 
                     <PasswordInput
-                        label="Confirm New Password"
+                        label={t('security.confirmPassword')}
                         value={passwordData.confirmPassword}
                         onChange={(v) => setPasswordData(prev => ({ ...prev, confirmPassword: v }))}
-                        placeholder="Confirm new password"
-                        error={passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword ? 'Passwords do not match' : undefined}
+                        placeholder={t('security.confirmPasswordPlaceholder')}
+                        error={passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword ? t('security.passwordMismatch') : undefined}
                     />
 
                     <Button
@@ -450,7 +449,7 @@ export default function SettingsPage() {
                         <SelectOption
                             label={t('preferences.defaultResolution')}
                             value={preferences.defaultResolution}
-                            options={RESOLUTIONS}
+                            options={resolutionOptions}
                             onChange={(v) => updatePreference('defaultResolution', v)}
                         />
 
@@ -512,13 +511,15 @@ export default function SettingsPage() {
                             "text-2xl font-bold font-display inline-block px-3 py-1 rounded-lg",
                             session?.user?.plan === 'PRO_PLUS' ? "bg-gradient-to-r from-yellow-400/20 to-orange-500/20 text-yellow-300 border border-yellow-500/30" :
                                 session?.user?.plan === 'PRO' ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" :
-                                    "bg-zinc-800 text-zinc-300 border border-zinc-700"
+                                    "bg-muted/70 text-muted-foreground border border-border"
                         )}>
                             {session?.user?.plan?.replace('_', ' ') || t('subscription.free')}
                         </div>
-                        <div className="text-sm text-zinc-400 flex items-center justify-center md:justify-start gap-2">
+                        <div className="text-sm text-muted-foreground flex items-center justify-center md:justify-start gap-2">
                             <Zap size={14} className="text-yellow-400" />
-                            {session?.user?.isUnlimited ? t('subscription.unlimited') : `${session?.user?.credits ?? 0} ${t('subscription.creditsRemaining').replace('{count}', '')}`}
+                            {session?.user?.isUnlimited
+                                ? t('subscription.unlimited')
+                                : t('subscription.creditsRemaining', { count: session?.user?.credits ?? 0 })}
                         </div>
                     </div>
                     <Button variant="secondary" onClick={() => router.push('/pricing')}>
@@ -541,10 +542,7 @@ export default function SettingsPage() {
 
                 <div className="flex items-center justify-between bg-card/50 border border-border rounded-xl p-4">
                     <div className="flex items-center gap-4">
-                        <div className={cn(
-                            "w-10 h-10 rounded-full flex items-center justify-center border transition-colors",
-                            theme === 'dark' ? "bg-zinc-800 border-zinc-700" : "bg-white border-zinc-200 text-black"
-                        )}>
+                        <div className="w-10 h-10 rounded-full flex items-center justify-center border border-border bg-card text-foreground transition-colors">
                             {theme === 'dark' ? <Moon size={20} /> : <Sun size={20} />}
                         </div>
                         <div>
@@ -553,37 +551,39 @@ export default function SettingsPage() {
                         </div>
                     </div>
                     <Button variant="ghost" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                        {t('appearance.switchTo', { mode: theme === 'dark' ? 'Light' : 'Dark' })}
+                        {t('appearance.switchTo', { mode: theme === 'dark' ? t('appearance.lightMode') : t('appearance.darkMode') })}
                     </Button>
                 </div>
             </Card>
 
-            {/* Diagnostics */}
-            <Card className="p-6 md:p-8 space-y-6">
-                <div>
-                    <h2 className="text-xl font-bold flex items-center gap-2">
-                        <Activity className="text-primary" size={20} />
-                        {t('diagnostics.title')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        {t('diagnostics.subtitle')}
-                    </p>
-                </div>
-
-                <div className="bg-card/50 border border-border rounded-xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="space-y-2 text-center md:text-left">
-                        <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">
-                            {t('diagnostics.runTitle')}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                            {t('diagnostics.runDesc')}
-                        </div>
+            {/* Diagnostics (Admin Only) */}
+            {isAdmin ? (
+                <Card className="p-6 md:p-8 space-y-6">
+                    <div>
+                        <h2 className="text-xl font-bold flex items-center gap-2">
+                            <Activity className="text-primary" size={20} />
+                            {t('diagnostics.title')}
+                        </h2>
+                        <p className="text-sm text-muted-foreground mt-1">
+                            {t('diagnostics.subtitle')}
+                        </p>
                     </div>
-                    <Button variant="secondary" onClick={() => router.push('/diagnostics')}>
-                        {t('diagnostics.runButton')}
-                    </Button>
-                </div>
-            </Card>
+
+                    <div className="bg-card/50 border border-border rounded-xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="space-y-2 text-center md:text-left">
+                            <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">
+                                {t('diagnostics.runTitle')}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                                {t('diagnostics.runDesc')}
+                            </div>
+                        </div>
+                        <Button variant="secondary" onClick={() => router.push('/diagnostics')}>
+                            {t('diagnostics.runButton')}
+                        </Button>
+                    </div>
+                </Card>
+            ) : null}
 
             {/* Danger Zone */}
             <Card className="p-6 md:p-8 space-y-6 border-red-500/20 bg-red-500/[0.02]">
@@ -599,7 +599,7 @@ export default function SettingsPage() {
 
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-4 border-t border-red-500/10">
                     <div className="space-y-1 text-center md:text-left">
-                        <h3 className="font-medium text-zinc-200">{t('dangerZone.deleteAccount')}</h3>
+                        <h3 className="font-medium text-foreground">{t('dangerZone.deleteAccount')}</h3>
                         <p className="text-sm text-muted-foreground max-w-md">
                             {t('dangerZone.deleteWarning')}
                         </p>
