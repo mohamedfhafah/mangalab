@@ -210,7 +210,7 @@ export async function detectAbuse(
 
 // Log a security event
 export async function logSecurityEvent(params: {
-    type: 'SUSPICIOUS_ACTIVITY' | 'RATE_LIMIT_EXCEEDED' | 'CAPTCHA_REQUIRED' | 'CAPTCHA_FAILED' | 'BLOCKED';
+    type: 'SUSPICIOUS_ACTIVITY' | 'RATE_LIMIT_EXCEEDED' | 'CAPTCHA_REQUIRED' | 'CAPTCHA_FAILED' | 'BLOCKED' | 'SESSION_REVOKED' | 'PASSWORD_CHANGED' | 'ACCOUNT_DELETED';
     ipAddress: string;
     fingerprint?: string;
     userId?: string;

@@ -6,10 +6,14 @@ const prismaMock = vi.hoisted(() => ({
         findUnique: vi.fn(),
         update: vi.fn(),
     },
+    userSession: {
+        create: vi.fn(),
+    },
 }));
 const securityMock = vi.hoisted(() => ({
     checkRateLimit: vi.fn(),
     getClientIp: vi.fn(),
+    getUserAgent: vi.fn(),
     logSecurityEvent: vi.fn(),
 }));
 const sendWelcomeNotificationMock = vi.hoisted(() => vi.fn());
@@ -84,12 +88,14 @@ describe('auth', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         securityMock.getClientIp.mockResolvedValue('127.0.0.1');
+        securityMock.getUserAgent.mockResolvedValue('Test Agent');
         securityMock.checkRateLimit.mockResolvedValue({
             allowed: true,
             remaining: 1,
             resetAt: new Date(),
         });
         securityMock.logSecurityEvent.mockResolvedValue(undefined);
+        prismaMock.userSession.create.mockResolvedValue({ id: 'session-1' });
     });
 
     it('validates password strength', () => {

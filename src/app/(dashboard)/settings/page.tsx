@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { Button, Input, Card } from '@/components/ui';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useTheme } from 'next-themes';
 import {
     User, Mail, CreditCard, Moon, Sun, Trash2, ShieldAlert, Check, AlertTriangle, Save,
-    Languages, Image as ImageIcon, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity
+    Languages, Image as ImageIcon, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity,
+    Monitor, LogOut, RefreshCcw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type UserPreferences } from '@/lib/preferences';
@@ -29,6 +31,21 @@ const TRANSLATION_LANGUAGES = [
 ];
 
 const LOCALE_COOKIE_NAME = 'mangalab_locale';
+
+type SecuritySession = {
+    id: string;
+    createdAt: string;
+    lastActiveAt: string;
+    expiresAt: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+};
+
+type SecurityInfo = {
+    hasPassword: boolean;
+    currentSessionId: string | null;
+    sessions: SecuritySession[];
+};
 function ToggleSwitch({ checked, onChange, label, description }: {
     checked: boolean;
     onChange: (v: boolean) => void;
@@ -123,6 +140,7 @@ export default function SettingsPage() {
     const { theme, setTheme } = useTheme();
     const router = useRouter();
     const t = useTranslations('settings');
+    const locale = useLocale();
     const [isLoading, setIsLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
     const [mounted, setMounted] = useState(false);
@@ -147,6 +165,14 @@ export default function SettingsPage() {
     });
     const [passwordLoading, setPasswordLoading] = useState(false);
     const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
+
+    const [securityInfo, setSecurityInfo] = useState<SecurityInfo | null>(null);
+    const [securityLoading, setSecurityLoading] = useState(true);
+    const [securityMessage, setSecurityMessage] = useState({ type: '', text: '' });
+    const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [deleteLoading, setDeleteLoading] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
 
     // User Preferences (localStorage)
     const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
@@ -182,6 +208,31 @@ export default function SettingsPage() {
         }
     }, [session]);
 
+    useEffect(() => {
+        if (status === 'authenticated') {
+            fetchSecurityInfo();
+        }
+    }, [fetchSecurityInfo, status]);
+
+    const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    }), [locale]);
+
+    const formatDateTime = (value?: string | null) => {
+        if (!value) return t('security.sessionUnknown');
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return t('security.sessionUnknown');
+        return dateFormatter.format(date);
+    };
+
+    const canChangePassword = securityInfo?.hasPassword ?? session?.user?.hasPassword ?? true;
+    const currentSessionId = securityInfo?.currentSessionId ?? session?.user?.sessionId ?? null;
+    const activeSessions = securityInfo?.sessions ?? [];
+
     const persistPreferences = (next: UserPreferences) => {
         if (typeof window === 'undefined') return;
         writePreferences(localStorage, next);
@@ -216,6 +267,85 @@ export default function SettingsPage() {
         persistPreferences(DEFAULT_PREFERENCES);
         applyLocalePreference(DEFAULT_PREFERENCES.language);
     };
+
+    const fetchSecurityInfo = useCallback(async () => {
+        setSecurityLoading(true);
+        setSecurityMessage({ type: '', text: '' });
+
+        try {
+            const response = await fetch('/api/user/security');
+            if (response.status === 401) {
+                await signOut({ callbackUrl: '/login' });
+                return;
+            }
+
+            const data = await response.json();
+            if (!response.ok) {
+                setSecurityMessage({ type: 'error', text: data.error || t('security.sessionsError') });
+                return;
+            }
+
+            setSecurityInfo(data);
+        } catch (error) {
+            console.error('Failed to load security info', error);
+            setSecurityMessage({ type: 'error', text: t('security.sessionsError') });
+        } finally {
+            setSecurityLoading(false);
+        }
+    }, [t]);
+
+    const handleRevokeSession = useCallback(async (sessionId: string, isCurrent: boolean) => {
+        setRevokingSessionId(sessionId);
+        setSecurityMessage({ type: '', text: '' });
+
+        try {
+            const response = await fetch(`/api/user/sessions/${sessionId}`, { method: 'DELETE' });
+            const data = await response.json();
+
+            if (!response.ok) {
+                setSecurityMessage({ type: 'error', text: data.error || t('security.sessionsRevokeError') });
+                return;
+            }
+
+            setSecurityMessage({ type: 'success', text: t('security.sessionsRevokeSuccess') });
+
+            if (isCurrent) {
+                await signOut({ callbackUrl: '/login' });
+                return;
+            }
+
+            await fetchSecurityInfo();
+        } catch (error) {
+            console.error('Failed to revoke session', error);
+            setSecurityMessage({ type: 'error', text: t('security.sessionsRevokeError') });
+        } finally {
+            setRevokingSessionId(null);
+        }
+    }, [fetchSecurityInfo, t]);
+
+    const handleDeleteAccount = useCallback(async () => {
+        setDeleteLoading(true);
+        setDeleteError('');
+
+        try {
+            const response = await fetch('/api/user/delete', { method: 'DELETE' });
+            const data = await response.json();
+
+            if (!response.ok) {
+                setDeleteError(data.error || t('dangerZone.deleteError'));
+                setShowDeleteModal(false);
+                return;
+            }
+
+            await signOut({ callbackUrl: '/' });
+        } catch (error) {
+            console.error('Failed to delete account', error);
+            setDeleteError(t('dangerZone.deleteError'));
+            setShowDeleteModal(false);
+        } finally {
+            setDeleteLoading(false);
+        }
+    }, [t]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -356,49 +486,135 @@ export default function SettingsPage() {
                     </p>
                 </div>
 
-                <form onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
-                    {passwordMessage.text && (
+                {!canChangePassword ? (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+                        <div className="font-semibold">{t('security.oauthTitle')}</div>
+                        <p className="text-amber-100/80 mt-1">{t('security.oauthBody')}</p>
+                    </div>
+                ) : (
+                    <form onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
+                        {passwordMessage.text && (
+                            <div className={cn(
+                                "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",
+                                passwordMessage.type === 'success' ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
+                            )}>
+                                {passwordMessage.type === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
+                                {passwordMessage.text}
+                            </div>
+                        )}
+
+                        <PasswordInput
+                            label={t('security.currentPassword')}
+                            value={passwordData.currentPassword}
+                            onChange={(v) => setPasswordData(prev => ({ ...prev, currentPassword: v }))}
+                            placeholder={t('security.currentPasswordPlaceholder')}
+                        />
+
+                        <PasswordInput
+                            label={t('security.newPassword')}
+                            value={passwordData.newPassword}
+                            onChange={(v) => setPasswordData(prev => ({ ...prev, newPassword: v }))}
+                            placeholder={t('security.newPasswordPlaceholder')}
+                        />
+
+                        <PasswordInput
+                            label={t('security.confirmPassword')}
+                            value={passwordData.confirmPassword}
+                            onChange={(v) => setPasswordData(prev => ({ ...prev, confirmPassword: v }))}
+                            placeholder={t('security.confirmPasswordPlaceholder')}
+                            error={passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword ? t('security.passwordMismatch') : undefined}
+                        />
+
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            isLoading={passwordLoading}
+                            icon={Lock}
+                            disabled={!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+                        >
+                            {t('security.changePassword')}
+                        </Button>
+                    </form>
+                )}
+
+                <div className="pt-6 border-t border-border/60 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h3 className="text-lg font-semibold flex items-center gap-2">
+                                <Monitor size={18} className="text-primary" />
+                                {t('security.sessionsTitle')}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">{t('security.sessionsSubtitle')}</p>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={RefreshCcw}
+                            onClick={fetchSecurityInfo}
+                            disabled={securityLoading}
+                        >
+                            {t('security.sessionsRefresh')}
+                        </Button>
+                    </div>
+
+                    {securityMessage.text && (
                         <div className={cn(
-                            "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",
-                            passwordMessage.type === 'success' ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
+                            "p-3 rounded-lg flex items-center gap-3 text-sm font-medium",
+                            securityMessage.type === 'success'
+                                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                : "bg-red-500/10 text-red-400 border border-red-500/20"
                         )}>
-                            {passwordMessage.type === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
-                            {passwordMessage.text}
+                            {securityMessage.type === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
+                            {securityMessage.text}
                         </div>
                     )}
 
-                    <PasswordInput
-                        label={t('security.currentPassword')}
-                        value={passwordData.currentPassword}
-                        onChange={(v) => setPasswordData(prev => ({ ...prev, currentPassword: v }))}
-                        placeholder={t('security.currentPasswordPlaceholder')}
-                    />
+                    {securityLoading ? (
+                        <div className="text-sm text-muted-foreground">{t('security.sessionsLoading')}</div>
+                    ) : (
+                        <div className="space-y-3">
+                            {activeSessions.length === 0 ? (
+                                <div className="text-sm text-muted-foreground">{t('security.sessionsEmpty')}</div>
+                            ) : (
+                                activeSessions.map((sessionItem) => {
+                                    const isCurrent = currentSessionId === sessionItem.id;
+                                    const deviceLabel = sessionItem.userAgent || t('security.sessionUnknown');
+                                    const ipLabel = sessionItem.ipAddress || t('security.sessionUnknownIp');
 
-                    <PasswordInput
-                        label={t('security.newPassword')}
-                        value={passwordData.newPassword}
-                        onChange={(v) => setPasswordData(prev => ({ ...prev, newPassword: v }))}
-                        placeholder={t('security.newPasswordPlaceholder')}
-                    />
-
-                    <PasswordInput
-                        label={t('security.confirmPassword')}
-                        value={passwordData.confirmPassword}
-                        onChange={(v) => setPasswordData(prev => ({ ...prev, confirmPassword: v }))}
-                        placeholder={t('security.confirmPasswordPlaceholder')}
-                        error={passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword ? t('security.passwordMismatch') : undefined}
-                    />
-
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        isLoading={passwordLoading}
-                        icon={Lock}
-                        disabled={!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
-                    >
-                        {t('security.changePassword')}
-                    </Button>
-                </form>
+                                    return (
+                                        <div key={sessionItem.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-4 bg-card/50 border border-border rounded-xl">
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="font-medium text-foreground">{deviceLabel}</span>
+                                                    {isCurrent && (
+                                                        <span className="text-xs font-semibold uppercase tracking-wide px-2 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+                                                            {t('security.sessionCurrent')}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground flex flex-wrap gap-2">
+                                                    <span>{t('security.sessionSignedIn', { date: formatDateTime(sessionItem.createdAt) })}</span>
+                                                    <span>•</span>
+                                                    <span>{t('security.sessionLastActive', { date: formatDateTime(sessionItem.lastActiveAt) })}</span>
+                                                    <span>•</span>
+                                                    <span>{t('security.sessionIp', { ip: ipLabel })}</span>
+                                                </div>
+                                            </div>
+                                            <Button
+                                                variant={isCurrent ? 'secondary' : 'ghost'}
+                                                icon={isCurrent ? LogOut : Trash2}
+                                                isLoading={revokingSessionId === sessionItem.id}
+                                                onClick={() => handleRevokeSession(sessionItem.id, isCurrent)}
+                                            >
+                                                {isCurrent ? t('security.sessionSignOut') : t('security.sessionRevoke')}
+                                            </Button>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                    )}
+                </div>
             </Card>
 
             {/* Preferences Section */}
@@ -603,12 +819,34 @@ export default function SettingsPage() {
                         <p className="text-sm text-muted-foreground max-w-md">
                             {t('dangerZone.deleteWarning')}
                         </p>
+                        {deleteError && (
+                            <p className="text-sm text-red-400 mt-2">{deleteError}</p>
+                        )}
                     </div>
-                    <Button variant="destructive" icon={Trash2}>
+                    <Button
+                        variant="destructive"
+                        icon={Trash2}
+                        onClick={() => {
+                            setDeleteError('');
+                            setShowDeleteModal(true);
+                        }}
+                    >
                         {t('dangerZone.deleteAccount')}
                     </Button>
                 </div>
             </Card>
+
+            <ConfirmModal
+                isOpen={showDeleteModal}
+                onClose={() => setShowDeleteModal(false)}
+                onConfirm={handleDeleteAccount}
+                title={t('dangerZone.deleteConfirmTitle')}
+                message={t('dangerZone.deleteConfirmBody')}
+                confirmText={t('dangerZone.deleteConfirm')}
+                cancelText={t('dangerZone.deleteCancel')}
+                variant="danger"
+                isLoading={deleteLoading}
+            />
         </div>
     );
 }

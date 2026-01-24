@@ -13,6 +13,8 @@ declare module 'next-auth' {
             credits: number;
             isUnlimited: boolean;
             isAdmin?: boolean;
+            hasPassword?: boolean;
+            sessionId?: string;
         };
     }
 
@@ -25,6 +27,8 @@ declare module 'next-auth' {
         credits?: number;
         isUnlimited?: boolean;
         isAdmin?: boolean;
+        hasPassword?: boolean;
+        sessionId?: string;
     }
 }
 
@@ -35,5 +39,7 @@ declare module 'next-auth/jwt' {
         credits: number;
         isUnlimited: boolean;
         isAdmin?: boolean;
+        hasPassword?: boolean;
+        sessionId?: string;
     }
 }
