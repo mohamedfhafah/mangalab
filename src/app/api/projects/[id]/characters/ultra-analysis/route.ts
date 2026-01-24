@@ -284,7 +284,7 @@ Return JSON with merged, deduplicated characters:
 
         if (!user.isUnlimited) {
             const deduction = await prisma.user.updateMany({
-                where: { id: session.user.id, credits: { gte: ULTRA_ANALYSIS_COST } },
+                where: { id: userId, credits: { gte: ULTRA_ANALYSIS_COST } },
                 data: { credits: { decrement: ULTRA_ANALYSIS_COST } },
             });
 

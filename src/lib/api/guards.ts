@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import type { Session } from 'next-auth';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Project } from '@prisma/client';
 
 type GuardResponse = { response: NextResponse };
 
@@ -38,7 +38,7 @@ type ProjectPayload<T extends ProjectQuery | undefined> =
         ? Prisma.ProjectGetPayload<{ select: T['select'] }>
         : T extends { include: Prisma.ProjectInclude }
             ? Prisma.ProjectGetPayload<{ include: T['include'] }>
-            : Prisma.Project;
+            : Project;
 
 type RequireProjectOptions = {
     onNotFound?: () => NextResponse;

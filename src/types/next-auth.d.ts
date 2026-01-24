@@ -12,6 +12,7 @@ declare module 'next-auth' {
             plan: Plan;
             credits: number;
             isUnlimited: boolean;
+            isAdmin?: boolean;
         };
     }
 
@@ -23,6 +24,7 @@ declare module 'next-auth' {
         plan?: Plan;
         credits?: number;
         isUnlimited?: boolean;
+        isAdmin?: boolean;
     }
 }
 
@@ -32,5 +34,6 @@ declare module 'next-auth/jwt' {
         plan: Plan;
         credits: number;
         isUnlimited: boolean;
+        isAdmin?: boolean;
     }
 }
