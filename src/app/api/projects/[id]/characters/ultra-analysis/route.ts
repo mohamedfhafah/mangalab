@@ -72,7 +72,7 @@ export async function POST(
                 where: { id: projectId, userId: session.user.id },
                 include: {
                     pages: { take: 5, orderBy: { pageNumber: 'asc' } },
-                    references: true,
+                    references: { include: { extractedCharacters: true } },
                 },
             });
 
@@ -151,6 +151,21 @@ Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "ou
         if (project?.references?.length) {
             sourcesUsed.push('references');
             for (const ref of project.references) {
+                if (ref.extractedCharacters?.length) {
+                    allCharacters.push(...ref.extractedCharacters.map(character => ({
+                        name: character.name,
+                        description: character.description ?? undefined,
+                        hairColor: character.hairColor,
+                        eyeColor: character.eyeColor,
+                        skinTone: character.skinTone,
+                        outfits: character.outfits,
+                        features: character.features ?? undefined,
+                        referenceImageUrl: character.referenceImageUrl ?? undefined,
+                        sources: character.sources ?? undefined,
+                    })));
+                    continue;
+                }
+
                 if (ref.extractedData) {
                     const extracted = ref.extractedData as { characters?: unknown[] };
                     if (extracted.characters) {

@@ -320,7 +320,11 @@ export async function POST(
                 try {
                     const referenceSources = await prisma.projectReference.findMany({
                         where: { projectId },
-                        select: { imageUrl: true, extractedData: true },
+                        select: {
+                            imageUrl: true,
+                            extractedData: true,
+                            extractedCharacters: { select: { name: true } },
+                        },
                     });
                     referenceFallbackMap = buildReferenceFallbackMap(referenceSources);
                 } catch (err) {

@@ -158,11 +158,27 @@ Be precise with hex color codes by analyzing the actual pixel colors.`;
 
             const reference = await prisma.projectReference.create({
                 data: {
-                    projectId,
+                    project: { connect: { id: projectId } },
                     imageUrl,
                     label,
-                    extractedData: extractedData
-                        ? (extractedData as Prisma.InputJsonValue)
+                    extractedCharacters: extractedData?.characters?.length
+                        ? {
+                            createMany: {
+                                data: extractedData.characters.map(character => ({
+                                    name: character.name,
+                                    description: character.description ?? null,
+                                    hairColor: character.hairColor,
+                                    eyeColor: character.eyeColor,
+                                    skinTone: character.skinTone,
+                                    outfits: character.outfits as Prisma.InputJsonValue,
+                                    features: character.features ?? null,
+                                    referenceImageUrl: character.referenceImageUrl ?? null,
+                                    ...(character.sources
+                                        ? { sources: character.sources as Prisma.InputJsonValue }
+                                        : {}),
+                                })),
+                            },
+                        }
                         : undefined,
                 },
             });

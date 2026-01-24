@@ -211,7 +211,11 @@ const runProcessingJob = async (jobId: string, userId: string) => {
         try {
             const referenceSources = await prisma.projectReference.findMany({
                 where: { projectId: job.projectId },
-                select: { imageUrl: true, extractedData: true },
+                select: {
+                    imageUrl: true,
+                    extractedData: true,
+                    extractedCharacters: { select: { name: true } },
+                },
             });
             referenceFallbackMap = buildReferenceFallbackMap(referenceSources);
         } catch (err) {

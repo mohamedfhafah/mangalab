@@ -351,8 +351,31 @@ model ProjectReference {
   
   // Relations
   project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  extractedCharacters ProjectReferenceCharacter[]
   
   @@index([projectId])
+}
+
+model ProjectReferenceCharacter {
+  id          String   @id @default(cuid())
+  referenceId String
+
+  name        String
+  description String?
+  hairColor   String
+  eyeColor    String
+  skinTone    String
+  outfits     Json
+  features    String?
+  referenceImageUrl String?
+  sources     Json?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reference   ProjectReference @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+
+  @@index([referenceId])
 }
 
 // ============ SECURITY & ABUSE PREVENTION ============

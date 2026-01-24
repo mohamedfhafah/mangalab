@@ -31,7 +31,12 @@ export type { DetectionResult, SceneContext } from './character-detection/types'
 export const DETECTION_CONFIDENCE_THRESHOLD = 0.5;
 
 export type ReferenceImageCache = Map<string, { base64: string; mimeType: string } | null>;
-export type ReferenceFallbackSource = { imageUrl: string; extractedData?: unknown | null };
+export type ReferenceFallbackCharacter = { name?: string | null };
+export type ReferenceFallbackSource = {
+    imageUrl: string;
+    extractedCharacters?: ReferenceFallbackCharacter[] | null;
+    extractedData?: unknown | null;
+};
 
 function normalizeCharacterName(name: string): string {
     return name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -191,10 +196,8 @@ export function buildReferenceFallbackMap(references: ReferenceFallbackSource[])
 
     for (const reference of references) {
         if (!reference?.imageUrl) continue;
-        const extracted = reference.extractedData;
-        if (!extracted || typeof extracted !== 'object') continue;
-        const characters = (extracted as { characters?: Array<{ name?: string | null }> }).characters;
-        if (!Array.isArray(characters)) continue;
+        const characters = getReferenceCharacters(reference);
+        if (!characters.length) continue;
 
         for (const character of characters) {
             if (!character?.name) continue;
@@ -205,6 +208,18 @@ export function buildReferenceFallbackMap(references: ReferenceFallbackSource[])
     }
 
     return map;
+}
+
+function getReferenceCharacters(reference: ReferenceFallbackSource): ReferenceFallbackCharacter[] {
+    if (Array.isArray(reference.extractedCharacters) && reference.extractedCharacters.length > 0) {
+        return reference.extractedCharacters;
+    }
+
+    const extracted = reference.extractedData;
+    if (!extracted || typeof extracted !== 'object') return [];
+    const characters = (extracted as { characters?: ReferenceFallbackCharacter[] }).characters;
+    if (!Array.isArray(characters)) return [];
+    return characters;
 }
 
 export function applyReferenceFallbacks(
