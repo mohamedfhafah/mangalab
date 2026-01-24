@@ -11,6 +11,7 @@ import {
     Languages, Image as ImageIcon, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type UserPreferences } from '@/lib/preferences';
 
 const LANGUAGES = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
@@ -26,6 +27,8 @@ const TRANSLATION_LANGUAGES = [
     { code: 'KR', label: '한국어', flag: '🇰🇷' },
     { code: 'ZH', label: '中文', flag: '🇨🇳' },
 ];
+
+const LOCALE_COOKIE_NAME = 'mangalab_locale';
 
 const RESOLUTIONS = [
     { code: 'SD', label: 'SD (1x)', desc: 'Fast' },
@@ -147,27 +150,21 @@ export default function SettingsPage() {
     const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
     // User Preferences (localStorage)
-    const [preferences, setPreferences] = useState({
-        language: 'en',
-        defaultTranslation: 'EN',
-        defaultResolution: 'HD',
-        autoColorize: true,
-        notificationSound: true,
-        compactView: false,
-    });
+    const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
 
     useEffect(() => {
         setMounted(true);
         // Load preferences from localStorage
         if (typeof window !== 'undefined') {
-            setPreferences({
-                language: localStorage.getItem('mangalab_language') || 'en',
-                defaultTranslation: localStorage.getItem('mangalab_defaultTranslation') || 'EN',
-                defaultResolution: localStorage.getItem('mangalab_defaultResolution') || 'HD',
-                autoColorize: localStorage.getItem('mangalab_autoColorize') !== 'false',
-                notificationSound: localStorage.getItem('mangalab_notificationSound') !== 'false',
-                compactView: localStorage.getItem('mangalab_compactView') === 'true',
-            });
+            const stored = readPreferences(localStorage);
+            const cookieLocale = document.cookie
+                .split('; ')
+                .find(row => row.startsWith(`${LOCALE_COOKIE_NAME}=`))
+                ?.split('=')[1];
+            const hasCookieLocale = cookieLocale && LANGUAGES.some(lang => lang.code === cookieLocale);
+            const next = hasCookieLocale ? { ...stored, language: cookieLocale } : stored;
+            writePreferences(localStorage, next);
+            setPreferences(next);
         }
     }, []);
 
@@ -186,11 +183,39 @@ export default function SettingsPage() {
         }
     }, [session]);
 
-    const updatePreference = (key: keyof typeof preferences, value: string | boolean) => {
-        setPreferences(prev => ({ ...prev, [key]: value }));
+    const persistPreferences = (next: UserPreferences) => {
+        if (typeof window === 'undefined') return;
+        writePreferences(localStorage, next);
+    };
+
+    const updatePreference = (key: keyof UserPreferences, value: string | boolean) => {
+        setPreferences(prev => {
+            const next = { ...prev, [key]: value };
+            persistPreferences(next);
+            return next;
+        });
+    };
+
+    const applyLocalePreference = (locale: string) => {
         if (typeof window !== 'undefined') {
-            localStorage.setItem(`mangalab_${key}`, String(value));
+            document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; path=/; max-age=${60 * 60 * 24 * 365}`;
         }
+        router.refresh();
+    };
+
+    const handleLanguageChange = (locale: string) => {
+        setPreferences(prev => {
+            const next = { ...prev, language: locale };
+            persistPreferences(next);
+            return next;
+        });
+        applyLocalePreference(locale);
+    };
+
+    const handleResetPreferences = () => {
+        setPreferences(DEFAULT_PREFERENCES);
+        persistPreferences(DEFAULT_PREFERENCES);
+        applyLocalePreference(DEFAULT_PREFERENCES.language);
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -379,15 +404,18 @@ export default function SettingsPage() {
 
             {/* Preferences Section */}
             <Card className="p-6 md:p-8 space-y-6">
-                <div>
+                <div className="flex items-start justify-between gap-4 flex-wrap">
                     <h2 className="text-xl font-bold flex items-center gap-2">
                         <Palette className="text-purple-400" size={20} />
                         {t('preferences.title')}
                     </h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        {t('preferences.subtitle')}
-                    </p>
+                    <Button variant="ghost" size="sm" onClick={handleResetPreferences}>
+                        {t('preferences.reset')}
+                    </Button>
                 </div>
+                <p className="text-sm text-muted-foreground">
+                    {t('preferences.subtitle')}
+                </p>
 
                 <div className="grid gap-6 md:grid-cols-2">
                     {/* Left Column */}
@@ -401,7 +429,7 @@ export default function SettingsPage() {
                             label={t('preferences.interfaceLanguage')}
                             value={preferences.language}
                             options={LANGUAGES}
-                            onChange={(v) => updatePreference('language', v)}
+                            onChange={handleLanguageChange}
                         />
 
                         <SelectOption

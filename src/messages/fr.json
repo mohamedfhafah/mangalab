@@ -379,6 +379,7 @@
         "preferences": {
             "title": "Préférences",
             "desc": "Personnalisez votre expérience",
+            "reset": "Réinitialiser",
             "theme": "Thème",
             "light": "Clair",
             "dark": "Sombre",
