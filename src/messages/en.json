@@ -90,6 +90,69 @@
         },
         "usage": "-{count} credits"
     },
+    "creditsHistory": {
+        "title": "Credit History",
+        "subtitle": "Detailed breakdown of how your credits have been used",
+        "backToDashboard": "Back to Dashboard",
+        "loading": "Loading credit history...",
+        "errorTitle": "Failed to load credit history",
+        "retry": "Try Again",
+        "summary": {
+            "creditsLeft": "Credits Left",
+            "unlimited": "Unlimited",
+            "totalUsed": "Total Used",
+            "pagesProcessed": "Pages Processed",
+            "projects": "Projects"
+        },
+        "monthlyUsage": "Monthly Usage",
+        "monthlyEmpty": "Monthly usage will appear once credits are spent.",
+        "usageByProject": "Usage by Project",
+        "projectsCount": "{count, plural, one {# project} other {# projects}}",
+        "estimateNote": "Per-project usage is estimated from processed pages.",
+        "empty": {
+            "title": "No projects yet",
+            "description": "Start processing manga pages to see your credit usage here",
+            "cta": "Create Project"
+        },
+        "operations": {
+            "colorize": "Colorization",
+            "translate": "Translation",
+            "none": "None",
+            "separator": " + "
+        },
+        "status": {
+            "completed": "Completed",
+            "processing": "Processing",
+            "failed": "Failed",
+            "pending": "Pending",
+            "skipped": "Skipped"
+        },
+        "project": {
+            "creditsUsed": "credits used",
+            "pages": "pages",
+            "details": {
+                "resolution": "Resolution",
+                "creditsPerPage": "Credits/Page",
+                "colorStyle": "Color Style",
+                "targetLanguage": "Target Language",
+                "created": "Created"
+            },
+            "creditPerPageValue": "{count, plural, one {# credit} other {# credits}}",
+            "table": {
+                "page": "Page",
+                "status": "Status",
+                "processed": "Processed",
+                "credits": "Credits"
+            },
+            "pageLabel": "Page {number}",
+            "viewProject": "View Project"
+        },
+        "cta": {
+            "title": "Need More Credits?",
+            "subtitle": "Upgrade your plan or purchase credit packs for more processing power",
+            "button": "View Pricing"
+        }
+    },
     "header": {
         "toggleTheme": "Toggle theme",
         "lightMode": "Light Mode",

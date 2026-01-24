@@ -10,6 +10,7 @@ import {
 import { Button, Card } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { createLogger } from '@/lib/utils/logger';
+import { useLocale, useTranslations } from 'next-intl';
 
 const logger = createLogger('credits-page');
 
@@ -25,7 +26,7 @@ interface ProjectCredits {
     id: string;
     name: string;
     status: string;
-    operations: string;
+    operations: string[];
     resolution: string;
     creditsPerPage: number;
     colorStyle: string;
@@ -70,6 +71,8 @@ const statusColors: Record<string, string> = {
 };
 
 export default function CreditsHistoryPage() {
+    const t = useTranslations('creditsHistory');
+    const locale = useLocale();
     const [data, setData] = useState<CreditsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
@@ -103,13 +106,10 @@ export default function CreditsHistoryPage() {
     };
 
     const formatDate = (dateStr: string) => {
-        return new Date(dateStr).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        });
+        return new Intl.DateTimeFormat(locale, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }).format(new Date(dateStr));
     };
 
     const formatRelativeDate = (dateStr: string) => {
@@ -117,12 +117,45 @@ export default function CreditsHistoryPage() {
         const now = new Date();
         const diffMs = now.getTime() - date.getTime();
         const diffDays = Math.floor(diffMs / 86400000);
+        const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
-        if (diffDays === 0) return 'Today';
-        if (diffDays === 1) return 'Yesterday';
-        if (diffDays < 7) return `${diffDays} days ago`;
-        if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
-        return `${Math.floor(diffDays / 30)} months ago`;
+        if (diffDays < 7) return formatter.format(-diffDays, 'day');
+        if (diffDays < 30) return formatter.format(-Math.floor(diffDays / 7), 'week');
+        return formatter.format(-Math.floor(diffDays / 30), 'month');
+    };
+
+    const formatMonth = (dateStr: string) => {
+        return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' }).format(new Date(dateStr));
+    };
+
+    const formatOperations = (operations: string[]) => {
+        if (operations.length === 0) {
+            return t('operations.none');
+        }
+
+        const labels = operations.map(operation => {
+            if (operation === 'COLORIZE') return t('operations.colorize');
+            if (operation === 'TRANSLATE') return t('operations.translate');
+            return operation;
+        });
+        return labels.join(t('operations.separator'));
+    };
+
+    const formatStatus = (status: string) => {
+        switch (status) {
+            case 'COMPLETED':
+                return t('status.completed');
+            case 'PROCESSING':
+                return t('status.processing');
+            case 'FAILED':
+                return t('status.failed');
+            case 'PENDING':
+                return t('status.pending');
+            case 'SKIPPED':
+                return t('status.skipped');
+            default:
+                return status;
+        }
     };
 
     if (loading) {
@@ -130,7 +163,7 @@ export default function CreditsHistoryPage() {
             <div className="min-h-screen flex items-center justify-center">
                 <div className="flex flex-col items-center gap-4">
                     <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                    <p className="text-muted-foreground">Loading credit history...</p>
+                    <p className="text-muted-foreground">{t('loading')}</p>
                 </div>
             </div>
         );
@@ -141,9 +174,9 @@ export default function CreditsHistoryPage() {
             <div className="min-h-screen flex items-center justify-center">
                 <div className="text-center">
                     <XCircle className="w-12 h-12 mx-auto mb-4 text-red-500" />
-                    <p className="text-foreground font-medium">Failed to load credit history</p>
+                    <p className="text-foreground font-medium">{t('errorTitle')}</p>
                     <Button variant="secondary" className="mt-4" onClick={fetchCreditsHistory}>
-                        Try Again
+                        {t('retry')}
                     </Button>
                 </div>
             </div>
@@ -157,13 +190,13 @@ export default function CreditsHistoryPage() {
                 <div className="mb-8">
                     <Link href="/dashboard" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4">
                         <ArrowLeft size={16} />
-                        Back to Dashboard
+                        {t('backToDashboard')}
                     </Link>
                     <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
-                        Credit History
+                        {t('title')}
                     </h1>
                     <p className="text-muted-foreground">
-                        Detailed breakdown of how your credits have been used
+                        {t('subtitle')}
                     </p>
                 </div>
 
@@ -182,7 +215,9 @@ export default function CreditsHistoryPage() {
                                 <p className="text-2xl font-bold text-foreground">
                                     {data.user.isUnlimited ? '∞' : data.user.credits}
                                 </p>
-                                <p className="text-xs text-muted-foreground">Credits Left</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {data.user.isUnlimited ? t('summary.unlimited') : t('summary.creditsLeft')}
+                                </p>
                             </div>
                         </div>
                     </Card>
@@ -194,7 +229,7 @@ export default function CreditsHistoryPage() {
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-foreground">{data.summary.totalCreditsUsed}</p>
-                                <p className="text-xs text-muted-foreground">Total Used</p>
+                                <p className="text-xs text-muted-foreground">{t('summary.totalUsed')}</p>
                             </div>
                         </div>
                     </Card>
@@ -206,7 +241,7 @@ export default function CreditsHistoryPage() {
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-foreground">{data.summary.totalPagesProcessed}</p>
-                                <p className="text-xs text-muted-foreground">Pages Processed</p>
+                                <p className="text-xs text-muted-foreground">{t('summary.pagesProcessed')}</p>
                             </div>
                         </div>
                     </Card>
@@ -218,18 +253,18 @@ export default function CreditsHistoryPage() {
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-foreground">{data.summary.totalProjects}</p>
-                                <p className="text-xs text-muted-foreground">Projects</p>
+                                <p className="text-xs text-muted-foreground">{t('summary.projects')}</p>
                             </div>
                         </div>
                     </Card>
                 </div>
 
                 {/* Monthly Chart */}
-                {data.monthlyBreakdown.some(m => m.credits > 0) && (
+                {data.monthlyBreakdown.some(m => m.credits > 0) ? (
                     <Card className="p-6 mb-8 bg-card/50 border-border">
                         <div className="flex items-center gap-2 mb-4">
                             <BarChart3 className="w-5 h-5 text-primary" />
-                            <h2 className="font-bold text-foreground">Monthly Usage</h2>
+                            <h2 className="font-bold text-foreground">{t('monthlyUsage')}</h2>
                         </div>
                         <div className="flex items-end gap-2 h-32">
                             {data.monthlyBreakdown.slice().reverse().map((month, i) => {
@@ -249,11 +284,19 @@ export default function CreditsHistoryPage() {
                                                 </span>
                                             )}
                                         </div>
-                                        <span className="text-[10px] text-muted-foreground">{month.month}</span>
+                                        <span className="text-[10px] text-muted-foreground">{formatMonth(month.month)}</span>
                                     </div>
                                 );
                             })}
                         </div>
+                    </Card>
+                ) : (
+                    <Card className="p-6 mb-8 bg-card/50 border-border">
+                        <div className="flex items-center gap-2 mb-2">
+                            <BarChart3 className="w-5 h-5 text-primary" />
+                            <h2 className="font-bold text-foreground">{t('monthlyUsage')}</h2>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{t('monthlyEmpty')}</p>
                     </Card>
                 )}
 
@@ -261,22 +304,27 @@ export default function CreditsHistoryPage() {
                 <div className="mb-4 flex items-center justify-between">
                     <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
                         <CreditCard className="w-5 h-5 text-primary" />
-                        Usage by Project
+                        {t('usageByProject')}
                     </h2>
                     <span className="text-sm text-muted-foreground">
-                        {data.projects.length} projects
+                        {t('projectsCount', { count: data.projects.length })}
                     </span>
                 </div>
+                {data.projects.length > 0 && (
+                    <p className="text-xs text-muted-foreground mb-4">
+                        {t('estimateNote')}
+                    </p>
+                )}
 
                 {data.projects.length === 0 ? (
                     <Card className="p-12 text-center bg-card/50 border-border">
                         <Folder className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
-                        <p className="text-foreground font-medium mb-2">No projects yet</p>
+                        <p className="text-foreground font-medium mb-2">{t('empty.title')}</p>
                         <p className="text-sm text-muted-foreground mb-4">
-                            Start processing manga pages to see your credit usage here
+                            {t('empty.description')}
                         </p>
                         <Link href="/projects/new">
-                            <Button variant="cosmic">Create Project</Button>
+                            <Button variant="cosmic">{t('empty.cta')}</Button>
                         </Link>
                     </Card>
                 ) : (
@@ -309,9 +357,9 @@ export default function CreditsHistoryPage() {
                                             <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
                                                 <span className="flex items-center gap-1">
                                                     <StatusIcon className={cn("w-3 h-3", statusColors[project.status])} />
-                                                    {project.status}
+                                                    {formatStatus(project.status)}
                                                 </span>
-                                                <span>{project.operations}</span>
+                                                <span>{formatOperations(project.operations)}</span>
                                                 <span>{formatRelativeDate(project.updatedAt)}</span>
                                             </div>
                                         </div>
@@ -322,7 +370,7 @@ export default function CreditsHistoryPage() {
                                                     {project.creditsUsed}
                                                 </p>
                                                 <p className="text-[10px] text-muted-foreground uppercase">
-                                                    credits used
+                                                    {t('project.creditsUsed')}
                                                 </p>
                                             </div>
                                             <div className="text-right">
@@ -330,7 +378,7 @@ export default function CreditsHistoryPage() {
                                                     {project.processedPages}/{project.totalPages}
                                                 </p>
                                                 <p className="text-[10px] text-muted-foreground uppercase">
-                                                    pages
+                                                    {t('project.pages')}
                                                 </p>
                                             </div>
                                             {isExpanded ? (
@@ -354,23 +402,25 @@ export default function CreditsHistoryPage() {
                                                     {/* Project Details */}
                                                     <div className="grid grid-cols-2 md:grid-cols-5 gap-4 py-4 text-sm">
                                                         <div>
-                                                            <p className="text-muted-foreground text-xs">Resolution</p>
+                                                            <p className="text-muted-foreground text-xs">{t('project.details.resolution')}</p>
                                                             <p className="font-medium text-foreground">{project.resolution}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-muted-foreground text-xs">Credits/Page</p>
-                                                            <p className="font-medium text-primary">{project.creditsPerPage || 1} credit{(project.creditsPerPage || 1) > 1 ? 's' : ''}</p>
+                                                            <p className="text-muted-foreground text-xs">{t('project.details.creditsPerPage')}</p>
+                                                            <p className="font-medium text-primary">
+                                                                {t('project.creditPerPageValue', { count: project.creditsPerPage || 1 })}
+                                                            </p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-muted-foreground text-xs">Color Style</p>
+                                                            <p className="text-muted-foreground text-xs">{t('project.details.colorStyle')}</p>
                                                             <p className="font-medium text-foreground">{project.colorStyle}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-muted-foreground text-xs">Target Language</p>
+                                                            <p className="text-muted-foreground text-xs">{t('project.details.targetLanguage')}</p>
                                                             <p className="font-medium text-foreground">{project.targetLang.toUpperCase()}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-muted-foreground text-xs">Created</p>
+                                                            <p className="text-muted-foreground text-xs">{t('project.details.created')}</p>
                                                             <p className="font-medium text-foreground">{formatDate(project.createdAt)}</p>
                                                         </div>
                                                     </div>
@@ -380,10 +430,10 @@ export default function CreditsHistoryPage() {
                                                         <table className="w-full text-sm">
                                                             <thead className="bg-muted/50">
                                                                 <tr>
-                                                                    <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase">Page</th>
-                                                                    <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase">Status</th>
-                                                                    <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase">Processed</th>
-                                                                    <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground uppercase">Credits</th>
+                                                                    <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('project.table.page')}</th>
+                                                                    <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('project.table.status')}</th>
+                                                                    <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('project.table.processed')}</th>
+                                                                    <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground uppercase">{t('project.table.credits')}</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-border">
@@ -392,12 +442,12 @@ export default function CreditsHistoryPage() {
                                                                     return (
                                                                         <tr key={page.id} className="hover:bg-muted/30">
                                                                             <td className="px-4 py-2 text-foreground font-medium">
-                                                                                Page {page.pageNumber}
+                                                                                {t('project.pageLabel', { number: page.pageNumber })}
                                                                             </td>
                                                                             <td className="px-4 py-2">
                                                                                 <span className="flex items-center gap-1.5">
                                                                                     <PageStatusIcon className={cn("w-3 h-3", statusColors[page.status])} />
-                                                                                    <span className="text-muted-foreground">{page.status}</span>
+                                                                                    <span className="text-muted-foreground">{formatStatus(page.status)}</span>
                                                                                 </span>
                                                                             </td>
                                                                             <td className="px-4 py-2 text-muted-foreground">
@@ -421,7 +471,7 @@ export default function CreditsHistoryPage() {
                                                     <div className="flex justify-end gap-2 mt-4">
                                                         <Link href={`/projects/${project.id}`}>
                                                             <Button variant="secondary" size="sm">
-                                                                View Project
+                                                                {t('project.viewProject')}
                                                             </Button>
                                                         </Link>
                                                     </div>
@@ -439,14 +489,14 @@ export default function CreditsHistoryPage() {
                 <Card className="mt-8 p-6 bg-gradient-to-r from-primary/10 to-cyan-500/10 border-primary/20">
                     <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                         <div>
-                            <h3 className="font-bold text-foreground mb-1">Need More Credits?</h3>
+                            <h3 className="font-bold text-foreground mb-1">{t('cta.title')}</h3>
                             <p className="text-sm text-muted-foreground">
-                                Upgrade your plan or purchase credit packs for more processing power
+                                {t('cta.subtitle')}
                             </p>
                         </div>
                         <Link href="/pricing">
                             <Button variant="cosmic">
-                                View Pricing
+                                {t('cta.button')}
                             </Button>
                         </Link>
                     </div>
