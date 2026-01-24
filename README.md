@@ -69,6 +69,10 @@ RECAPTCHA_SECRET_KEY=""
 RESEND_API_KEY=""
 EMAIL_FROM="MangaLab <noreply@yourdomain.com>"
 REQUIRE_EMAIL_VERIFICATION="false"
+
+# Download safeguards (optional)
+MAX_DOWNLOAD_PAGES="500"
+MAX_PDF_PAGES="200"
 ```
 
 ### 3. Database Setup

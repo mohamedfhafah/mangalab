@@ -106,6 +106,17 @@ describe('storage', () => {
         expect(Buffer.from(base64, 'base64').toString()).toBe('hello');
     });
 
+    it('reads local uploads as buffer', async () => {
+        const { getFileBuffer } = await loadStorage();
+        const folder = path.join(localUploadRoot, 'user-1', 'buffer');
+        await mkdir(folder, { recursive: true });
+        const filePath = path.join(folder, 'sample.txt');
+        await writeFile(filePath, 'buffer-data');
+
+        const buffer = await getFileBuffer('/uploads/user-1/buffer/sample.txt');
+        expect(buffer.toString()).toBe('buffer-data');
+    });
+
     it('reads remote uploads as base64', async () => {
         const { getFileAsBase64 } = await loadStorage();
         const buf = Buffer.from('remote');
@@ -118,6 +129,20 @@ describe('storage', () => {
 
         const base64 = await getFileAsBase64('https://example.com/file.png');
         expect(Buffer.from(base64, 'base64').toString()).toBe('remote');
+    });
+
+    it('reads remote uploads as buffer', async () => {
+        const { getFileBuffer } = await loadStorage();
+        const buf = Buffer.from('remote-buffer');
+        const arrayBuffer = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            arrayBuffer: vi.fn().mockResolvedValue(arrayBuffer),
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const buffer = await getFileBuffer('https://example.com/file.png');
+        expect(buffer.toString()).toBe('remote-buffer');
     });
 
     it('throws when remote fetch fails', async () => {

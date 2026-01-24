@@ -284,6 +284,25 @@ export async function getFileAsBase64(url: string): Promise<string> {
 }
 
 /**
+ * Get file content as Buffer
+ */
+export async function getFileBuffer(url: string): Promise<Buffer> {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Failed to fetch file: ${url}`);
+        const arrayBuffer = await response.arrayBuffer();
+        return Buffer.from(arrayBuffer);
+    }
+
+    if (url.startsWith(UPLOADS_URL_PREFIX)) {
+        const filepath = toLocalUploadPathFromUrl(url);
+        return readFile(filepath);
+    }
+
+    throw new Error(`Unsupported file URL format: ${url}`);
+}
+
+/**
  * Format file size for display
  */
 function formatFileSize(bytes: number): string {

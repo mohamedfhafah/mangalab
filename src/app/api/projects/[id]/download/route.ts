@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readFile } from 'fs/promises';
-import path from 'path';
 import archiver from 'archiver';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { PassThrough } from 'stream';
+import { PassThrough, Readable } from 'stream';
 import { createLogger } from '@/lib/utils/logger';
 import { requireProject, requireSession } from '@/lib/api/guards';
+import { getFileBuffer } from '@/lib/storage';
 
 const logger = createLogger('project-download');
+
+const normalizeLimit = (value: number, fallback: number): number =>
+    Number.isFinite(value) && value > 0 ? value : fallback;
+
+const MAX_DOWNLOAD_PAGES = normalizeLimit(Number(process.env.MAX_DOWNLOAD_PAGES), 500);
+const MAX_PDF_PAGES = normalizeLimit(Number(process.env.MAX_PDF_PAGES), 200);
 
 // GET /api/projects/[id]/download - Download project pages as ZIP or PDF
 export async function GET(
@@ -54,15 +59,7 @@ export async function GET(
         const getImageBuffer = async (url: string | null): Promise<Buffer | null> => {
             if (!url) return null;
             try {
-                if (url.startsWith('/uploads/')) {
-                    const filePath = path.join(process.cwd(), 'public', url);
-                    return await readFile(filePath);
-                } else if (url.startsWith('http')) {
-                    const response = await fetch(url);
-                    if (response.ok) {
-                        return Buffer.from(await response.arrayBuffer());
-                    }
-                }
+                return await getFileBuffer(url);
             } catch (error) {
                 logger.warn(`Failed to load image ${url}`, error);
             }
@@ -73,8 +70,22 @@ export async function GET(
             return new NextResponse('No completed pages available', { status: 400 });
         }
 
+        if (project.pages.length > MAX_DOWNLOAD_PAGES) {
+            return new NextResponse(
+                `Too many pages (${project.pages.length}). Please narrow the scope or download smaller batches.`,
+                { status: 413 }
+            );
+        }
+
         // PDF Generation
         if (output === 'pdf') {
+            if (project.pages.length > MAX_PDF_PAGES) {
+                return new NextResponse(
+                    `PDF export is limited to ${MAX_PDF_PAGES} pages. Use ZIP export or narrow the scope.`,
+                    { status: 413 }
+                );
+            }
+
             const doc = await PDFDocument.create();
             let pageAdded = false;
 
@@ -112,96 +123,96 @@ export async function GET(
             const pdfBytes = await doc.save();
             const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}${scope === 'completed' ? '_completed' : ''}.pdf`;
 
-             
-            return new NextResponse(pdfBytes as unknown as BodyInit, {
+            const pdfStream = Readable.toWeb(Readable.from(pdfBytes));
+
+            return new NextResponse(pdfStream as unknown as BodyInit, {
                 headers: {
                     'Content-Type': 'application/pdf',
                     'Content-Disposition': `attachment; filename="${filename}"`,
-                    'Content-Length': pdfBytes.length.toString(),
                 },
             });
         }
 
         // ZIP Generation with DEFLATE compression
-        const chunks: Buffer[] = [];
         const passthrough = new PassThrough();
-
-        // Collect data from stream
-        passthrough.on('data', (chunk) => chunks.push(chunk));
 
         const archive = archiver('zip', {
             zlib: { level: 6 }, // Compression level 0-9 (6 is a good balance)
         });
 
-        archive.pipe(passthrough);
-
-        // Add files to archive with compression
-        for (const page of project.pages) {
-            const urls: { name: string; url: string | null }[] = [];
-
-            if (type === 'all' || type === 'original') {
-                urls.push({ name: `original-${page.pageNumber.toString().padStart(4, '0')}`, url: page.originalUrl });
-            }
-            if (type === 'all' || type === 'colorized') {
-                urls.push({ name: `colorized-${page.pageNumber.toString().padStart(4, '0')}`, url: page.colorizedUrl });
-            }
-            if (type === 'all' || type === 'translated') {
-                urls.push({ name: `translated-${page.pageNumber.toString().padStart(4, '0')}`, url: page.translatedUrl });
-            }
-            if (type === 'all' || type === 'combined') {
-                urls.push({ name: `combined-${page.pageNumber.toString().padStart(4, '0')}`, url: page.combinedUrl });
-            }
-
-            for (const { name, url } of urls) {
-                if (!url) continue;
-
-                const buffer = await getImageBuffer(url);
-                if (buffer) {
-                    // Optimize image before adding (convert to optimized PNG)
-                    const ext = url.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-                    let optimizedBuffer: Buffer;
-
-                    try {
-                        if (ext === 'png') {
-                            // Compress PNG with optimization
-                            optimizedBuffer = await sharp(buffer)
-                                .png({ compressionLevel: 9, effort: 10 })
-                                .toBuffer();
-                        } else {
-                            // Convert to optimized JPEG
-                            optimizedBuffer = await sharp(buffer)
-                                .jpeg({ quality: 85, mozjpeg: true })
-                                .toBuffer();
-                        }
-                    } catch {
-                        optimizedBuffer = buffer; // Fallback to original
-                    }
-
-                    archive.append(optimizedBuffer, { name: `${name}.${ext}` });
-                }
-            }
-        }
-
-        // Finalize the archive
-        await archive.finalize();
-
-        // Wait for stream to finish
-        await new Promise((resolve, reject) => {
-            passthrough.on('end', resolve);
-            passthrough.on('error', reject);
+        archive.on('error', (error) => {
+            logger.error('Archive error', error);
+            passthrough.destroy(error);
         });
 
-        const zipBuffer = Buffer.concat(chunks);
+        archive.pipe(passthrough);
+
         const filename = `${project.name.replace(/[^a-zA-Z0-9]/g, '_')}_${type}${scope === 'completed' ? '_completed' : ''}.zip`;
 
-        logger.info(`ZIP created: ${(zipBuffer.length / 1024 / 1024).toFixed(2)} MB`);
+        const runArchive = async () => {
+            try {
+                // Add files to archive with compression
+                for (const page of project.pages) {
+                    const urls: { name: string; url: string | null }[] = [];
 
-         
-        return new NextResponse(zipBuffer as unknown as BodyInit, {
+                    if (type === 'all' || type === 'original') {
+                        urls.push({ name: `original-${page.pageNumber.toString().padStart(4, '0')}`, url: page.originalUrl });
+                    }
+                    if (type === 'all' || type === 'colorized') {
+                        urls.push({ name: `colorized-${page.pageNumber.toString().padStart(4, '0')}`, url: page.colorizedUrl });
+                    }
+                    if (type === 'all' || type === 'translated') {
+                        urls.push({ name: `translated-${page.pageNumber.toString().padStart(4, '0')}`, url: page.translatedUrl });
+                    }
+                    if (type === 'all' || type === 'combined') {
+                        urls.push({ name: `combined-${page.pageNumber.toString().padStart(4, '0')}`, url: page.combinedUrl });
+                    }
+
+                    for (const { name, url } of urls) {
+                        if (!url) continue;
+
+                        const buffer = await getImageBuffer(url);
+                        if (buffer) {
+                            // Optimize image before adding (convert to optimized PNG)
+                            const ext = url.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+                            let optimizedBuffer: Buffer;
+
+                            try {
+                                if (ext === 'png') {
+                                    // Compress PNG with optimization
+                                    optimizedBuffer = await sharp(buffer)
+                                        .png({ compressionLevel: 9, effort: 10 })
+                                        .toBuffer();
+                                } else {
+                                    // Convert to optimized JPEG
+                                    optimizedBuffer = await sharp(buffer)
+                                        .jpeg({ quality: 85, mozjpeg: true })
+                                        .toBuffer();
+                                }
+                            } catch {
+                                optimizedBuffer = buffer; // Fallback to original
+                            }
+
+                            archive.append(optimizedBuffer, { name: `${name}.${ext}` });
+                        }
+                    }
+                }
+
+                await archive.finalize();
+            } catch (error) {
+                logger.error('ZIP generation failed', error);
+                passthrough.destroy(error as Error);
+            }
+        };
+
+        void runArchive();
+
+        const zipStream = Readable.toWeb(passthrough);
+
+        return new NextResponse(zipStream as unknown as BodyInit, {
             headers: {
                 'Content-Type': 'application/zip',
                 'Content-Disposition': `attachment; filename="${filename}"`,
-                'Content-Length': zipBuffer.length.toString(),
             },
         });
 
