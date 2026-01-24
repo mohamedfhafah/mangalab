@@ -10,7 +10,7 @@ import { useTheme } from 'next-themes';
 import {
     User, Mail, CreditCard, Moon, Sun, Trash2, ShieldAlert, Check, AlertTriangle, Save,
     Languages, Image as ImageIcon, Palette, Bell, LayoutGrid, Zap, Lock, Eye, EyeOff, Activity,
-    Monitor, LogOut, RefreshCcw
+    Monitor, LogOut, RefreshCcw, BarChart3, ExternalLink, Info
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type UserPreferences } from '@/lib/preferences';
@@ -46,6 +46,16 @@ type SecurityInfo = {
     currentSessionId: string | null;
     sessions: SecuritySession[];
 };
+
+type BillingSummary = {
+    stripeCustomerId: string | null;
+};
+
+type CreditsUsageSummary = {
+    days: number;
+    totalUsed: number;
+};
+
 function ToggleSwitch({ checked, onChange, label, description }: {
     checked: boolean;
     onChange: (v: boolean) => void;
@@ -173,6 +183,12 @@ export default function SettingsPage() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [deleteError, setDeleteError] = useState('');
+    const [billingInfo, setBillingInfo] = useState<BillingSummary | null>(null);
+    const [billingLoading, setBillingLoading] = useState(false);
+    const [portalLoading, setPortalLoading] = useState(false);
+    const [portalError, setPortalError] = useState('');
+    const [usageSummary, setUsageSummary] = useState<CreditsUsageSummary | null>(null);
+    const [usageLoading, setUsageLoading] = useState(false);
 
     // User Preferences (localStorage)
     const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
@@ -293,6 +309,61 @@ export default function SettingsPage() {
             setSecurityLoading(false);
         }
     }, [t]);
+
+    useEffect(() => {
+        if (status !== 'authenticated') return;
+        let cancelled = false;
+
+        const fetchBilling = async () => {
+            setBillingLoading(true);
+            try {
+                const response = await fetch('/api/user/billing', { cache: 'no-store' });
+                if (!response.ok) {
+                    if (!cancelled) setBillingInfo(null);
+                    return;
+                }
+                const data = await response.json();
+                if (!cancelled) {
+                    setBillingInfo({ stripeCustomerId: data.stripeCustomerId ?? null });
+                }
+            } catch (error) {
+                console.error('Failed to load billing info', error);
+                if (!cancelled) setBillingInfo(null);
+            } finally {
+                if (!cancelled) setBillingLoading(false);
+            }
+        };
+
+        const fetchUsage = async () => {
+            setUsageLoading(true);
+            try {
+                const response = await fetch('/api/user/credits/usage?days=30', { cache: 'no-store' });
+                if (!response.ok) {
+                    if (!cancelled) setUsageSummary(null);
+                    return;
+                }
+                const data = await response.json();
+                if (!cancelled) {
+                    setUsageSummary({
+                        days: data.days ?? 30,
+                        totalUsed: data.totalUsed ?? 0,
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load credit usage', error);
+                if (!cancelled) setUsageSummary(null);
+            } finally {
+                if (!cancelled) setUsageLoading(false);
+            }
+        };
+
+        fetchBilling();
+        fetchUsage();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [status]);
 
     const handleRevokeSession = useCallback(async (sessionId: string, isCurrent: boolean) => {
         setRevokingSessionId(sessionId);
@@ -417,7 +488,35 @@ export default function SettingsPage() {
         }
     };
 
+    const openBillingPortal = async () => {
+        setPortalError('');
+        setPortalLoading(true);
+
+        try {
+            const response = await fetch('/api/billing/portal', { method: 'POST' });
+            const data = await response.json();
+            if (data.url) {
+                window.location.href = data.url;
+                return;
+            }
+            setPortalError(data.error || t('subscription.portalError'));
+        } catch (error) {
+            console.error('Failed to open billing portal', error);
+            setPortalError(t('subscription.portalError'));
+        } finally {
+            setPortalLoading(false);
+        }
+    };
+
     if (!mounted) return null;
+
+    const creditTooltip = session?.user?.isUnlimited
+        ? t('subscription.unlimitedTooltip')
+        : t('subscription.creditRulesTooltip');
+    const usageLabel = usageLoading
+        ? t('subscription.usageLoading')
+        : t('subscription.creditsUsedLast30', { count: usageSummary?.totalUsed ?? 0 });
+    const canOpenPortal = Boolean(billingInfo?.stripeCustomerId);
 
     return (
         <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
@@ -720,27 +819,82 @@ export default function SettingsPage() {
                     </p>
                 </div>
 
-                <div className="bg-card/50 border border-border rounded-xl p-6 flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="space-y-2 text-center md:text-left">
-                        <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">{t('subscription.currentPlan')}</div>
-                        <div key={session?.user?.plan} className={cn(
-                            "text-2xl font-bold font-display inline-block px-3 py-1 rounded-lg",
-                            session?.user?.plan === 'PRO_PLUS' ? "bg-gradient-to-r from-yellow-400/20 to-orange-500/20 text-yellow-300 border border-yellow-500/30" :
-                                session?.user?.plan === 'PRO' ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" :
-                                    "bg-muted/70 text-muted-foreground border border-border"
-                        )}>
-                            {session?.user?.plan?.replace('_', ' ') || t('subscription.free')}
+                <div className="bg-card/50 border border-border rounded-xl p-6 space-y-4">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="space-y-2 text-center md:text-left">
+                            <div className="text-sm text-muted-foreground uppercase tracking-wider font-bold">{t('subscription.currentPlan')}</div>
+                            <div key={session?.user?.plan} className={cn(
+                                "text-2xl font-bold font-display inline-block px-3 py-1 rounded-lg",
+                                session?.user?.plan === 'PRO_PLUS' ? "bg-gradient-to-r from-yellow-400/20 to-orange-500/20 text-yellow-300 border border-yellow-500/30" :
+                                    session?.user?.plan === 'PRO' ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" :
+                                        "bg-muted/70 text-muted-foreground border border-border"
+                            )}>
+                                {session?.user?.plan?.replace('_', ' ') || t('subscription.free')}
+                            </div>
+                            <div className="text-sm text-muted-foreground flex items-center justify-center md:justify-start gap-2">
+                                <Zap size={14} className="text-yellow-400" />
+                                <span>
+                                    {session?.user?.isUnlimited
+                                        ? t('subscription.unlimited')
+                                        : t('subscription.creditsRemaining', { count: session?.user?.credits ?? 0 })}
+                                </span>
+                                <button
+                                    type="button"
+                                    title={creditTooltip}
+                                    aria-label={creditTooltip}
+                                    className="text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                    <Info size={14} />
+                                </button>
+                            </div>
+                            <div className="text-xs text-muted-foreground flex items-center justify-center md:justify-start gap-2">
+                                <BarChart3 size={14} className="text-emerald-400" />
+                                <span>{usageLabel}</span>
+                            </div>
                         </div>
-                        <div className="text-sm text-muted-foreground flex items-center justify-center md:justify-start gap-2">
-                            <Zap size={14} className="text-yellow-400" />
-                            {session?.user?.isUnlimited
-                                ? t('subscription.unlimited')
-                                : t('subscription.creditsRemaining', { count: session?.user?.credits ?? 0 })}
+                        <div className="flex w-full flex-col sm:flex-row md:w-auto items-center gap-2">
+                            {canOpenPortal ? (
+                                <Button
+                                    variant="secondary"
+                                    onClick={openBillingPortal}
+                                    isLoading={portalLoading}
+                                    className="w-full sm:w-auto"
+                                >
+                                    {t('subscription.manageBilling')}
+                                    <ExternalLink size={14} className="ml-2" />
+                                </Button>
+                            ) : null}
+                            <Button
+                                variant="secondary"
+                                onClick={() => router.push('/pricing')}
+                                className="w-full sm:w-auto"
+                            >
+                                {t('subscription.upgradePlan')}
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                onClick={() => router.push('/pricing')}
+                                className="w-full sm:w-auto"
+                            >
+                                {t('subscription.comparePlans')}
+                            </Button>
                         </div>
                     </div>
-                    <Button variant="secondary" onClick={() => router.push('/pricing')}>
-                        {t('subscription.upgradePlan')}
-                    </Button>
+                    {canOpenPortal ? (
+                        <div className="text-xs text-muted-foreground flex items-center justify-center md:justify-start gap-2">
+                            <CreditCard size={14} />
+                            {t('subscription.billingPortalHint')}
+                        </div>
+                    ) : !billingLoading ? (
+                        <div className="text-xs text-muted-foreground text-center md:text-left">
+                            {t('subscription.billingUnavailable')}
+                        </div>
+                    ) : null}
+                    {portalError ? (
+                        <div className="text-xs text-red-400 text-center md:text-left">
+                            {portalError}
+                        </div>
+                    ) : null}
                 </div>
             </Card>
 
