@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
 import { getTextGenAI, getVisionGenAI } from '@/lib/ai/gemini';
 import { withRateLimit } from '@/lib/security/rate-limit';
@@ -23,6 +24,13 @@ const MergeSchema = z.object({
 });
 type MergeCharacter = NonNullable<z.infer<typeof MergeSchema>['characters']>[number];
 type MergeEntry = { raw: MergeCharacter; normalized: NormalizedCharacterProfile | null; confidence?: number };
+
+type ProjectWithReferences = Prisma.ProjectGetPayload<{
+    include: {
+        pages: { take: 5; orderBy: { pageNumber: 'asc' } };
+        references: { include: { extractedCharacters: true } };
+    };
+}>;
 
 // Ultra Analysis costs 100 credits ($1.00)
 const ULTRA_ANALYSIS_COST = 100;
@@ -66,7 +74,7 @@ export async function POST(
         }
 
         // For temp projects, skip project lookup
-        let project = null;
+        let project: ProjectWithReferences | null = null;
         if (!isTemp) {
             project = await prisma.project.findFirst({
                 where: { id: projectId, userId: session.user.id },
@@ -148,21 +156,23 @@ Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "ou
         }
 
         // Step 3: Analyze reference images (only for real projects)
-        if (project?.references?.length) {
+        if (project && project.references.length > 0) {
             sourcesUsed.push('references');
             for (const ref of project.references) {
-                if (ref.extractedCharacters?.length) {
-                    allCharacters.push(...ref.extractedCharacters.map(character => ({
-                        name: character.name,
-                        description: character.description ?? undefined,
-                        hairColor: character.hairColor,
-                        eyeColor: character.eyeColor,
-                        skinTone: character.skinTone,
-                        outfits: character.outfits,
-                        features: character.features ?? undefined,
-                        referenceImageUrl: character.referenceImageUrl ?? undefined,
-                        sources: character.sources ?? undefined,
-                    })));
+                if (ref.extractedCharacters.length > 0) {
+                    for (const character of ref.extractedCharacters) {
+                        allCharacters.push({
+                            name: character.name,
+                            description: character.description ?? undefined,
+                            hairColor: character.hairColor,
+                            eyeColor: character.eyeColor,
+                            skinTone: character.skinTone,
+                            outfits: character.outfits,
+                            features: character.features ?? undefined,
+                            referenceImageUrl: character.referenceImageUrl ?? undefined,
+                            sources: character.sources ?? undefined,
+                        });
+                    }
                     continue;
                 }
 
@@ -176,7 +186,7 @@ Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "ou
         }
 
         // Step 4: Analyze sample pages (only for real projects)
-        if (project?.pages?.length) {
+        if (project && project.pages.length > 0) {
             sourcesUsed.push('pages');
             for (const page of project.pages.slice(0, 3)) {
                 try {
