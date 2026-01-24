@@ -56,6 +56,19 @@ export async function POST(request: NextRequest) {
 
         const { name, email, password, age, gender, captchaToken } = result.data;
 
+        const captchaRequired = Boolean(process.env.RECAPTCHA_SECRET_KEY);
+        if (captchaRequired && !captchaToken) {
+            await logSecurityEvent({
+                type: 'CAPTCHA_REQUIRED',
+                ipAddress: ip,
+                reason: 'Missing CAPTCHA token during registration',
+            });
+            return NextResponse.json(
+                { error: 'CAPTCHA verification required' },
+                { status: 400 }
+            );
+        }
+
         // Block disposable/temp emails
         const emailValidation = validateEmail(email);
         if (!emailValidation.valid) {
