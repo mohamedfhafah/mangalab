@@ -8,6 +8,7 @@ import GitHub from 'next-auth/providers/github';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db/prisma';
 import { authConfig } from './config';
+import { checkRateLimit, getClientIp, logSecurityEvent } from '@/lib/security';
 
 // Password validation regex
 // At least 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char
@@ -52,6 +53,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
                 const email = credentials.email as string;
                 const password = credentials.password as string;
+
+                const ip = await getClientIp();
+                const rateLimit = await checkRateLimit(`login:${ip}`, 'login');
+                if (!rateLimit.allowed) {
+                    await logSecurityEvent({
+                        type: 'RATE_LIMIT_EXCEEDED',
+                        ipAddress: ip,
+                        reason: 'Login rate limit exceeded',
+                    });
+                    throw new Error('Too many login attempts. Please try again later.');
+                }
 
                 const user = await prisma.user.findUnique({
                     where: { email },

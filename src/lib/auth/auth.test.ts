@@ -7,6 +7,11 @@ const prismaMock = vi.hoisted(() => ({
         update: vi.fn(),
     },
 }));
+const securityMock = vi.hoisted(() => ({
+    checkRateLimit: vi.fn(),
+    getClientIp: vi.fn(),
+    logSecurityEvent: vi.fn(),
+}));
 const sendWelcomeNotificationMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next-auth', () => ({
@@ -40,6 +45,8 @@ vi.mock('next-auth/providers/credentials', () => ({
 vi.mock('@/lib/db/prisma', () => ({
     prisma: prismaMock,
 }));
+
+vi.mock('@/lib/security', () => securityMock);
 
 vi.mock('@/lib/comms/notifications', () => ({
     sendWelcomeNotification: sendWelcomeNotificationMock,
@@ -76,6 +83,13 @@ function getAuthConfig() {
 describe('auth', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        securityMock.getClientIp.mockResolvedValue('127.0.0.1');
+        securityMock.checkRateLimit.mockResolvedValue({
+            allowed: true,
+            remaining: 1,
+            resetAt: new Date(),
+        });
+        securityMock.logSecurityEvent.mockResolvedValue(undefined);
     });
 
     it('validates password strength', () => {
@@ -114,6 +128,26 @@ describe('auth', () => {
         expect(prismaMock.user.update).toHaveBeenCalledWith(expect.objectContaining({
             where: { id: 'user-1' },
         }));
+    });
+
+    it('blocks login when rate limit is exceeded', async () => {
+        const config = getAuthConfig();
+        const credentialsProvider = config.providers?.find(p => p.id === 'credentials');
+        if (!credentialsProvider) throw new Error('Credentials provider missing');
+
+        securityMock.checkRateLimit.mockResolvedValue({
+            allowed: false,
+            remaining: 0,
+            resetAt: new Date(),
+        });
+
+        const authorize = credentialsProvider.authorize as (credentials: Record<string, unknown>) => Promise<Record<string, unknown>>;
+
+        await expect(authorize({ email: 'user@example.com', password: 'Str0ngPass!' }))
+            .rejects.toThrow('Too many login attempts');
+
+        expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+        expect(securityMock.logSecurityEvent).toHaveBeenCalled();
     });
 
     it('rejects missing or invalid credentials', async () => {
