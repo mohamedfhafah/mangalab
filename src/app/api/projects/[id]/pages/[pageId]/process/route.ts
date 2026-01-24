@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/ai/gemini';
 import { analyzePage } from '@/lib/ai/analysis';
@@ -11,6 +10,7 @@ import { createLogger } from '@/lib/utils/logger';
 import { randomUUID } from 'crypto';
 import { classifyProcessingError } from '@/lib/processing/processing-errors';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
+import { requireProject, requireSession } from '@/lib/api/guards';
 import {
     detectActiveCharactersFromBase64,
     filterActiveProfiles,
@@ -136,11 +136,11 @@ export async function POST(
     if (rateLimitError) return rateLimitError;
 
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId, pageId } = await params;
 
@@ -160,13 +160,11 @@ export async function POST(
         const { prompt, style, resolution, aiModel, actions, targetLang } = parseResult.data;
 
         // Verify project and page
-        const project = await prisma.project.findFirst({
-            where: { id: projectId, userId: session.user.id },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId);
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
+        const { project } = projectResult;
 
         const page = await prisma.page.findFirst({
             where: { id: pageId, projectId },
@@ -202,7 +200,7 @@ export async function POST(
 
         // Fetch user with credit info
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { credits: true, isUnlimited: true, plan: true }
         });
 
@@ -228,7 +226,7 @@ export async function POST(
         if (!user.isUnlimited) {
             const deductResult = await prisma.user.updateMany({
                 where: {
-                    id: session.user.id,
+                    id: userId,
                     credits: { gte: CREDIT_COST } // Re-check balance atomically
                 },
                 data: {
@@ -244,7 +242,7 @@ export async function POST(
                 );
             }
 
-            logger.debug(`💰 Deducted ${CREDIT_COST} credits from user ${session.user.id} for page ${pageId}`);
+            logger.debug(`💰 Deducted ${CREDIT_COST} credits from user ${userId} for page ${pageId}`);
         }
 
         // Set status to processing immediately
@@ -490,7 +488,7 @@ export async function POST(
                     validationConfidence = validation.confidence;
                     validationSkipped = validation.skipped;
                     outputBase64 = resultBase64;
-                    const saved = await saveProcessedImage(resultBase64, session.user.id, user.plan, projectId, page.pageNumber, 'combined');
+                    const saved = await saveProcessedImage(resultBase64, userId, user.plan, projectId, page.pageNumber, 'combined');
                     combinedUrl = saved.url;
 
                 } else if (shouldColorize) {
@@ -512,7 +510,7 @@ export async function POST(
                     outputBase64 = resultBase64;
                     const isLayering = !!page.translatedUrl;
                     const saved = await saveProcessedImage(
-                        resultBase64, session.user.id, user.plan, projectId, page.pageNumber, isLayering ? 'combined' : 'colorized'
+                        resultBase64, userId, user.plan, projectId, page.pageNumber, isLayering ? 'combined' : 'colorized'
                     );
                     if (isLayering) { combinedUrl = saved.url; } else { colorizedUrl = saved.url; }
 
@@ -524,7 +522,7 @@ export async function POST(
                     outputBase64 = resultBase64;
                     const isLayering = !!page.colorizedUrl;
                     const saved = await saveProcessedImage(
-                        resultBase64, session.user.id, user.plan, projectId, page.pageNumber, isLayering ? 'combined' : 'translated'
+                        resultBase64, userId, user.plan, projectId, page.pageNumber, isLayering ? 'combined' : 'translated'
                     );
                     if (isLayering) { combinedUrl = saved.url; } else { translatedUrl = saved.url; }
                 }

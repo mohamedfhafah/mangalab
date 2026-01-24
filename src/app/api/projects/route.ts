@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('projects');
 import { checkRateLimit } from '@/lib/security';
@@ -20,20 +20,17 @@ const CreateProjectSchema = z.object({
 // Create a new project
 export async function POST(request: NextRequest) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { session, userId } = authResult;
 
         // Rate limiting based on plan
         const plan = session.user.plan || 'FREE';
         const tier = plan === 'PRO_PLUS' ? 'proPlus' : plan === 'PRO' ? 'pro' : 'authenticated';
         
-        const { allowed, resetAt } = await checkRateLimit(`project:${session.user.id}`, tier);
+        const { allowed, resetAt } = await checkRateLimit(`project:${userId}`, tier);
 
         if (!allowed) {
             return NextResponse.json(
@@ -56,7 +53,7 @@ export async function POST(request: NextRequest) {
 
         // Check user credits
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { credits: true, plan: true },
         });
 
@@ -71,7 +68,7 @@ export async function POST(request: NextRequest) {
         const project = await prisma.project.create({
             data: {
                 name,
-                userId: session.user.id,
+                userId,
                 doColorize: colorize,
                 doTranslate: translate,
                 colorStyle,
@@ -104,17 +101,14 @@ export async function POST(request: NextRequest) {
 // Get user's projects
 export async function GET() {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const projects = await prisma.project.findMany({
-            where: { userId: session.user.id },
+            where: { userId },
             include: {
                 _count: {
                     select: { pages: true },

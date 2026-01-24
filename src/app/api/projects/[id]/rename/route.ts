@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project-rename');
 
@@ -16,11 +16,11 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await params;
         const body = await request.json();
@@ -34,15 +34,9 @@ export async function PATCH(
         }
 
         // Verify project belongs to user
-        const project = await prisma.project.findFirst({
-            where: {
-                id: projectId,
-                userId: session.user.id,
-            },
-        });
-
-        if (!project) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId);
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
 
         // Update project name

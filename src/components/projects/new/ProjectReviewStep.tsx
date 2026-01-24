@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card } from '@/components/ui';
-import { COLOR_STYLES, RESOLUTIONS } from '@/types';
+import { COLOR_STYLES, RESOLUTIONS } from '@/config';
 import { AlertCircle, ArrowLeft, Check, Sparkles, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';

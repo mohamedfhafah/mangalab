@@ -1,6 +1,7 @@
+import 'server-only';
 import { put, del, list } from '@vercel/blob';
 import { auth } from '@/lib/auth';
-import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
+import { FILE_LIMITS, PLAN_FEATURES } from '@/config';
 import { mkdir, writeFile, readFile, unlink, readdir } from 'fs/promises';
 import path from 'path';
 import { createLogger } from '@/lib/utils/logger';

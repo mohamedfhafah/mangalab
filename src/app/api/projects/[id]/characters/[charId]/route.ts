@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
 import { CharacterInputSchema, normalizeProfileUpdate } from '@/lib/characters/character-profile';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-detail');
 
@@ -20,18 +20,23 @@ export async function GET(
     context: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId, charId } = await context.params;
+
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
+        }
 
         const profile = await prisma.characterProfile.findFirst({
             where: {
                 id: charId,
                 projectId,
-                project: { userId: session.user.id },
             },
         });
 
@@ -55,19 +60,24 @@ export async function PATCH(
     context: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId, charId } = await context.params;
 
         // Verify ownership
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
+        }
+
         const existing = await prisma.characterProfile.findFirst({
             where: {
                 id: charId,
                 projectId,
-                project: { userId: session.user.id },
             },
         });
 
@@ -149,19 +159,24 @@ export async function DELETE(
     context: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId, charId } = await context.params;
 
         // Verify ownership
+        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
+        }
+
         const existing = await prisma.characterProfile.findFirst({
             where: {
                 id: charId,
                 projectId,
-                project: { userId: session.user.id },
             },
         });
 

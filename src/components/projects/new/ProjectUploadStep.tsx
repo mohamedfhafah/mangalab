@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card } from '@/components/ui';
-import FileUpload, { UploadedFile } from '@/components/FileUpload';
+import FileUpload, { UploadedFile } from '@/components/common/FileUpload';
 import { ArrowRight, Check, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ExtractedPage } from './types';

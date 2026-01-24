@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { CharacterInputSchema, normalizeProfileUpdate } from '@/lib/characters/character-profile';
 import { z } from 'zod';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('character-library-detail');
 const UpdateSchema = CharacterInputSchema.partial().extend({
@@ -15,14 +15,15 @@ export async function GET(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id } = await context.params;
         const profile = await prisma.characterLibraryEntry.findFirst({
-            where: { id, userId: session.user.id },
+            where: { id, userId },
         });
 
         if (!profile) {
@@ -41,14 +42,15 @@ export async function PATCH(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id } = await context.params;
         const existing = await prisma.characterLibraryEntry.findFirst({
-            where: { id, userId: session.user.id },
+            where: { id, userId },
         });
 
         if (!existing) {
@@ -112,14 +114,15 @@ export async function DELETE(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id } = await context.params;
         const existing = await prisma.characterLibraryEntry.findFirst({
-            where: { id, userId: session.user.id },
+            where: { id, userId },
         });
 
         if (!existing) {

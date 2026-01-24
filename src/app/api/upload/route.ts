@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { isAllowedFileType, generateUniqueFilename, uploadFile } from '@/lib/storage';
-import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
+import { FILE_LIMITS, PLAN_FEATURES } from '@/config';
 import { withRateLimit } from '@/lib/security/rate-limit';
 import { createLogger } from '@/lib/utils/logger';
 
@@ -127,4 +127,3 @@ export async function POST(request: NextRequest) {
         );
     }
 }
-

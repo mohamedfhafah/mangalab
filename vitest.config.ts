@@ -24,6 +24,7 @@ export default defineConfig({
         alias: {
             '@': path.resolve(__dirname, './src'),
             'next/server': 'next/server.js',
+            'server-only': path.resolve(__dirname, './src/test/server-only.ts'),
         },
     },
 });

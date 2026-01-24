@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/db/prisma';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import archiver from 'archiver';
@@ -8,6 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { PassThrough } from 'stream';
 import { createLogger } from '@/lib/utils/logger';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project-download');
 
@@ -17,10 +16,13 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user) {
-            return new NextResponse('Unauthorized', { status: 401 });
+        const authResult = await requireSession({
+            onUnauthorized: () => new NextResponse('Unauthorized', { status: 401 }),
+        });
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id } = await params;
         const searchParams = request.nextUrl.searchParams;
@@ -28,24 +30,25 @@ export async function GET(
         const type = searchParams.get('type') || 'all'; // 'colorized', 'translated', etc.
         const scope = searchParams.get('scope') || 'all'; // 'all' or 'completed'
 
-        const project = await prisma.project.findUnique({
-            where: {
-                id,
-                userId: session.user.id,
-            },
-            include: {
-                pages: {
-                    where: scope === 'completed' ? { status: 'COMPLETED' } : undefined,
-                    orderBy: {
-                        pageNumber: 'asc',
+        const projectResult = await requireProject(
+            id,
+            userId,
+            {
+                include: {
+                    pages: {
+                        where: scope === 'completed' ? { status: 'COMPLETED' } : undefined,
+                        orderBy: {
+                            pageNumber: 'asc',
+                        },
                     },
                 },
             },
-        });
-
-        if (!project) {
-            return new NextResponse('Project not found', { status: 404 });
+            { onNotFound: () => new NextResponse('Project not found', { status: 404 }) }
+        );
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
+        const { project } = projectResult;
 
         // Helper to get image buffer
         const getImageBuffer = async (url: string | null): Promise<Buffer | null> => {

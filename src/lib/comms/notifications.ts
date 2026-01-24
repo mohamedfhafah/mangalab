@@ -1,3 +1,4 @@
+import 'server-only';
 import { prisma } from '@/lib/db/prisma';
 import { NotificationType, NotificationPriority, Notification, Prisma } from '@prisma/client';
 import { Resend } from 'resend';

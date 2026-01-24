@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
-import { PaymentVerifier } from '@/components/PaymentVerifier';
+import { PaymentVerifier } from '@/components/billing/PaymentVerifier';
 
 export function ClientDashboardLayout({ children }: { children: React.ReactNode }) {
     return (

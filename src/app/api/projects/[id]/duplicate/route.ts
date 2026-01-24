@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { Prisma } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
+import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project-duplicate');
 
@@ -13,34 +13,26 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id: projectId } = await params;
 
         // Fetch original project with pages
-        const original = await prisma.project.findFirst({
-            where: {
-                id: projectId,
-                userId: session.user.id,
-            },
-            include: {
-                pages: true,
-            },
-        });
-
-        if (!original) {
-            return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+        const projectResult = await requireProject(projectId, userId, { include: { pages: true } });
+        if ('response' in projectResult) {
+            return projectResult.response;
         }
+        const { project: original } = projectResult;
 
         // Create duplicate project
         const duplicate = await prisma.project.create({
             data: {
                 name: `${original.name} (copie)`,
-                userId: session.user.id,
+                userId,
                 status: 'DRAFT',
                 colorStyle: original.colorStyle,
                 targetLang: original.targetLang,
