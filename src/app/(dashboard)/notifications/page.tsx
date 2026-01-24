@@ -6,9 +6,15 @@ import { Bell, Check, CheckCheck, X, ExternalLink, Zap, Package, AlertCircle, Do
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { useTranslations, useLocale } from 'next-intl';
+import { useRouter } from 'next/navigation';
 
 export default function NotificationsPage() {
-    const { notifications, unreadCount, loading, markAsRead, markAllAsRead, dismiss } = useNotifications();
+    const { notifications, unreadCount, loading, error, fetchNotifications, markAsRead, markAllAsRead, dismiss } = useNotifications();
+    const t = useTranslations('notifications');
+    const pageT = useTranslations('notifications.page');
+    const locale = useLocale();
+    const router = useRouter();
 
     const getNotificationIcon = (type: string) => {
         switch (type) {
@@ -44,11 +50,11 @@ export default function NotificationsPage() {
         const diffHours = Math.floor(diffMs / 3600000);
         const diffDays = Math.floor(diffMs / 86400000);
 
-        if (diffMins < 1) return 'Just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
-        if (diffHours < 24) return `${diffHours}h ago`;
-        if (diffDays < 7) return `${diffDays}d ago`;
-        return d.toLocaleDateString();
+        if (diffMins < 1) return t('time.justNow');
+        if (diffMins < 60) return t('time.minutesAgo', { count: diffMins });
+        if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
+        if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
+        return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(d);
     };
 
     return (
@@ -56,13 +62,19 @@ export default function NotificationsPage() {
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
                 <div className="flex items-center gap-4">
-                    <Link href="/dashboard" className="p-2 hover:bg-muted rounded-lg transition-colors">
+                    <Link
+                        href="/dashboard"
+                        className="p-2 hover:bg-muted rounded-lg transition-colors"
+                        aria-label={pageT('backToDashboard')}
+                    >
                         <ArrowLeft size={20} />
                     </Link>
                     <div>
-                        <h1 className="text-2xl font-bold">Notifications</h1>
+                        <h1 className="text-2xl font-bold">{t('title')}</h1>
                         <p className="text-sm text-muted-foreground">
-                            {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
+                            {unreadCount > 0
+                                ? pageT('subtitleUnread', { count: unreadCount })
+                                : pageT('subtitleAllCaughtUp')}
                         </p>
                     </div>
                 </div>
@@ -70,15 +82,28 @@ export default function NotificationsPage() {
                     <button
                         onClick={() => markAllAsRead()}
                         className="flex items-center gap-2 px-4 py-2 text-sm bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors"
+                        aria-label={t('markAllAsRead')}
                     >
                         <CheckCheck size={16} />
-                        Mark all as read
+                        {t('markAllAsRead')}
                     </button>
                 )}
             </div>
 
             {/* Notification List */}
             <div className="space-y-2">
+                {error && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                        <span>{t('error')}</span>
+                        <button
+                            onClick={() => fetchNotifications()}
+                            className="text-destructive underline underline-offset-2"
+                            aria-label={t('retry')}
+                        >
+                            {t('retry')}
+                        </button>
+                    </div>
+                )}
                 {loading ? (
                     <div className="flex items-center justify-center py-16">
                         <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -86,8 +111,8 @@ export default function NotificationsPage() {
                 ) : notifications.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                         <Bell size={48} className="mb-4 opacity-50" />
-                        <p className="text-lg font-medium">No notifications</p>
-                        <p className="text-sm">You're all caught up!</p>
+                        <p className="text-lg font-medium">{pageT('emptyTitle')}</p>
+                        <p className="text-sm">{pageT('emptySubtitle')}</p>
                     </div>
                 ) : (
                     notifications.map((notification, index) => (
@@ -102,7 +127,10 @@ export default function NotificationsPage() {
                             )}
                             onClick={() => {
                                 if (!notification.read) {
-                                    markAsRead(notification.id);
+                                    void markAsRead(notification.id);
+                                }
+                                if (notification.actionUrl) {
+                                    router.push(notification.actionUrl);
                                 }
                             }}
                         >
@@ -142,6 +170,7 @@ export default function NotificationsPage() {
                                                     href={notification.actionUrl}
                                                     onClick={(e) => e.stopPropagation()}
                                                     className="p-2 hover:bg-muted rounded-lg"
+                                                    aria-label={t('actionLabel')}
                                                 >
                                                     <ExternalLink size={16} className="text-muted-foreground" />
                                                 </Link>
@@ -152,6 +181,7 @@ export default function NotificationsPage() {
                                                     dismiss(notification.id);
                                                 }}
                                                 className="p-2 hover:bg-muted rounded-lg"
+                                                aria-label={t('dismissLabel')}
                                             >
                                                 <X size={16} className="text-muted-foreground" />
                                             </button>

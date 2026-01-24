@@ -52,6 +52,17 @@
         "noNotifications": "No notifications yet",
         "viewAll": "View all notifications",
         "loading": "Loading notifications...",
+        "actionLabel": "Open notification",
+        "dismissLabel": "Dismiss notification",
+        "error": "We couldn't load notifications.",
+        "retry": "Retry",
+        "page": {
+            "backToDashboard": "Back to dashboard",
+            "subtitleUnread": "{count} unread",
+            "subtitleAllCaughtUp": "All caught up!",
+            "emptyTitle": "No notifications",
+            "emptySubtitle": "You're all caught up!"
+        },
         "time": {
             "justNow": "Just now",
             "minutesAgo": "{count}m ago",

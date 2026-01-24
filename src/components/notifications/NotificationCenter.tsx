@@ -7,13 +7,16 @@ import { useNotifications } from '@/providers/NotificationProvider';
 import { Notification } from '@prisma/client';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { useRouter } from 'next/navigation';
 
 export function NotificationCenter() {
-    const { notifications, unreadCount, loading, markAsRead, markAllAsRead, dismiss } = useNotifications();
+    const { notifications, unreadCount, loading, error, fetchNotifications, markAsRead, markAllAsRead, dismiss } = useNotifications();
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const t = useTranslations('notifications');
+    const locale = useLocale();
+    const router = useRouter();
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -29,10 +32,11 @@ export function NotificationCenter() {
 
     const handleNotificationClick = async (notification: Notification) => {
         if (!notification.read) {
-            await markAsRead(notification.id);
+            void markAsRead(notification.id);
         }
         if (notification.actionUrl) {
             setIsOpen(false);
+            router.push(notification.actionUrl);
         }
     };
 
@@ -74,7 +78,7 @@ export function NotificationCenter() {
         if (diffMins < 60) return t('time.minutesAgo', { count: diffMins });
         if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
         if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
-        return d.toLocaleDateString();
+        return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(d);
     };
 
     return (
@@ -83,7 +87,7 @@ export function NotificationCenter() {
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className="relative p-2 rounded-lg hover:bg-muted/50 transition-colors"
-                aria-label="Notifications"
+                aria-label={t('title')}
             >
                 <Bell size={20} className="text-muted-foreground" />
 
@@ -119,6 +123,7 @@ export function NotificationCenter() {
                                 <button
                                     onClick={() => markAllAsRead()}
                                     className="text-xs text-primary hover:text-primary/80 flex items-center gap-1"
+                                    aria-label={t('markAllAsRead')}
                                 >
                                     <CheckCheck size={14} />
                                     {t('markAllAsRead')}
@@ -128,6 +133,18 @@ export function NotificationCenter() {
 
                         {/* Notification List */}
                         <div className="max-h-[400px] overflow-y-auto">
+                            {error && (
+                                <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-destructive border-b border-border bg-destructive/10">
+                                    <span>{t('error')}</span>
+                                    <button
+                                        onClick={() => fetchNotifications()}
+                                        className="text-destructive underline underline-offset-2"
+                                        aria-label={t('retry')}
+                                    >
+                                        {t('retry')}
+                                    </button>
+                                </div>
+                            )}
                             {loading ? (
                                 <div className="flex items-center justify-center py-8">
                                     <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -181,6 +198,7 @@ export function NotificationCenter() {
                                                         href={notification.actionUrl}
                                                         onClick={(e) => e.stopPropagation()}
                                                         className="p-1 hover:bg-muted rounded"
+                                                        aria-label={t('actionLabel')}
                                                     >
                                                         <ExternalLink size={14} className="text-muted-foreground" />
                                                     </Link>
@@ -191,6 +209,7 @@ export function NotificationCenter() {
                                                         dismiss(notification.id);
                                                     }}
                                                     className="p-1 hover:bg-muted rounded"
+                                                    aria-label={t('dismissLabel')}
                                                 >
                                                     <X size={14} className="text-muted-foreground" />
                                                 </button>
