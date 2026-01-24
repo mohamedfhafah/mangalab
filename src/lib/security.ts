@@ -220,8 +220,8 @@ export async function logSecurityEvent(params: {
             type: params.type,
             ipAddress: params.ipAddress,
             fingerprint: params.fingerprint,
-            userId: params.userId,
             reason: params.reason,
+            ...(params.userId ? { user: { connect: { id: params.userId } } } : {}),
         },
     });
 }

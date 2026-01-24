@@ -52,6 +52,8 @@ model User {
   characterLibrary CharacterLibraryEntry[]
   usageLogs     UsageLog[]
   notifications Notification[]
+  processedPayments ProcessedPayment[]
+  securityEvents SecurityEvent[]
   
   @@index([email])
 }
@@ -127,6 +129,8 @@ model ProcessedPayment {
   creditsAdded      Int
   type              String   // 'CREDIT_PACK' or 'SUBSCRIPTION'
   processedAt       DateTime @default(now())
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   @@index([userId])
   @@index([stripeSessionId])
@@ -408,10 +412,13 @@ model SecurityEvent {
   reason      String
   resolved    Boolean           @default(false)
   createdAt   DateTime          @default(now())
+
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   
   @@index([type])
   @@index([ipAddress])
   @@index([createdAt])
+  @@index([userId])
 }
 
 enum SecurityEventType {

@@ -172,9 +172,14 @@ describe('security', () => {
         await logSecurityEvent({
             type: 'BLOCKED',
             ipAddress: '203.0.113.1',
+            userId: 'user-1',
             reason: 'Test',
         });
-        expect(mockPrisma.securityEvent.create).toHaveBeenCalled();
+        expect(mockPrisma.securityEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({
+                user: { connect: { id: 'user-1' } },
+            }),
+        }));
 
         await blockEntity('IP', '203.0.113.1', 'Test block', 1000);
         expect(mockPrisma.blockedEntity.upsert).toHaveBeenCalled();

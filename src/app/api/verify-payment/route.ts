@@ -98,9 +98,9 @@ export async function GET(req: NextRequest) {
                 const payment = await tx.processedPayment.create({
                     data: {
                         stripeSessionId: sessionId,
-                        userId,
                         creditsAdded: creditsToAdd,
-                        type
+                        type,
+                        user: { connect: { id: userId } },
                     }
                 });
 
