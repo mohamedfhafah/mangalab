@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { createLogger } from '@/lib/logger';
 import { randomUUID } from 'crypto';
 import { classifyProcessingError } from '@/lib/processing-errors';
+import { syncProjectProcessingState } from '@/lib/project-processing';
 import {
     detectActiveCharactersFromBase64,
     filterActiveProfiles,
@@ -251,6 +252,7 @@ export async function POST(
             where: { id: pageId },
             data: { status: 'PROCESSING', errorMessage: null },
         });
+        await syncProjectProcessingState(projectId);
 
         // Prepare source URL (Smart Layering)
         let sourceUrl = page.originalUrl;
@@ -603,6 +605,7 @@ export async function POST(
                         analysisData: nextAnalysisData as Prisma.InputJsonValue,
                     },
                 });
+                await syncProjectProcessingState(projectId);
 
                 logger.debug(`✅ Background processing completed for page ${pageId}`);
 
@@ -632,6 +635,7 @@ export async function POST(
                         analysisData: errorAnalysisData as Prisma.InputJsonValue,
                     },
                 });
+                await syncProjectProcessingState(projectId);
             }
         });
 

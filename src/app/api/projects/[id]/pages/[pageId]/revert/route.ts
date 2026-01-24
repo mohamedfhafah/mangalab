@@ -5,6 +5,7 @@ import { createLogger } from '@/lib/logger';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
+import { syncProjectProcessingState } from '@/lib/project-processing';
 
 const logger = createLogger('page-revert');
 
@@ -125,6 +126,7 @@ export async function POST(
                 analysisData: nextAnalysisData,
             },
         });
+        await syncProjectProcessingState(projectId);
 
         return NextResponse.json({ success: true });
     } catch (error) {

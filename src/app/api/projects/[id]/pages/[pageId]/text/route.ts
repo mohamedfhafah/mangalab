@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
+import { syncProjectProcessingState } from '@/lib/project-processing';
 
 const logger = createLogger('page-text');
 const MAX_REVISIONS = 20;
@@ -166,6 +167,7 @@ export async function POST(
                 analysisData: nextAnalysisData as Prisma.InputJsonValue,
             },
         });
+        await syncProjectProcessingState(projectId);
 
         return NextResponse.json({ success: true });
     } catch (error) {

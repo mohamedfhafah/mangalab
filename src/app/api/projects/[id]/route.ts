@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { uploadFile } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
+import { syncProjectProcessingState } from '@/lib/project-processing';
 
 const logger = createLogger('project');
 
@@ -86,6 +87,7 @@ export async function POST(
             where: { id: projectId },
             data: { totalPages: existingPageCount + files.length },
         });
+        await syncProjectProcessingState(projectId);
 
         return NextResponse.json({
             success: true,

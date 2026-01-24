@@ -11,6 +11,7 @@ import { createLogger } from '@/lib/logger';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { classifyProcessingError, type ProcessingErrorDetails } from '@/lib/processing-errors';
+import { syncProjectProcessingState } from '@/lib/project-processing';
 import {
     detectActiveCharactersFromBase64,
     filterActiveProfiles,
@@ -121,6 +122,7 @@ const getSafeAnalysisData = (data: unknown): AnalysisData => {
 };
 
 const runProcessingJob = async (jobId: string, userId: string) => {
+    let projectId: string | null = null;
     try {
         const job = await prisma.processingJob.findUnique({
             where: { id: jobId },
@@ -148,6 +150,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
             return;
         }
 
+        projectId = job.projectId;
         const metadata = (job.metadata && typeof job.metadata === 'object')
             ? (job.metadata as ProcessingJobMetadata)
             : {};
@@ -169,10 +172,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     completedAt: new Date(),
                 },
             });
-            await prisma.project.update({
-                where: { id: job.projectId },
-                data: { status: 'COMPLETED' },
-            });
+            await syncProjectProcessingState(projectId);
             return;
         }
 
@@ -674,19 +674,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 completedAt: new Date(),
             },
         });
-
-        const completedCount = await prisma.page.count({
-            where: { projectId: job.projectId, status: 'COMPLETED' },
-        });
-        const failedCount = await prisma.page.count({
-            where: { projectId: job.projectId, status: 'FAILED' },
-        });
-        const projectStatus = completedCount === 0 && failedCount > 0 ? 'FAILED' : 'COMPLETED';
-
-        await prisma.project.update({
-            where: { id: job.projectId },
-            data: { status: projectStatus },
-        });
+        await syncProjectProcessingState(projectId);
 
         if (runSuccessCount > 0) {
             const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel || undefined);
@@ -760,6 +748,9 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 completedAt: new Date(),
             },
         });
+        if (projectId) {
+            await syncProjectProcessingState(projectId);
+        }
     }
 };
 
@@ -822,6 +813,7 @@ export async function POST(
                 where: { id: activeJob.id },
                 data: { status: 'PAUSED' },
             });
+            await syncProjectProcessingState(projectId);
 
             return NextResponse.json({ success: true, jobId: activeJob.id, status: 'PAUSED' });
         }
@@ -843,6 +835,7 @@ export async function POST(
                 where: { id: pausedJob.id },
                 data: { status: 'RUNNING' },
             });
+            await syncProjectProcessingState(projectId);
 
             after(async () => {
                 await runProcessingJob(pausedJob.id, session.user.id);
@@ -904,10 +897,7 @@ export async function POST(
             },
         });
 
-        await prisma.project.update({
-            where: { id: projectId },
-            data: { status: 'PROCESSING' },
-        });
+        await syncProjectProcessingState(projectId);
 
         after(async () => {
             await runProcessingJob(job.id, session.user.id);

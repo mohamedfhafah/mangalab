@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createLogger } from '@/lib/logger';
 import { deleteFile } from '@/lib/storage';
+import { syncProjectProcessingState } from '@/lib/project-processing';
 
 const logger = createLogger('project-page');
 
@@ -54,14 +55,7 @@ export async function DELETE(
             where: { id: pageId },
         });
 
-        // Decrement page count
-        await prisma.project.update({
-            where: { id: projectId },
-            data: {
-                totalPages: { decrement: 1 },
-                processedPages: page.status === 'COMPLETED' ? { decrement: 1 } : undefined
-            },
-        });
+        await syncProjectProcessingState(projectId);
 
         const filesToDelete = [page.originalUrl, page.colorizedUrl, page.translatedUrl, page.combinedUrl]
             .filter((url): url is string => Boolean(url));
