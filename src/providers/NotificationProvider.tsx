@@ -7,6 +7,7 @@ import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('notifications');
 const NOTIFICATIONS_TRANSPORT = process.env.NEXT_PUBLIC_NOTIFICATIONS_TRANSPORT || 'sse';
+const DEFAULT_LIMIT = 50;
 
 const normalizeInterval = (value: number, fallback: number): number =>
     Number.isFinite(value) && value > 0 ? value : fallback;
@@ -24,7 +25,9 @@ interface NotificationContextType {
     unreadCount: number;
     loading: boolean;
     error: string | null;
-    fetchNotifications: () => Promise<void>;
+    total: number;
+    hasMore: boolean;
+    fetchNotifications: (options?: FetchNotificationsOptions) => Promise<void>;
     markAsRead: (id: string) => Promise<void>;
     markAllAsRead: () => Promise<void>;
     dismiss: (id: string) => Promise<void>;
@@ -33,6 +36,12 @@ interface NotificationContextType {
 
 interface NotificationProviderProps {
     children: React.ReactNode;
+}
+
+interface FetchNotificationsOptions {
+    limit?: number;
+    offset?: number;
+    append?: boolean;
 }
 
 // ============ CONTEXT ============
@@ -57,21 +66,31 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     const [unreadCount, setUnreadCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [total, setTotal] = useState(0);
+    const [hasMore, setHasMore] = useState(false);
     const eventSourceRef = useRef<EventSource | null>(null);
     const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Fetch notifications from API
-    const fetchNotifications = useCallback(async () => {
+    const fetchNotifications = useCallback(async (options: FetchNotificationsOptions = {}) => {
         if (status !== 'authenticated') return;
+
+        const { limit = DEFAULT_LIMIT, offset = 0, append = false } = options;
 
         try {
             setLoading(true);
             setError(null);
-            const res = await fetch('/api/notifications?limit=50');
+            const params = new URLSearchParams();
+            params.set('limit', String(limit));
+            params.set('offset', String(offset));
+            const res = await fetch(`/api/notifications?${params.toString()}`);
             if (!res.ok) throw new Error('Failed to fetch notifications');
             const data = await res.json();
-            setNotifications(data.notifications || []);
+            const nextNotifications = data.notifications || [];
+            setNotifications(prev => (append ? [...prev, ...nextNotifications] : nextNotifications));
             setUnreadCount(data.unreadCount || 0);
+            setTotal(data.total || 0);
+            setHasMore(Boolean(data.hasMore));
         } catch (err) {
             logger.error('Failed to fetch notifications', err);
             setError('Failed to load notifications');
@@ -86,6 +105,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
         if (!notification.read) {
             setUnreadCount(prev => prev + 1);
         }
+        setTotal(prev => prev + 1);
 
         // Show toast for real-time notifications
         showToast(notification);
@@ -138,6 +158,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
             if (!res.ok) throw new Error('Failed to dismiss');
 
             setNotifications(prev => prev.filter(n => n.id !== id));
+            setTotal(prev => Math.max(0, prev - 1));
             // Update unread count if dismissed was unread
             const dismissed = notifications.find(n => n.id === id);
             if (dismissed && !dismissed.read) {
@@ -218,6 +239,8 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
                 unreadCount,
                 loading,
                 error,
+                total,
+                hasMore,
                 fetchNotifications,
                 markAsRead,
                 markAllAsRead,

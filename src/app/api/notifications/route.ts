@@ -5,6 +5,8 @@ import { NotificationType, NotificationPriority } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('notifications-api');
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
 
 // GET /api/notifications - Fetch user's notifications
 export async function GET(request: NextRequest) {
@@ -15,8 +17,12 @@ export async function GET(request: NextRequest) {
         }
 
         const { searchParams } = new URL(request.url);
-        const limit = parseInt(searchParams.get('limit') || '20');
-        const offset = parseInt(searchParams.get('offset') || '0');
+        const rawLimit = Number.parseInt(searchParams.get('limit') || '', 10);
+        const rawOffset = Number.parseInt(searchParams.get('offset') || '', 10);
+        const limit = Number.isFinite(rawLimit) && rawLimit > 0
+            ? Math.min(rawLimit, MAX_LIMIT)
+            : DEFAULT_LIMIT;
+        const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? rawOffset : 0;
         const unreadOnly = searchParams.get('unreadOnly') === 'true';
 
         const result = await getUserNotifications(session.user.id, {
@@ -25,7 +31,12 @@ export async function GET(request: NextRequest) {
             unreadOnly,
         });
 
-        return NextResponse.json(result);
+        const hasMore = offset + result.notifications.length < result.total;
+
+        return NextResponse.json({
+            ...result,
+            hasMore,
+        });
     } catch (error) {
         logger.error('Error fetching notifications', error);
         return NextResponse.json(

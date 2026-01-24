@@ -55,7 +55,9 @@
             "subtitleUnread": "{count} non lues",
             "subtitleAllCaughtUp": "Tout est à jour !",
             "emptyTitle": "Aucune notification",
-            "emptySubtitle": "Tout est à jour !"
+            "emptySubtitle": "Tout est à jour !",
+            "loadMore": "Charger plus",
+            "loadingMore": "Chargement..."
         },
         "time": {
             "justNow": "À l'instant",

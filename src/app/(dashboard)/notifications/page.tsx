@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useNotifications } from '@/providers/NotificationProvider';
 import { Bell, Check, CheckCheck, X, ExternalLink, Zap, Package, AlertCircle, Download, Gift, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -9,12 +9,15 @@ import { cn } from '@/lib/utils';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
 
+const PAGE_SIZE = 20;
+
 export default function NotificationsPage() {
-    const { notifications, unreadCount, loading, error, fetchNotifications, markAsRead, markAllAsRead, dismiss } = useNotifications();
+    const { notifications, unreadCount, loading, error, hasMore, fetchNotifications, markAsRead, markAllAsRead, dismiss } = useNotifications();
     const t = useTranslations('notifications');
     const pageT = useTranslations('notifications.page');
     const locale = useLocale();
     const router = useRouter();
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
 
     const getNotificationIcon = (type: string) => {
         switch (type) {
@@ -55,6 +58,17 @@ export default function NotificationsPage() {
         if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
         if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
         return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(d);
+    };
+
+    const handleLoadMore = async () => {
+        if (isLoadingMore || !hasMore) return;
+        setIsLoadingMore(true);
+        await fetchNotifications({
+            limit: PAGE_SIZE,
+            offset: notifications.length,
+            append: true,
+        });
+        setIsLoadingMore(false);
     };
 
     return (
@@ -104,7 +118,7 @@ export default function NotificationsPage() {
                         </button>
                     </div>
                 )}
-                {loading ? (
+                {loading && notifications.length === 0 ? (
                     <div className="flex items-center justify-center py-16">
                         <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                     </div>
@@ -193,6 +207,18 @@ export default function NotificationsPage() {
                     ))
                 )}
             </div>
+            {notifications.length > 0 && hasMore && (
+                <div className="flex justify-center pt-6">
+                    <button
+                        onClick={handleLoadMore}
+                        className="px-4 py-2 text-sm rounded-lg border border-border hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={isLoadingMore || loading}
+                        aria-label={pageT('loadMore')}
+                    >
+                        {isLoadingMore ? pageT('loadingMore') : pageT('loadMore')}
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
