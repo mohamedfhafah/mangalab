@@ -60,6 +60,8 @@ GOOGLE_APPLICATION_CREDENTIALS="./your-service-account.json"
 STRIPE_SECRET_KEY="sk_test_..."
 STRIPE_PUBLISHABLE_KEY="pk_test_..."
 STRIPE_WEBHOOK_SECRET="whsec_..."
+# Optional: Stripe API version
+STRIPE_API_VERSION="2023-10-16"
 
 # reCAPTCHA v3 (optional)
 NEXT_PUBLIC_RECAPTCHA_SITE_KEY=""
