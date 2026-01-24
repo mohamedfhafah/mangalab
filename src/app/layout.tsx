@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
-import { Providers } from '@/components/Providers';
+import { Providers } from '@/providers/Providers';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { MangaBackground } from '@/components/ui/MangaBackground/MangaBackground';
