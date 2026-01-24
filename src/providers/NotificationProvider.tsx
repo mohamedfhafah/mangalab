@@ -6,6 +6,16 @@ import { useSession } from 'next-auth/react';
 import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('notifications');
+const NOTIFICATIONS_TRANSPORT = process.env.NEXT_PUBLIC_NOTIFICATIONS_TRANSPORT || 'sse';
+
+const normalizeInterval = (value: number, fallback: number): number =>
+    Number.isFinite(value) && value > 0 ? value : fallback;
+
+const NOTIFICATIONS_POLL_INTERVAL_MS = normalizeInterval(
+    Number(process.env.NEXT_PUBLIC_NOTIFICATIONS_POLL_INTERVAL_MS),
+    30000
+);
+const USE_POLLING = NOTIFICATIONS_TRANSPORT === 'polling';
 
 // ============ TYPES ============
 
@@ -180,6 +190,13 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     useEffect(() => {
         if (status === 'authenticated') {
             fetchNotifications();
+            if (USE_POLLING) {
+                const pollInterval = setInterval(fetchNotifications, NOTIFICATIONS_POLL_INTERVAL_MS);
+                return () => {
+                    clearInterval(pollInterval);
+                };
+            }
+
             connectSSE();
         }
 

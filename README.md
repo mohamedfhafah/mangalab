@@ -75,6 +75,10 @@ REQUIRE_EMAIL_VERIFICATION="false"
 # Download safeguards (optional)
 MAX_DOWNLOAD_PAGES="500"
 MAX_PDF_PAGES="200"
+
+# Notifications transport (optional)
+NEXT_PUBLIC_NOTIFICATIONS_TRANSPORT="sse"
+NEXT_PUBLIC_NOTIFICATIONS_POLL_INTERVAL_MS="30000"
 ```
 
 ### 3. Database Setup
