@@ -79,6 +79,9 @@ MAX_PDF_PAGES="200"
 # Notifications transport (optional)
 NEXT_PUBLIC_NOTIFICATIONS_TRANSPORT="sse"
 NEXT_PUBLIC_NOTIFICATIONS_POLL_INTERVAL_MS="30000"
+
+# Processing execution mode (optional)
+PROCESSING_ASYNC_MODE="after"
 ```
 
 ### 3. Database Setup

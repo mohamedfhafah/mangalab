@@ -29,6 +29,8 @@ import {
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
+const PROCESSING_ASYNC_MODE = process.env.PROCESSING_ASYNC_MODE || 'after';
+const USE_AFTER = PROCESSING_ASYNC_MODE !== 'inline';
 // ============ ZOD SCHEMA: Input validation ============
 
 const ProcessSchema = z.object({
@@ -260,8 +262,7 @@ export async function POST(
             sourceUrl = page.translatedUrl;
         }
 
-        // Queue background processing - runs after response is sent
-        after(async () => {
+        const runProcessing = async () => {
             const baseAnalysisData: AnalysisData = (page.analysisData && typeof page.analysisData === 'object' && !Array.isArray(page.analysisData))
                 ? (page.analysisData as AnalysisData)
                 : {};
@@ -639,12 +640,22 @@ export async function POST(
                 });
                 await syncProjectProcessingState(projectId);
             }
-        });
+        };
 
-        // Return immediately with 202 Accepted
+        if (USE_AFTER) {
+            // Queue background processing - runs after response is sent
+            after(runProcessing);
+
+            return NextResponse.json(
+                { success: true, message: 'Processing started', pageId, executionMode: 'after' },
+                { status: 202 }
+            );
+        }
+
+        await runProcessing();
+
         return NextResponse.json(
-            { success: true, message: 'Processing started', pageId },
-            { status: 202 }
+            { success: true, message: 'Processing completed', pageId, executionMode: 'inline' }
         );
 
     } catch (error) {
