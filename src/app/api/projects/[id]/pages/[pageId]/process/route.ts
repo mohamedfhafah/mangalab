@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/gemini';
-import { analyzePage } from '@/lib/analysis';
-import { withRateLimit } from '@/lib/rate-limit';
+import { prisma } from '@/lib/db/prisma';
+import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/ai/gemini';
+import { analyzePage } from '@/lib/ai/analysis';
+import { withRateLimit } from '@/lib/security/rate-limit';
 import { ColorStyle, Prisma, type CharacterProfile } from '@prisma/client';
 import { getFileAsBase64, uploadFileForUser } from '@/lib/storage';
 import { z } from 'zod';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { randomUUID } from 'crypto';
-import { classifyProcessingError } from '@/lib/processing-errors';
+import { classifyProcessingError } from '@/lib/processing/processing-errors';
+import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 import {
     detectActiveCharactersFromBase64,
     filterActiveProfiles,
@@ -24,7 +25,7 @@ import {
     type ReferenceImageCache,
     type SceneContext,
     type DetectionResult,
-} from '@/lib/character-detection';
+} from '@/lib/ai/character-detection';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
@@ -251,6 +252,7 @@ export async function POST(
             where: { id: pageId },
             data: { status: 'PROCESSING', errorMessage: null },
         });
+        await syncProjectProcessingState(projectId);
 
         // Prepare source URL (Smart Layering)
         let sourceUrl = page.originalUrl;
@@ -318,7 +320,11 @@ export async function POST(
                 try {
                     const referenceSources = await prisma.projectReference.findMany({
                         where: { projectId },
-                        select: { imageUrl: true, extractedData: true },
+                        select: {
+                            imageUrl: true,
+                            extractedData: true,
+                            extractedCharacters: { select: { name: true } },
+                        },
                     });
                     referenceFallbackMap = buildReferenceFallbackMap(referenceSources);
                 } catch (err) {
@@ -603,6 +609,7 @@ export async function POST(
                         analysisData: nextAnalysisData as Prisma.InputJsonValue,
                     },
                 });
+                await syncProjectProcessingState(projectId);
 
                 logger.debug(`✅ Background processing completed for page ${pageId}`);
 
@@ -632,6 +639,7 @@ export async function POST(
                         analysisData: errorAnalysisData as Prisma.InputJsonValue,
                     },
                 });
+                await syncProjectProcessingState(projectId);
             }
         });
 

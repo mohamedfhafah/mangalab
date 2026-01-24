@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { generateVerificationToken, sendVerificationEmail } from '@/lib/email';
-import { withRateLimit } from '@/lib/rate-limit';
-import { createLogger } from '@/lib/logger';
+import { prisma } from '@/lib/db/prisma';
+import { generateVerificationToken, sendVerificationEmail } from '@/lib/comms/email';
+import { withRateLimit } from '@/lib/security/rate-limit';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('resend-verification');
 

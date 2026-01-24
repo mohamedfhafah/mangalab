@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { hashPassword, PASSWORD_REGEX } from '@/lib/auth';
 import { checkRateLimit, getClientIp, logSecurityEvent } from '@/lib/security';
-import { verifyCaptcha } from '@/lib/captcha';
-import { validateEmail } from '@/lib/disposable-emails';
-import { generateVerificationToken, sendVerificationEmail } from '@/lib/email';
+import { verifyCaptcha } from '@/lib/security/captcha';
+import { validateEmail } from '@/lib/security/disposable-emails';
+import { generateVerificationToken, sendVerificationEmail } from '@/lib/comms/email';
 import { z } from 'zod';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('register');
 

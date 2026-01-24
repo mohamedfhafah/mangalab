@@ -35,6 +35,20 @@ lint:
   script:
     - npm run lint
 
+schema_drift:
+  stage: lint
+  services:
+    - name: postgres:15
+      alias: postgres
+  variables:
+    POSTGRES_DB: prisma
+    POSTGRES_USER: prisma
+    POSTGRES_PASSWORD: prisma
+    DATABASE_URL: postgresql://prisma:prisma@postgres:5432/prisma?schema=public
+  script:
+    - sleep 5
+    - npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url "$DATABASE_URL" --exit-code
+
 unit_tests:
   stage: test
   script:

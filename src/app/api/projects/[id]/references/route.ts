@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { uploadFile } from '@/lib/storage';
 import { z } from 'zod';
-import { createLogger } from '@/lib/logger';
-import { getVisionGenAI } from '@/lib/gemini';
-import { CharacterInputSchema, normalizeProfileInput } from '@/lib/character-profile';
-import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/character-detection/support';
+import { createLogger } from '@/lib/utils/logger';
+import { getVisionGenAI } from '@/lib/ai/gemini';
+import { CharacterInputSchema, normalizeProfileInput } from '@/lib/characters/character-profile';
+import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 import { Prisma } from '@prisma/client';
 
 const logger = createLogger('project-references');
@@ -158,11 +158,27 @@ Be precise with hex color codes by analyzing the actual pixel colors.`;
 
             const reference = await prisma.projectReference.create({
                 data: {
-                    projectId,
+                    project: { connect: { id: projectId } },
                     imageUrl,
                     label,
-                    extractedData: extractedData
-                        ? (extractedData as Prisma.InputJsonValue)
+                    extractedCharacters: extractedData?.characters?.length
+                        ? {
+                            createMany: {
+                                data: extractedData.characters.map(character => ({
+                                    name: character.name,
+                                    description: character.description ?? null,
+                                    hairColor: character.hairColor,
+                                    eyeColor: character.eyeColor,
+                                    skinTone: character.skinTone,
+                                    outfits: character.outfits as Prisma.InputJsonValue,
+                                    features: character.features ?? null,
+                                    referenceImageUrl: character.referenceImageUrl ?? null,
+                                    ...(character.sources
+                                        ? { sources: character.sources as Prisma.InputJsonValue }
+                                        : {}),
+                                })),
+                            },
+                        }
                         : undefined,
                 },
             });

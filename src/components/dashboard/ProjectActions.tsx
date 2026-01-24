@@ -4,7 +4,7 @@ import { useState } from 'react';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { MoreVertical, Edit2, Copy, Trash2, Check, X, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('project-actions');
 

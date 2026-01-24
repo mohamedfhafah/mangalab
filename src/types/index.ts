@@ -111,7 +111,7 @@ export const PLAN_FEATURES = {
     PRO: {
         name: 'Pro',
         price: 9.99,
-        credits: -1, // Unlimited
+        credits: 55,
         maxProjects: 10,
         historyDays: 30,
         maxUploadSize: 100 * 1024 * 1024,
@@ -122,7 +122,7 @@ export const PLAN_FEATURES = {
     PRO_PLUS: {
         name: 'Pro+',
         price: 19.99,
-        credits: -1, // Unlimited
+        credits: 150,
         maxProjects: -1, // Unlimited
         historyDays: -1, // Forever
         maxUploadSize: 200 * 1024 * 1024,

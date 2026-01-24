@@ -8,7 +8,7 @@ import {
     ArrowLeft, ArrowRight, HelpCircle, Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('read-page');

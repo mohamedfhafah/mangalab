@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { analyzePage } from '@/lib/analysis';
-import { colorizePage } from '@/lib/gemini';
-import { withRateLimit } from '@/lib/rate-limit';
-import { createLogger } from '@/lib/logger';
-import { prisma } from '@/lib/prisma';
+import { analyzePage } from '@/lib/ai/analysis';
+import { colorizePage } from '@/lib/ai/gemini';
+import { withRateLimit } from '@/lib/security/rate-limit';
+import { createLogger } from '@/lib/utils/logger';
+import { prisma } from '@/lib/db/prisma';
 import path from 'path';
 import { promises as fs } from 'fs';
 

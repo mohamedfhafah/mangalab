@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { createLogger } from '@/lib/logger';
-import { withRateLimit } from '@/lib/rate-limit';
-import { searchCharactersOnline } from '@/lib/character-search';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
+import { withRateLimit } from '@/lib/security/rate-limit';
+import { searchCharactersOnline } from '@/lib/characters/character-search';
 
 const logger = createLogger('character-from-search');
 

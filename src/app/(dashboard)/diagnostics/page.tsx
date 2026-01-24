@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Button, Card } from '@/components/ui';
 import { InlineErrorHelp } from '../../../components/InlineErrorHelp';
 import { AlertTriangle, CheckCircle2, Loader2, Activity } from 'lucide-react';
-import type { PageAnalysisResult } from '@/lib/analysis';
+import type { PageAnalysisResult } from '@/lib/ai/analysis';
 
 type DiagnosticResult = {
     analysis: PageAnalysisResult | null;

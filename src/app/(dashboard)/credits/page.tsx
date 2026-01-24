@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('credits-page');
 

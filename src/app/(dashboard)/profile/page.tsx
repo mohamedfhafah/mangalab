@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { Card, Button } from '@/components/ui';
 import { Crown, Star, Sparkles, User, Zap, Folder, FileText, BarChart3, Settings, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('profile-page');
@@ -19,6 +19,7 @@ interface UserStats {
         image: string | null;
         plan: string;
         credits: number;
+        isUnlimited: boolean;
         memberSince: string;
         lastLogin: string | null;
         accountAgeDays: number;
@@ -187,7 +188,7 @@ export default function ProfilePage() {
             {/* Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                    { label: t('stats.creditsRemaining'), value: stats?.user.credits === -1 ? '∞' : stats?.user.credits, icon: Zap, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
+                    { label: t('stats.creditsRemaining'), value: stats?.user.isUnlimited ? '∞' : stats?.user.credits, icon: Zap, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
                     { label: t('stats.projectsCreated'), value: stats?.projects.total, icon: Folder, color: 'text-purple-400', bg: 'bg-purple-400/10' },
                     { label: t('stats.pagesProcessed'), value: stats?.pages.total, icon: FileText, color: 'text-cyan-400', bg: 'bg-cyan-400/10' },
                     { label: t('stats.creditsUsed'), value: stats?.usage.totalCreditsUsed, icon: BarChart3, color: 'text-pink-400', bg: 'bg-pink-400/10' },

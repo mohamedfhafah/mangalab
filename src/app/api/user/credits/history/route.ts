@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { createLogger } from '@/lib/logger';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('credit-history');
 
@@ -21,6 +21,7 @@ export async function GET() {
             select: {
                 credits: true,
                 plan: true,
+                isUnlimited: true,
             },
         });
 
@@ -144,7 +145,7 @@ export async function GET() {
             user: {
                 credits: user?.credits ?? 0,
                 plan: user?.plan ?? 'FREE',
-                isUnlimited: (user?.credits ?? 0) < 0,
+                isUnlimited: user?.isUnlimited ?? false,
             },
             summary: {
                 totalCreditsUsed,

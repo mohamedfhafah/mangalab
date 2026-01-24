@@ -3,7 +3,7 @@
 import React from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { CharacterSource } from '@/lib/character-profile';
+import type { CharacterSource } from '@/lib/characters/character-profile';
 
 interface Outfit {
     name: string;

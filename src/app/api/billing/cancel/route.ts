@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
-import { prisma } from '@/lib/prisma';
-import { createLogger } from '@/lib/logger';
+import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('billing-cancel');
 

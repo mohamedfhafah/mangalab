@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { Prisma } from '@prisma/client';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
+import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 
 const logger = createLogger('project-duplicate');
 
@@ -64,18 +65,15 @@ export async function POST(
             },
         });
 
-        // Get page count
-        const pageCount = await prisma.page.count({
-            where: { projectId: duplicate.id },
-        });
+        const snapshot = await syncProjectProcessingState(duplicate.id);
 
         return NextResponse.json({
             success: true,
             project: {
                 id: duplicate.id,
                 name: duplicate.name,
-                status: duplicate.status,
-                pageCount,
+                status: snapshot.status,
+                pageCount: snapshot.total,
                 createdAt: duplicate.createdAt,
             },
         });

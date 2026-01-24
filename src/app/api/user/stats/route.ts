@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { createLogger } from '@/lib/logger';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('user-stats');
 
@@ -36,6 +36,7 @@ export async function GET() {
                     image: true,
                     plan: true,
                     credits: true,
+                    isUnlimited: true,
                     createdAt: true,
                     lastLoginAt: true,
                 },
@@ -120,6 +121,7 @@ export async function GET() {
                 image: user?.image,
                 plan: user?.plan,
                 credits: user?.credits,
+                isUnlimited: user?.isUnlimited ?? false,
                 memberSince: user?.createdAt,
                 lastLogin: user?.lastLoginAt,
                 accountAgeDays,

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/lib/auth';
-import { registerSSEConnection, unregisterSSEConnection } from '@/lib/notifications';
+import { registerSSEConnection, unregisterSSEConnection } from '@/lib/comms/notifications';
 
 // GET /api/notifications/stream - Server-Sent Events endpoint
 export async function GET(request: NextRequest) {

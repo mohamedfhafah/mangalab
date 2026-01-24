@@ -6,21 +6,42 @@ const prisma = new PrismaClient();
 async function main() {
     console.log('🔧 Repairing negative credit balances...');
 
-    // Find users with negative credits (excluding -1 if we were still using it, but we are resetting all negatives now as per plan)
-    // The plan is to reset ALL negative balances to 0 to be clean for the CHECK >= 0 constraint.
-
-    const result = await prisma.user.updateMany({
+    const userResult = await prisma.user.updateMany({
         where: {
             credits: {
-                lt: 0
-            }
+                lt: 0,
+            },
         },
         data: {
-            credits: 0
-        }
+            credits: 0,
+        },
     });
 
-    console.log(`✅ Reset ${result.count} users with negative credits to 0.`);
+    const paymentResult = await prisma.processedPayment.updateMany({
+        where: {
+            creditsAdded: {
+                lt: 0,
+            },
+        },
+        data: {
+            creditsAdded: 0,
+        },
+    });
+
+    const usageResult = await prisma.usageLog.updateMany({
+        where: {
+            credits: {
+                lt: 0,
+            },
+        },
+        data: {
+            credits: 0,
+        },
+    });
+
+    console.log(`✅ Reset ${userResult.count} users with negative credits to 0.`);
+    console.log(`✅ Reset ${paymentResult.count} processed payments with negative credits to 0.`);
+    console.log(`✅ Reset ${usageResult.count} usage logs with negative credits to 0.`);
 
     await prisma.$disconnect();
 }

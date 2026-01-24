@@ -129,6 +129,8 @@ Open [http://localhost:3000](http://localhost:3000)
 
 ## Database Migrations
 
+Use migrations for schema changes (avoid `db push` except for quick local prototyping).
+
 ```bash
 # Create migration (after schema changes)
 npx prisma migrate dev --name your_migration_name
@@ -136,6 +138,9 @@ npx prisma migrate dev --name your_migration_name
 # Apply migrations in production
 npx prisma migrate deploy
 ```
+
+CI enforces schema drift checks with `prisma migrate diff`.
+See `docs/schema-migration-runbook.txt` for the full workflow.
 
 ## Project Structure
 

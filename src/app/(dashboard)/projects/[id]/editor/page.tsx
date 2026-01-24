@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui';
 import { useSession } from 'next-auth/react';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { EditorHeader } from '@/components/projects/editor/EditorHeader';
 import { EditorSidebar } from '@/components/projects/editor/EditorSidebar';
 import { EditorCanvas } from '@/components/projects/editor/EditorCanvas';
