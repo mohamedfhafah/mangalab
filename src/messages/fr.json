@@ -46,6 +46,17 @@
         "noNotifications": "Aucune notification pour le moment",
         "viewAll": "Voir toutes les notifications",
         "loading": "Chargement des notifications...",
+        "actionLabel": "Ouvrir la notification",
+        "dismissLabel": "Ignorer la notification",
+        "error": "Impossible de charger les notifications.",
+        "retry": "Réessayer",
+        "page": {
+            "backToDashboard": "Retour au tableau de bord",
+            "subtitleUnread": "{count} non lues",
+            "subtitleAllCaughtUp": "Tout est à jour !",
+            "emptyTitle": "Aucune notification",
+            "emptySubtitle": "Tout est à jour !"
+        },
         "time": {
             "justNow": "À l'instant",
             "minutesAgo": "Il y a {count}m",
