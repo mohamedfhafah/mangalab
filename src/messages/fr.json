@@ -1451,6 +1451,7 @@
             "creditsRemaining": "Crédits Restants",
             "projectsCreated": "Projets Créés",
             "pagesProcessed": "Pages Traitées",
+            "processingRate": "Taux de traitement : {count}%",
             "creditsUsed": "Crédits Utilisés (30j)",
             "projects": "Projets"
         },
