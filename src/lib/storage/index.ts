@@ -17,6 +17,17 @@ export interface UploadResult {
 const HAS_BLOB_TOKEN = !!process.env.BLOB_READ_WRITE_TOKEN;
 const logger = createLogger('storage');
 const UPLOADS_URL_PREFIX = '/uploads/';
+const PATH_SEGMENT_REGEX = /[^a-zA-Z0-9_-]/g;
+
+const sanitizePathComponent = (value: string): string =>
+    value.replace(PATH_SEGMENT_REGEX, '');
+
+const sanitizePath = (value: string): string =>
+    value
+        .split(/[\\/]+/)
+        .map(segment => sanitizePathComponent(segment))
+        .filter(Boolean)
+        .join('/');
 
 function getLocalUploadRoot(): string {
     const root = process.env.LOCAL_UPLOAD_ROOT;
@@ -99,7 +110,11 @@ export async function uploadFile(
 
     // Create unique path
     const timestamp = Date.now();
-    const pathname = `${session.user.id}/${folder}/${timestamp}-${filename}`;
+    const safeUserId = sanitizePathComponent(session.user.id);
+    const safeFolder = sanitizePath(folder);
+    const pathname = [safeUserId, safeFolder, `${timestamp}-${filename}`]
+        .filter(Boolean)
+        .join('/');
 
     if (HAS_BLOB_TOKEN) {
         // Upload to Vercel Blob
@@ -172,7 +187,11 @@ export async function uploadFileForUser(
     }
 
     const timestamp = Date.now();
-    const pathname = `${userId}/${folder}/${timestamp}-${filename}`;
+    const safeUserId = sanitizePathComponent(userId);
+    const safeFolder = sanitizePath(folder);
+    const pathname = [safeUserId, safeFolder, `${timestamp}-${filename}`]
+        .filter(Boolean)
+        .join('/');
 
     if (HAS_BLOB_TOKEN) {
         const blob = await put(pathname, file, {

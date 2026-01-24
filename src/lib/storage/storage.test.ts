@@ -95,6 +95,23 @@ describe('storage', () => {
         expect(result.size).toBe(payload.size);
     });
 
+    it('sanitizes paths for uploadFileForUser', async () => {
+        const { uploadFileForUser } = await loadStorage();
+        const payload = Buffer.from('safe-file');
+        const result = await uploadFileForUser(
+            'user-1/../../evil',
+            payload,
+            '../bad/dir',
+            'sample.png',
+            'image/png'
+        );
+
+        expect(result.pathname).not.toMatch(/\.\./);
+        expect(result.pathname).not.toMatch(/\\/);
+        expect(result.pathname).toContain('user-1evil');
+        expect(result.pathname).toContain('bad/dir');
+    });
+
     it('reads local uploads as base64', async () => {
         const { getFileAsBase64 } = await loadStorage();
         const folder = path.join(localUploadRoot, 'user-1', 'base64');
