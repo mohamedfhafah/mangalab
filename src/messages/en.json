@@ -108,8 +108,11 @@
             "title": "Security",
             "subtitle": "Update your password and security settings",
             "currentPassword": "Current Password",
+            "currentPasswordPlaceholder": "Enter current password",
             "newPassword": "New Password",
+            "newPasswordPlaceholder": "Enter new password (min 8 characters)",
             "confirmPassword": "Confirm New Password",
+            "confirmPasswordPlaceholder": "Confirm new password",
             "changePassword": "Change Password",
             "passwordMismatch": "Passwords do not match",
             "passwordMinLength": "Password must be at least 8 characters",
@@ -126,6 +129,12 @@
             "defaultResolution": "Default Resolution",
             "autoColorize": "Auto-colorize",
             "autoColorizeDesc": "Automatically colorize after upload",
+            "resolutionOptions": {
+                "sd": { "label": "SD (1x)", "desc": "Fast" },
+                "hd": { "label": "HD (2x)", "desc": "Recommended" },
+                "hdPlus": { "label": "HD+ (3x)", "desc": "Pro" },
+                "fourK": { "label": "4K (4x)", "desc": "Ultra" }
+            },
             "notifications": "Notifications",
             "notificationSound": "Notification Sound",
             "notificationSoundDesc": "Play a sound for notifications",
@@ -148,6 +157,8 @@
             "currentTheme": "Current Theme",
             "dark": "Dark (Default)",
             "light": "Light",
+            "darkMode": "Dark",
+            "lightMode": "Light",
             "switchTo": "Switch to {mode} Mode"
         },
         "diagnostics": {
