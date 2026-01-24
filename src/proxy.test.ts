@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
+import type { Session } from 'next-auth';
 
-const authMock = vi.hoisted(() => vi.fn());
+const authMock = vi.hoisted(() => vi.fn<() => Promise<Session | null>>());
 
 vi.mock('next-auth', () => ({
     default: () => ({
