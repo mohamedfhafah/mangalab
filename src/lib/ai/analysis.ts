@@ -4,7 +4,7 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 // Lazy-initialized Gemini client
 let genAI: GoogleGenerativeAI | null = null;

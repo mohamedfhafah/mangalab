@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
-import { createLogger } from '@/lib/logger';
-import { CharacterInputSchema, normalizeProfileUpdate } from '@/lib/character-profile';
+import { createLogger } from '@/lib/utils/logger';
+import { CharacterInputSchema, normalizeProfileUpdate } from '@/lib/characters/character-profile';
 
 const logger = createLogger('character-detail');
 

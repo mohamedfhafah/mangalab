@@ -1,7 +1,7 @@
 import { Resend } from 'resend';
 import crypto from 'crypto';
-import { prisma } from './prisma';
-import { createLogger } from './logger';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('email');
 

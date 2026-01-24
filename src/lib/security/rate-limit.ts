@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from './auth';
+import { auth } from '@/lib/auth';
 import {
     getClientIp,
     generateFingerprint,
@@ -8,7 +8,7 @@ import {
     detectAbuse,
     logSecurityEvent,
     blockEntity
-} from './security';
+} from './index';
 
 type RateLimitTier = 'anonymous' | 'authenticated' | 'pro' | 'proPlus' | 'registration' | 'passwordReset' | 'login';
 

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('billing-page');
 

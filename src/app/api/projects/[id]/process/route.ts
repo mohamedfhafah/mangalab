@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/gemini';
-import { analyzePage } from '@/lib/analysis';
+import { prisma } from '@/lib/db/prisma';
+import { colorizePage, translatePage, colorizeAndTranslatePage } from '@/lib/ai/gemini';
+import { analyzePage } from '@/lib/ai/analysis';
 import { getFileAsBase64, uploadFile } from '@/lib/storage';
 import { ColorStyle, Resolution } from '@/types';
-import { notifyProcessingStatus, checkAndNotifyCredits, pushToSSE } from '@/lib/notifications';
+import { notifyProcessingStatus, checkAndNotifyCredits, pushToSSE } from '@/lib/comms/notifications';
 import { Prisma, type CharacterProfile } from '@prisma/client';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { classifyProcessingError, type ProcessingErrorDetails } from '@/lib/processing-errors';
-import { syncProjectProcessingState } from '@/lib/project-processing';
+import { classifyProcessingError, type ProcessingErrorDetails } from '@/lib/processing/processing-errors';
+import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 import {
     detectActiveCharactersFromBase64,
     filterActiveProfiles,
@@ -26,7 +26,7 @@ import {
     type ReferenceImageCache,
     type SceneContext,
     type DetectionResult,
-} from '@/lib/character-detection';
+} from '@/lib/ai/character-detection';
 
 const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;

@@ -9,7 +9,7 @@ const blobMocks = vi.hoisted(() => ({
     list: vi.fn(),
 }));
 
-vi.mock('./auth', () => ({
+vi.mock('@/lib/auth', () => ({
     auth: authMock,
 }));
 
@@ -29,7 +29,7 @@ async function loadStorage(blobToken?: string) {
     }
     process.env.LOCAL_UPLOAD_ROOT = localUploadRoot;
     vi.resetModules();
-    return await import('./storage');
+    return await import('./index');
 }
 
 describe('storage', () => {

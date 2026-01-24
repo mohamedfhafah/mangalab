@@ -14,7 +14,7 @@ const getGenAIMock = vi.hoisted(() => vi.fn(() => ({
 })));
 const getFileAsBase64Mock = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/gemini', () => ({
+vi.mock('@/lib/ai/gemini', () => ({
     getGenAI: getGenAIMock,
     getTextGenAI: getGenAIMock,
     getVisionGenAI: getGenAIMock,
@@ -33,11 +33,7 @@ import {
     filterActiveProfiles,
     shouldUseDetection,
     validateColorization,
-} from '@/lib/character-detection';
-
-vi.mock('./auth', () => ({
-    auth: vi.fn(),
-}));
+} from '@/lib/ai/character-detection';
 
 beforeEach(() => {
     vi.clearAllMocks();

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { createLogger } from '@/lib/logger';
-import { findDuplicateGroups, LibraryEntry } from '@/lib/character-library';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
+import { findDuplicateGroups, LibraryEntry } from '@/lib/characters/character-library';
 
 const logger = createLogger('character-library-duplicates');
 

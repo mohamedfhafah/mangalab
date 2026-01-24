@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { Button } from '@/components/ui';
 import { Check, X, Sparkles, Zap, Crown, HelpCircle, Coins, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SUBSCRIPTION_TIERS, CREDIT_PACKS, BillingPeriod, getTierPrice, getYearlySavings } from '@/lib/pricing';
+import { SUBSCRIPTION_TIERS, CREDIT_PACKS, BillingPeriod, getTierPrice, getYearlySavings } from '@/lib/billing/pricing';
 import { useSession } from 'next-auth/react';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('pricing');

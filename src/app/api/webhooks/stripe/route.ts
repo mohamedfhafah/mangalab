@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { getInvoiceSubscriptionId, getSubscriptionPeriodEnd, stripe } from '@/lib/stripe';
-import { prisma } from '@/lib/prisma';
+import { getInvoiceSubscriptionId, getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
+import { prisma } from '@/lib/db/prisma';
 import Stripe from 'stripe';
-import { notifyCreditsAdded } from '@/lib/notifications';
+import { notifyCreditsAdded } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority, SubscriptionStatus, BillingPeriod } from '@prisma/client';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('stripe-webhook');
 

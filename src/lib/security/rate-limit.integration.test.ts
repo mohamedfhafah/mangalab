@@ -11,11 +11,11 @@ const securityMocks = vi.hoisted(() => ({
     blockEntity: vi.fn(),
 }));
 
-vi.mock('./auth', () => ({
+vi.mock('@/lib/auth', () => ({
     auth: authMock,
 }));
 
-vi.mock('./security', () => securityMocks);
+vi.mock('./index', () => securityMocks);
 
 import { quickRateLimit, withRateLimit } from './rate-limit';
 

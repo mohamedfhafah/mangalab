@@ -2,7 +2,7 @@
  * Server-side reCAPTCHA v3 verification
  */
 
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('captcha');
 const RECAPTCHA_SECRET_KEY = process.env.RECAPTCHA_SECRET_KEY;

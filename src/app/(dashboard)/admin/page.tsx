@@ -5,7 +5,7 @@ import { Card, Button, Input } from '@/components/ui';
 import { Users, Folder, ShieldAlert, Activity, ArrowLeft, Lock, Unlock, Clock, Globe, Search, Plus, Minus, Crown, Ban, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('admin-page');

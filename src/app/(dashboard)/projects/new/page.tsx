@@ -13,9 +13,9 @@ import { ProjectUploadStep } from '@/components/projects/new/ProjectUploadStep';
 import { ProjectSettingsStep } from '@/components/projects/new/ProjectSettingsStep';
 import { ProjectReviewStep } from '@/components/projects/new/ProjectReviewStep';
 import type { ExtractedPage, ProjectSettings } from '@/components/projects/new/types';
-import { extractPagesFromPDF } from '@/lib/pdf';
+import { extractPagesFromPDF } from '@/lib/storage/pdf';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('project-wizard');

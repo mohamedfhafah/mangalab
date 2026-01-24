@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { stripe } from '@/lib/stripe';
-import { withRateLimit } from '@/lib/rate-limit';
-import { CREDIT_PACKS, SUBSCRIPTION_TIERS, BillingPeriod, getTierPrice } from '@/lib/pricing';
-import { createLogger } from '@/lib/logger';
+import { stripe } from '@/lib/billing/stripe';
+import { withRateLimit } from '@/lib/security/rate-limit';
+import { CREDIT_PACKS, SUBSCRIPTION_TIERS, BillingPeriod, getTierPrice } from '@/lib/billing/pricing';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('checkout');
 

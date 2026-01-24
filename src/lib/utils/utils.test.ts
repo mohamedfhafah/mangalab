@@ -13,7 +13,7 @@ import {
     isClient,
     sleep,
     truncate,
-} from './utils';
+} from './index';
 
 afterEach(() => {
     vi.unstubAllGlobals();

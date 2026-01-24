@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { prisma } from '@/lib/db/prisma';
 import { headers } from 'next/headers';
 import crypto from 'crypto';
 

@@ -1,4 +1,4 @@
-import { DEFAULT_COLOR, DEFAULT_SKIN_TONE } from '@/lib/character-profile';
+import { DEFAULT_COLOR, DEFAULT_SKIN_TONE } from '@/lib/characters/character-profile';
 
 export type LibraryEntry = {
     id: string;

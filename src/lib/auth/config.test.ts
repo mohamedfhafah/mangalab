@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { authConfig } from './auth.config';
+import { authConfig } from './config';
 
 describe('authConfig', () => {
     it('hydrates session user fields from token', async () => {

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
-import { createLogger } from '@/lib/logger';
-import { getTextGenAI, getVisionGenAI } from '@/lib/gemini';
-import { withRateLimit } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/utils/logger';
+import { getTextGenAI, getVisionGenAI } from '@/lib/ai/gemini';
+import { withRateLimit } from '@/lib/security/rate-limit';
 import { getFileAsBase64 } from '@/lib/storage';
-import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterProfile } from '@/lib/character-profile';
-import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/character-detection/support';
+import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
+import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 
 const logger = createLogger('character-ultra-analysis');
 

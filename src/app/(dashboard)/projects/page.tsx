@@ -8,7 +8,7 @@ import { Button, Card } from '@/components/ui';
 import ProjectActions from '@/components/dashboard/ProjectActions';
 import { Search, FolderPlus, Folder, Filter, FileText, BookOpen, Monitor, Languages, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations, useLocale } from 'next-intl';
 
 const logger = createLogger('projects-page');

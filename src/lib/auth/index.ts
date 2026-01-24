@@ -1,12 +1,12 @@
 import NextAuth from 'next-auth';
 import { PrismaAdapter } from '@auth/prisma-adapter';
-import { sendWelcomeNotification } from './notifications';
+import { sendWelcomeNotification } from '@/lib/comms/notifications';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import GitHub from 'next-auth/providers/github';
 import bcrypt from 'bcryptjs';
-import { prisma } from './prisma';
-import { authConfig } from './auth.config';
+import { prisma } from '@/lib/db/prisma';
+import { authConfig } from './config';
 
 // Password validation regex
 // At least 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char

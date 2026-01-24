@@ -8,7 +8,7 @@ import { MangaSearchInput } from './MangaSearchInput';
 import { UltraAnalysisModal } from './UltraAnalysisModal';
 import { ReferenceImageUpload } from './ReferenceImageUpload';
 import { CharacterLibraryPicker } from './CharacterLibraryPicker';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('character-wizard');

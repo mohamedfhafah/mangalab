@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { markAllAsRead } from '@/lib/notifications';
-import { createLogger } from '@/lib/logger';
+import { markAllAsRead } from '@/lib/comms/notifications';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('notifications-mark-all');
 

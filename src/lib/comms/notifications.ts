@@ -1,7 +1,7 @@
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { NotificationType, NotificationPriority, Notification, Prisma } from '@prisma/client';
 import { Resend } from 'resend';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('notifications');
 const EMAIL_FROM = process.env.EMAIL_FROM || 'MangaLab <noreply@mangalab.dev>';

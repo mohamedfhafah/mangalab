@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { getUserNotifications, createNotification } from '@/lib/notifications';
+import { getUserNotifications, createNotification } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('notifications-api');
 

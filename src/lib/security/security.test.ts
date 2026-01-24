@@ -41,7 +41,7 @@ vi.mock('next/headers', () => ({
     headers: headersMock,
 }));
 
-vi.mock('./prisma', () => ({
+vi.mock('@/lib/db/prisma', () => ({
     prisma: mockPrisma,
 }));
 
@@ -54,7 +54,7 @@ import {
     isBlocked,
     logSecurityEvent,
     validateFileUpload,
-} from './security';
+} from './index';
 
 const createHeaders = (values: Record<string, string>) => new Headers(values);
 
@@ -192,7 +192,7 @@ describe('security', () => {
             'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
         }));
 
-        const { getUserAgent } = await import('./security');
+        const { getUserAgent } = await import('./index');
         const result = await getUserAgent();
 
         expect(result).toBe('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
@@ -201,7 +201,7 @@ describe('security', () => {
     it('returns null when user agent is missing', async () => {
         headersMock.mockResolvedValue(createHeaders({}));
 
-        const { getUserAgent } = await import('./security');
+        const { getUserAgent } = await import('./index');
         const result = await getUserAgent();
 
         expect(result).toBeNull();
@@ -219,7 +219,7 @@ describe('security', () => {
 });
 
 // ===== logUsage Tests (lines 138-142) =====
-import { logUsage } from './security';
+import { logUsage } from './index';
 
 describe('logUsage', () => {
     beforeEach(() => {

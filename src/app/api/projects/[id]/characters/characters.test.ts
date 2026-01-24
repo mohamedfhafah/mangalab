@@ -11,7 +11,7 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 // Mock prisma
-vi.mock('@/lib/prisma', () => ({
+vi.mock('@/lib/db/prisma', () => ({
     prisma: {
         project: {
             findFirst: vi.fn(),

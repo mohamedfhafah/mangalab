@@ -1,7 +1,7 @@
-import { prisma } from './prisma';
+import { prisma } from '@/lib/db/prisma';
 import type { JobStatus, PageStatus, ProjectStatus, Prisma } from '@prisma/client';
 
-const ACTIVE_JOB_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED'] as const;
+const ACTIVE_JOB_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED'] as const satisfies readonly JobStatus[];
 const IN_PROGRESS_PAGE_STATUSES = ['PROCESSING', 'ANALYZING'] as const;
 const FINAL_PAGE_STATUSES = ['COMPLETED', 'FAILED', 'SKIPPED'] as const;
 
@@ -100,7 +100,7 @@ export const getProjectProcessingSnapshot = async (
         prismaClient.processingJob.findFirst({
             where: {
                 projectId,
-                status: { in: ACTIVE_JOB_STATUSES as JobStatus[] },
+                status: { in: [...ACTIVE_JOB_STATUSES] },
             },
             select: { id: true },
             orderBy: { createdAt: 'desc' },

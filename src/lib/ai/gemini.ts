@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { ColorStyle, Resolution } from '@/types';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 // Lazy-initialized Google Gen AI client with Vertex AI
 let genAI: GoogleGenAI | null = null;

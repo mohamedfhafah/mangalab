@@ -15,7 +15,7 @@ const prismaMock = vi.hoisted(() => ({
     },
 }));
 
-vi.mock('./prisma', () => ({
+vi.mock('@/lib/db/prisma', () => ({
     prisma: prismaMock,
 }));
 

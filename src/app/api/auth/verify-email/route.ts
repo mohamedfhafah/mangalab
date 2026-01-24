@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyEmailToken } from '@/lib/email';
+import { verifyEmailToken } from '@/lib/comms/email';
 
 /**
  * Verify email endpoint

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import archiver from 'archiver';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { PassThrough } from 'stream';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('project-download');
 

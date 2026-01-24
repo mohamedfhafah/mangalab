@@ -1,7 +1,7 @@
-import { createLogger } from '@/lib/logger';
-import { getVisionGenAI } from '@/lib/gemini';
+import { createLogger } from '@/lib/utils/logger';
+import { getVisionGenAI } from '@/lib/ai/gemini';
 import { getFileAsBase64 } from '@/lib/storage';
-import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/character-detection/support';
+import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 import { z } from 'zod';
 import {
     COLOR_WORDS,
@@ -12,7 +12,7 @@ import {
     normalizeProfileInput,
     type NormalizedCharacterProfile,
     type CharacterSource,
-} from '@/lib/character-profile';
+} from '@/lib/characters/character-profile';
 
 const logger = createLogger('character-search');
 

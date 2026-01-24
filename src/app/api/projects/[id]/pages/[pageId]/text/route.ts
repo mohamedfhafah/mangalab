@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { uploadFileForUser } from '@/lib/storage';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
-import { syncProjectProcessingState } from '@/lib/project-processing';
+import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 
 const logger = createLogger('page-text');
 const MAX_REVISIONS = 20;

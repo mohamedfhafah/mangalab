@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { stripe } from '@/lib/stripe';
-import { prisma } from '@/lib/prisma';
-import { notifyCreditsAdded } from '@/lib/notifications';
+import { stripe } from '@/lib/billing/stripe';
+import { prisma } from '@/lib/db/prisma';
+import { notifyCreditsAdded } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('verify-payment');
 

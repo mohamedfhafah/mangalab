@@ -5,10 +5,10 @@
  */
 
 import { createHash } from 'crypto';
-import { getVisionGenAI } from '@/lib/gemini';
+import { getVisionGenAI } from '@/lib/ai/gemini';
 import { getFileAsBase64 } from '@/lib/storage';
 import { CharacterProfile } from '@prisma/client';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import type { DetectionResult, SceneContext } from './character-detection/types';
 import { getSemanticColorName } from './character-detection/colors';
 import {

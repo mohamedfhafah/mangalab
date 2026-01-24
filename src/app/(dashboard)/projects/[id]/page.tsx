@@ -8,7 +8,7 @@ import { Button, Card } from '@/components/ui';
 import { CharacterList } from '@/components/CharacterProfile';
 import { Download, Check, AlertTriangle, Zap, ArrowLeft, FileText, Image as ImageIcon, FolderDown, FileIcon, Users, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 
 const logger = createLogger('project-page');

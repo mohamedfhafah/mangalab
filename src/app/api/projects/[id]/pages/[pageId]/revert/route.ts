@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { createLogger } from '@/lib/logger';
+import { prisma } from '@/lib/db/prisma';
+import { createLogger } from '@/lib/utils/logger';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
-import { syncProjectProcessingState } from '@/lib/project-processing';
+import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 
 const logger = createLogger('page-revert');
 

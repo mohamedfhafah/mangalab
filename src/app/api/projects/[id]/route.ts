@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { uploadFile } from '@/lib/storage';
-import { createLogger } from '@/lib/logger';
-import { syncProjectProcessingState } from '@/lib/project-processing';
+import { createLogger } from '@/lib/utils/logger';
+import { syncProjectProcessingState } from '@/lib/processing/project-processing';
 
 const logger = createLogger('project');
 

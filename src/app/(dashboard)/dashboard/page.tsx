@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma } from '@/lib/db/prisma';
 import { Button, Card } from '@/components/ui';
 import { ProcessingQueue } from '@/components/dashboard/ProcessingQueue';
 import { UsageStats } from '@/components/dashboard/UsageStats';

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { resetPasswordWithToken } from '@/lib/email';
+import { resetPasswordWithToken } from '@/lib/comms/email';
 import { PASSWORD_REGEX } from '@/lib/auth';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('reset-password');
 

@@ -22,7 +22,7 @@ vi.mock('resend', () => ({
     Resend: resendConstructorMock,
 }));
 
-vi.mock('./prisma', () => ({
+vi.mock('@/lib/db/prisma', () => ({
     prisma: prismaMock,
 }));
 

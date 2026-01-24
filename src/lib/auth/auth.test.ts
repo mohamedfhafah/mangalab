@@ -37,15 +37,15 @@ vi.mock('next-auth/providers/credentials', () => ({
     default: (options: Record<string, unknown>) => ({ id: 'credentials', ...options }),
 }));
 
-vi.mock('./prisma', () => ({
+vi.mock('@/lib/db/prisma', () => ({
     prisma: prismaMock,
 }));
 
-vi.mock('./notifications', () => ({
+vi.mock('@/lib/comms/notifications', () => ({
     sendWelcomeNotification: sendWelcomeNotificationMock,
 }));
 
-import { PASSWORD_REGEX, hashPassword, verifyPassword } from './auth';
+import { PASSWORD_REGEX, hashPassword, verifyPassword } from './index';
 
 // Type for JWT callback result
 interface TokenResult {

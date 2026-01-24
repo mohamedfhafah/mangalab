@@ -1,9 +1,9 @@
 import { put, del, list } from '@vercel/blob';
-import { auth } from './auth';
+import { auth } from '@/lib/auth';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/types';
 import { mkdir, writeFile, readFile, unlink, readdir } from 'fs/promises';
 import path from 'path';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 export interface UploadResult {
     url: string;

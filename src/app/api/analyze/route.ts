@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { analyzePage } from '@/lib/analysis';
-import { withRateLimit } from '@/lib/rate-limit';
+import { analyzePage } from '@/lib/ai/analysis';
+import { withRateLimit } from '@/lib/security/rate-limit';
 import { z } from 'zod';
-import { createLogger } from '@/lib/logger';
+import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('analyze');
 
