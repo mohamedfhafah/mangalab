@@ -21,6 +21,7 @@ export async function GET() {
             select: {
                 credits: true,
                 plan: true,
+                isUnlimited: true,
             },
         });
 
@@ -144,7 +145,7 @@ export async function GET() {
             user: {
                 credits: user?.credits ?? 0,
                 plan: user?.plan ?? 'FREE',
-                isUnlimited: (user?.credits ?? 0) < 0,
+                isUnlimited: user?.isUnlimited ?? false,
             },
             summary: {
                 totalCreditsUsed,

@@ -258,10 +258,17 @@ Return JSON with merged, deduplicated characters:
         }
 
         if (!user.isUnlimited) {
-            await prisma.user.update({
-                where: { id: session.user.id },
+            const deduction = await prisma.user.updateMany({
+                where: { id: session.user.id, credits: { gte: ULTRA_ANALYSIS_COST } },
                 data: { credits: { decrement: ULTRA_ANALYSIS_COST } },
             });
+
+            if (deduction.count === 0) {
+                return NextResponse.json(
+                    { error: 'Insufficient credits - please try again' },
+                    { status: 402 }
+                );
+            }
         }
 
         // Step 6: Save profiles (only for real projects)

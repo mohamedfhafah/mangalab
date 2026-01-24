@@ -6,6 +6,7 @@ import Stripe from 'stripe';
 import { notifyCreditsAdded } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority, SubscriptionStatus, BillingPeriod } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
+import { parsePositiveCreditsAmount } from '@/lib/billing/credit-guards';
 
 const logger = createLogger('stripe-webhook');
 
@@ -94,11 +95,12 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
         return;
     }
 
-    const creditsToAdd = parseInt(creditsStr, 10);
-    if (isNaN(creditsToAdd)) {
-        logger.warn('Invalid credits value', creditsStr);
+    const creditsParsed = parsePositiveCreditsAmount(creditsStr);
+    if (!creditsParsed.ok) {
+        logger.warn('Invalid credits value', creditsParsed.error);
         return;
     }
+    const creditsToAdd = creditsParsed.value;
 
     logger.info(`Fulfilling order for user ${userId}: +${creditsToAdd} credits (${type})`);
 

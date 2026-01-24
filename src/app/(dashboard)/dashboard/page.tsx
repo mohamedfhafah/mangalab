@@ -92,7 +92,7 @@ export default async function DashboardPage() {
                         </div>
                         <div>
                             <span className="block text-3xl font-bold font-heading text-foreground">
-                                {user?.isUnlimited || user?.credits === -1 ? '∞' : user?.credits ?? session.user.credits}
+                                {(user?.isUnlimited ?? session.user.isUnlimited) ? '∞' : user?.credits ?? session.user.credits}
                             </span>
                             <span className="text-sm text-muted-foreground font-medium uppercase tracking-wider">{t('stats.creditsRemaining')}</span>
                         </div>

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db/prisma';
 import { notifyCreditsAdded } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
+import { parsePositiveCreditsAmount } from '@/lib/billing/credit-guards';
 
 const logger = createLogger('verify-payment');
 
@@ -79,7 +80,12 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: 'Invalid session metadata' }, { status: 400 });
         }
 
-        const creditsToAdd = parseInt(creditsStr, 10);
+        const creditsParsed = parsePositiveCreditsAmount(creditsStr);
+        if (!creditsParsed.ok) {
+            return NextResponse.json({ error: creditsParsed.error }, { status: 400 });
+        }
+
+        const creditsToAdd = creditsParsed.value;
 
         // ========== ATOMIC FULFILLMENT WITH IDEMPOTENCY ==========
         // Use a transaction to ensure atomicity: record payment + add credits

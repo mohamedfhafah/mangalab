@@ -490,7 +490,7 @@ export default function SettingsPage() {
                         </div>
                         <div className="text-sm text-zinc-400 flex items-center justify-center md:justify-start gap-2">
                             <Zap size={14} className="text-yellow-400" />
-                            {session?.user?.credits === -1 ? t('subscription.unlimited') : `${session?.user?.credits ?? 0} ${t('subscription.creditsRemaining').replace('{count}', '')}`}
+                            {session?.user?.isUnlimited ? t('subscription.unlimited') : `${session?.user?.credits ?? 0} ${t('subscription.creditsRemaining').replace('{count}', '')}`}
                         </div>
                     </div>
                     <Button variant="secondary" onClick={() => router.push('/pricing')}>

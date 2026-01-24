@@ -691,12 +691,16 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 },
             });
 
-            if (!project.user.isUnlimited) {
-                await prisma.user.update({
-                    where: { id: userId },
+            if (!project.user.isUnlimited && totalCredits > 0) {
+                const deduction = await prisma.user.updateMany({
+                    where: { id: userId, credits: { gte: totalCredits } },
                     data: { credits: { decrement: totalCredits } },
                 });
-            } else {
+
+                if (deduction.count === 0) {
+                    logger.error(`❌ Credit deduction failed for user ${userId} (needed ${totalCredits})`);
+                }
+            } else if (project.user.isUnlimited) {
                 logger.debug(`♾️ Unlimited user ${userId}: 0 credits deducted for ${totalCredits} value work`);
             }
 

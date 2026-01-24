@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
+import { canApplyCreditDelta, parseCreditsAmount } from '@/lib/billing/credit-guards';
 
 const logger = createLogger('admin-users');
 
@@ -139,17 +140,43 @@ export async function PATCH(req: NextRequest) {
         let message = '';
 
         switch (action) {
-            case 'addCredits':
-                const creditsToAdd = parseInt(String(value)) || 0;
-                updateData = { credits: { increment: creditsToAdd } };
-                message = `Added ${creditsToAdd} credits`;
-                break;
+            case 'addCredits': {
+                const parsed = parseCreditsAmount(value);
+                if (!parsed.ok) {
+                    return NextResponse.json({ error: parsed.error }, { status: 400 });
+                }
 
-            case 'setCredits':
-                const newCredits = parseInt(String(value)) || 0;
+                const creditsToAdd = parsed.value;
+                const deltaCheck = canApplyCreditDelta(targetUser.credits, creditsToAdd);
+                if (!deltaCheck.ok) {
+                    return NextResponse.json(
+                        { error: 'Credits cannot go below zero', current: targetUser.credits, requested: creditsToAdd },
+                        { status: 400 }
+                    );
+                }
+
+                updateData = { credits: { increment: creditsToAdd } };
+                message = creditsToAdd >= 0
+                    ? `Added ${creditsToAdd} credits`
+                    : `Removed ${Math.abs(creditsToAdd)} credits`;
+                break;
+            }
+
+            case 'setCredits': {
+                const parsed = parseCreditsAmount(value);
+                if (!parsed.ok) {
+                    return NextResponse.json({ error: parsed.error }, { status: 400 });
+                }
+
+                const newCredits = parsed.value;
+                if (newCredits < 0) {
+                    return NextResponse.json({ error: 'Credits must be zero or greater' }, { status: 400 });
+                }
+
                 updateData = { credits: newCredits };
                 message = `Set credits to ${newCredits}`;
                 break;
+            }
 
             case 'setPlan':
                 if (!['FREE', 'PRO', 'PRO_PLUS'].includes(String(value))) {
