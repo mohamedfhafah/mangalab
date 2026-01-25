@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { getUserNotifications, createNotification } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('notifications-api');
 const DEFAULT_LIMIT = 20;
@@ -11,10 +11,11 @@ const MAX_LIMIT = 100;
 // GET /api/notifications - Fetch user's notifications
 export async function GET(request: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { session, userId } = authResult;
 
         const { searchParams } = new URL(request.url);
         const rawLimit = Number.parseInt(searchParams.get('limit') || '', 10);
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
         const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? rawOffset : 0;
         const unreadOnly = searchParams.get('unreadOnly') === 'true';
 
-        const result = await getUserNotifications(session.user.id, {
+        const result = await getUserNotifications(userId, {
             limit,
             offset,
             unreadOnly,
@@ -49,16 +50,17 @@ export async function GET(request: NextRequest) {
 // POST /api/notifications - Create notification (internal/admin use)
 export async function POST(request: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { session, userId } = authResult;
 
         const body = await request.json();
         const { type, title, message, priority, metadata, actionUrl, userId: _userId } = body;
 
         // Only allow creating notifications for the current user
-        const targetUserId = session.user.id;
+        const targetUserId = userId;
 
         if (!type || !title || !message) {
             return NextResponse.json(

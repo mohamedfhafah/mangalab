@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { analyzePage } from '@/lib/ai/analysis';
 import { withRateLimit } from '@/lib/security/rate-limit';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('analyze');
 
@@ -25,13 +25,9 @@ export async function POST(request: NextRequest) {
     if (rateLimitError) return rateLimitError;
 
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
 
         const body = await request.json();

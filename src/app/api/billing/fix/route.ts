@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
 import { createLogger } from '@/lib/utils/logger';
@@ -21,15 +21,16 @@ const logger = createLogger('billing-fix');
  */
 export async function POST() {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId } = authResult;
 
         // Get current user
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: {
                 plan: true,
                 subscriptionStatus: true,
@@ -132,7 +133,7 @@ export async function POST() {
         }
 
         const updated = await prisma.user.update({
-            where: { id: session.user.id },
+            where: { id: userId },
             data: updateData,
             select: {
                 plan: true,
@@ -142,7 +143,7 @@ export async function POST() {
             },
         });
 
-        logger.info(`User ${session.user.id} synced from Stripe`, updateData);
+        logger.info(`User ${userId} synced from Stripe`, updateData);
 
         return NextResponse.json({
             success: true,

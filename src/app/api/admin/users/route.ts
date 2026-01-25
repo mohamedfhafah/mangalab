@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { canApplyCreditDelta, parseCreditsAmount } from '@/lib/billing/credit-guards';
@@ -13,14 +13,16 @@ const logger = createLogger('admin-users');
  */
 export async function GET(req: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId: adminId } = authResult;
 
         // Check if user is admin
         const admin = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: adminId },
             select: { isAdmin: true },
         });
 
@@ -96,14 +98,16 @@ export async function GET(req: NextRequest) {
  */
 export async function PATCH(req: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId: adminId } = authResult;
 
         // Check if user is admin
         const admin = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: adminId },
             select: { isAdmin: true },
         });
 
@@ -133,7 +137,7 @@ export async function PATCH(req: NextRequest) {
         }
 
         // Prevent admin from modifying themselves for certain actions
-        if (userId === session.user.id && ['toggleAdmin', 'ban'].includes(action)) {
+        if (userId === adminId && ['toggleAdmin', 'ban'].includes(action)) {
             return NextResponse.json({ error: 'Cannot modify yourself' }, { status: 400 });
         }
 
@@ -228,7 +232,7 @@ export async function PATCH(req: NextRequest) {
             });
         }
 
-        logger.info(`Admin ${session.user.id} performed ${action} on user ${userId}: ${message}`);
+        logger.info(`Admin ${adminId} performed ${action} on user ${userId}: ${message}`);
 
         return NextResponse.json({
             success: true,

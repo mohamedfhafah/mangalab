@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
 import { createLogger } from '@/lib/utils/logger';
@@ -16,15 +16,16 @@ const logger = createLogger('admin-fix-user');
  */
 export async function POST(req: NextRequest) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId: adminId } = authResult;
 
         // Check if user is admin
         const admin = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: adminId },
             select: { isAdmin: true },
         });
 
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
             },
         });
 
-        logger.info(`Admin ${session.user.id} fixed user ${targetUser.id}`, updateData);
+        logger.info(`Admin ${adminId} fixed user ${targetUser.id}`, updateData);
 
         return NextResponse.json({
             success: true,

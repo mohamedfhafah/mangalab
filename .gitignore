@@ -17,6 +17,7 @@ node_modules/
 /.next/
 /.next.bak-*
 /out/
+/.next.bak-*
 
 # production
 /build

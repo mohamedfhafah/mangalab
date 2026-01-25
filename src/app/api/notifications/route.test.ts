@@ -3,11 +3,11 @@ import { NextRequest } from 'next/server';
 import { Notification, NotificationPriority, NotificationType } from '@prisma/client';
 
 import { GET } from './route';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { getUserNotifications } from '@/lib/comms/notifications';
 
-vi.mock('@/lib/auth', () => ({
-    auth: vi.fn(),
+vi.mock('@/lib/api/guards', () => ({
+    requireSession: vi.fn(),
 }));
 
 vi.mock('@/lib/comms/notifications', () => ({
@@ -15,7 +15,7 @@ vi.mock('@/lib/comms/notifications', () => ({
     createNotification: vi.fn(),
 }));
 
-const authMock = vi.mocked(auth);
+const requireSessionMock = vi.mocked(requireSession);
 const getUserNotificationsMock = vi.mocked(getUserNotifications);
 
 const baseNotification: Notification = {
@@ -40,7 +40,7 @@ describe('notifications route', () => {
     });
 
     it('returns hasMore when additional notifications exist', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
         getUserNotificationsMock.mockResolvedValue({
             notifications: [baseNotification],
             unreadCount: 2,
@@ -64,7 +64,7 @@ describe('notifications route', () => {
     });
 
     it('clamps pagination params', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
         getUserNotificationsMock.mockResolvedValue({
             notifications: [],
             unreadCount: 0,

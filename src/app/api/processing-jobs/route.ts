@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 
 export async function GET() {
-    const session = await auth();
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await requireSession();
+    if ('response' in authResult) {
+        return authResult.response;
     }
+
+    const { userId } = authResult;
 
     try {
         // Find active processing jobs for this user
         const jobs = await prisma.processingJob.findMany({
             where: {
-                project: { userId: session.user.id },
+                project: { userId },
                 status: { in: ['QUEUED', 'RUNNING', 'PAUSED'] },
             },
             orderBy: { createdAt: 'desc' },

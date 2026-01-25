@@ -1,15 +1,14 @@
 import { NextRequest } from 'next/server';
-import { auth } from '@/lib/auth';
 import { registerSSEConnection, unregisterSSEConnection } from '@/lib/comms/notifications';
+import { requireSession } from '@/lib/api/guards';
 
 // GET /api/notifications/stream - Server-Sent Events endpoint
 export async function GET(request: NextRequest) {
-    const session = await auth();
-    if (!session?.user?.id) {
-        return new Response('Unauthorized', { status: 401 });
+    const authResult = await requireSession();
+    if ('response' in authResult) {
+        return authResult.response;
     }
-
-    const userId = session.user.id;
+    const { userId } = authResult;
 
     // Create a new readable stream
     const stream = new ReadableStream({

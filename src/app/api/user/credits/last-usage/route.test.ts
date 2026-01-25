@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextResponse } from 'next/server';
 
-const authMock = vi.hoisted(() => vi.fn());
+const requireSessionMock = vi.hoisted(() => vi.fn());
 const prismaMock = vi.hoisted(() => ({
     usageLog: {
         findFirst: vi.fn(),
     },
 }));
 
-vi.mock('@/lib/auth', () => ({
-    auth: authMock,
+vi.mock('@/lib/api/guards', () => ({
+    requireSession: requireSessionMock,
 }));
 
 vi.mock('@/lib/db/prisma', () => ({
@@ -23,7 +24,9 @@ describe('credits last usage route', () => {
     });
 
     it('returns 401 when unauthenticated', async () => {
-        authMock.mockResolvedValue(null);
+        requireSessionMock.mockResolvedValue({
+            response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+        });
 
         const response = await GET();
 
@@ -31,7 +34,7 @@ describe('credits last usage route', () => {
     });
 
     it('returns null when no usage exists', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
         prismaMock.usageLog.findFirst.mockResolvedValue(null);
 
         const response = await GET();
@@ -42,7 +45,7 @@ describe('credits last usage route', () => {
     });
 
     it('returns latest usage entry', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
         prismaMock.usageLog.findFirst.mockResolvedValue({
             action: 'process_project',
             credits: 3,
