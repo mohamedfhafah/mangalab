@@ -1,4 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
+import fs from 'fs';
+import path from 'path';
 import type { ColorStyle, Resolution } from '@/types';
 import { createLogger } from '@/lib/utils/logger';
 
@@ -9,6 +11,20 @@ const logger = createLogger('gemini');
 const GEMINI_MAX_CONCURRENCY = Number(process.env.GEMINI_CONCURRENCY || 4);
 let geminiActive = 0;
 const geminiQueue: Array<() => void> = [];
+
+function resolveCredentialsPath(): string | null {
+    const rawPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    if (!rawPath) return null;
+    return path.isAbsolute(rawPath) ? rawPath : path.resolve(process.cwd(), rawPath);
+}
+
+function hasCredentialsFile(filePath: string): boolean {
+    try {
+        return fs.statSync(filePath).isFile();
+    } catch {
+        return false;
+    }
+}
 
 async function withGeminiSlot<T>(fn: () => Promise<T>): Promise<T> {
     if (!Number.isFinite(GEMINI_MAX_CONCURRENCY) || GEMINI_MAX_CONCURRENCY <= 0) {
@@ -37,6 +53,13 @@ export function getGenAI(): GoogleGenAI {
                 'Gemini/Vertex AI not configured. Set GOOGLE_CLOUD_PROJECT in .env and ensure GOOGLE_APPLICATION_CREDENTIALS points to your service account JSON file.'
             );
         }
+        const credentialsPath = resolveCredentialsPath();
+        if (credentialsPath && !hasCredentialsFile(credentialsPath)) {
+            throw new Error(
+                `Gemini/Vertex AI credentials file not found at ${credentialsPath}. ` +
+                'Set GOOGLE_APPLICATION_CREDENTIALS to a valid service account JSON path or remove GOOGLE_CLOUD_PROJECT to use GEMINI_API_KEY.'
+            );
+        }
 
         genAI = new GoogleGenAI({
             vertexai: true,
@@ -61,6 +84,20 @@ export function getTextGenAI(): GoogleGenAI {
 
 export function getVisionGenAI(): GoogleGenAI {
     if (process.env.GOOGLE_CLOUD_PROJECT) {
+        const credentialsPath = resolveCredentialsPath();
+        if (credentialsPath && !hasCredentialsFile(credentialsPath)) {
+            if (process.env.GEMINI_API_KEY) {
+                logger.warn(
+                    `GOOGLE_APPLICATION_CREDENTIALS missing at ${credentialsPath}. ` +
+                    'Falling back to GEMINI_API_KEY for Gemini calls.'
+                );
+                return getTextGenAI();
+            }
+            throw new Error(
+                `Gemini/Vertex AI credentials file not found at ${credentialsPath}. ` +
+                'Set GOOGLE_APPLICATION_CREDENTIALS to a valid service account JSON path or configure GEMINI_API_KEY.'
+            );
+        }
         return getGenAI();
     }
     return getTextGenAI();
