@@ -8,7 +8,7 @@ type ProxySession = Session & {
         id: string;
         name: string;
         email: string;
-        image?: string | null;
+        image?: string;
         plan: Plan;
         credits: number;
         isUnlimited: boolean;
@@ -16,7 +16,7 @@ type ProxySession = Session & {
     };
 };
 
-const authMock = vi.hoisted(() => vi.fn<[], Promise<ProxySession | null>>());
+const authMock = vi.hoisted(() => vi.fn<() => Promise<ProxySession | null>>());
 
 vi.mock('next-auth', () => ({
     default: () => ({
@@ -37,7 +37,6 @@ describe('proxy route protection', () => {
         id: 'user-1',
         name: 'User',
         email: 'user@example.com',
-        image: null,
         plan: 'FREE',
         credits: 0,
         isUnlimited: false,
