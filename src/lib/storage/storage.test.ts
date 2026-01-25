@@ -20,6 +20,9 @@ const originalEnv = {
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     LOCAL_UPLOAD_ROOT: process.env.LOCAL_UPLOAD_ROOT,
 };
+const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const VALID_PNG = Buffer.concat([PNG_HEADER, Buffer.from('png-data')]);
+const PDF_SAMPLE = Buffer.from('%PDF-1.7 sample');
 
 async function loadStorage(blobToken?: string) {
     if (blobToken) {
@@ -57,13 +60,12 @@ describe('storage', () => {
 
     it('uploads files locally when blob token is absent', async () => {
         const { uploadFile } = await loadStorage();
-        const payload = Buffer.from('test-file');
-        const result = await uploadFile(payload, 'tests', 'sample.png', 'image/png');
+        const result = await uploadFile(VALID_PNG, 'tests', 'sample.png', 'image/png');
 
         expect(result.url).toMatch(/^\/uploads\/user-1\/tests\/\d+-sample\.png$/);
         const filePath = path.join(localUploadRoot, result.pathname);
         const stored = await readFile(filePath);
-        expect(stored.toString()).toBe('test-file');
+        expect(stored.subarray(0, PNG_HEADER.length).equals(PNG_HEADER)).toBe(true);
     });
 
     it('rejects uploads when unauthenticated', async () => {
@@ -92,22 +94,21 @@ describe('storage', () => {
 
     it('uploads blobs locally', async () => {
         const { uploadFile } = await loadStorage();
-        const payload = new Blob([Buffer.from('blob-file')], { type: 'image/png' });
+        const payload = new Blob([VALID_PNG], { type: 'image/png' });
 
         const result = await uploadFile(payload, 'tests', 'sample.png', 'image/png');
 
         const filePath = path.join(localUploadRoot, result.pathname);
         const stored = await readFile(filePath);
-        expect(stored.toString()).toBe('blob-file');
+        expect(stored.subarray(0, PNG_HEADER.length).equals(PNG_HEADER)).toBe(true);
         expect(result.size).toBe(payload.size);
     });
 
     it('sanitizes paths for uploadFileForUser', async () => {
         const { uploadFileForUser } = await loadStorage();
-        const payload = Buffer.from('safe-file');
         const result = await uploadFileForUser(
             'user-1/../../evil',
-            payload,
+            VALID_PNG,
             '../bad/dir',
             'sample.png',
             'image/png'
@@ -221,7 +222,7 @@ describe('storage', () => {
         blobMocks.put.mockResolvedValue({ url: 'https://blob.dev/file', pathname: 'user-1/tests/file.png' });
         const { uploadFile } = await loadStorage('token');
 
-        const result = await uploadFile(Buffer.from('test'), 'tests', 'file.png', 'image/png');
+        const result = await uploadFile(VALID_PNG, 'tests', 'file.png', 'image/png');
         expect(blobMocks.put).toHaveBeenCalled();
         expect(result.url).toBe('https://blob.dev/file');
     });
@@ -263,6 +264,20 @@ describe('storage', () => {
         await expect(
             uploadFile(largeBuffer, 'tests', 'large.png', 'image/png')
         ).rejects.toThrow('File too large');
+    });
+
+    it('rejects spoofed content signatures', async () => {
+        const { uploadFile } = await loadStorage();
+        await expect(
+            uploadFile(PDF_SAMPLE, 'tests', 'sample.png', 'image/png')
+        ).rejects.toThrow('File content does not match extension');
+    });
+
+    it('rejects mismatched MIME when content signature differs', async () => {
+        const { uploadFile } = await loadStorage();
+        await expect(
+            uploadFile(PDF_SAMPLE, 'tests', 'sample.pdf', 'image/png')
+        ).rejects.toThrow('File content does not match MIME type');
     });
 
     it('handles delete of non-existent local file gracefully', async () => {
