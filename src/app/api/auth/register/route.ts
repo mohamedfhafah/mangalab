@@ -104,11 +104,11 @@ export async function POST(request: NextRequest) {
         // Hash password
         const hashedPassword = await hashPassword(password);
 
-        // Generate verification token (for when email verification is enabled)
-        const verificationToken = generateVerificationToken();
-        const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
         const requireEmailVerification = process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
+        const verificationToken = requireEmailVerification ? generateVerificationToken() : null;
+        const verificationExpires = requireEmailVerification
+            ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+            : null; // 24 hours
 
         // Create user - grant credits immediately if verification is disabled
         const user = await prisma.user.create({
@@ -133,18 +133,22 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        // Send verification email
-        const emailResult = await sendVerificationEmail(email, name, verificationToken);
-        if (!emailResult.success) {
-            logger.warn('Failed to send verification email', emailResult.error);
-            // Don't fail registration if email fails, user can resend
+        if (requireEmailVerification && verificationToken) {
+            // Send verification email
+            const emailResult = await sendVerificationEmail(email, name, verificationToken);
+            if (!emailResult.success) {
+                logger.warn('Failed to send verification email', emailResult.error);
+                // Don't fail registration if email fails, user can resend
+            }
         }
 
         return NextResponse.json(
             {
-                message: 'Account created! Please check your email to verify your account and receive your free credits.',
+                message: requireEmailVerification
+                    ? 'Account created! Please check your email to verify your account and receive your free credits.'
+                    : 'Account created! You can start using your account now.',
                 user,
-                requiresVerification: true,
+                requiresVerification: requireEmailVerification,
             },
             { status: 201 }
         );
