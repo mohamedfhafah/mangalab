@@ -62,19 +62,111 @@ const ALLOWED_MIME_TYPES = [
  * Allowed file extensions
  */
 const ALLOWED_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf'];
+const SIGNATURE_READ_BYTES = 16;
+
+type SignatureMatch = {
+    extensions: string[];
+    mimes: string[];
+    match: (header: Buffer) => boolean;
+};
+
+const SIGNATURES: SignatureMatch[] = [
+    {
+        extensions: ['pdf'],
+        mimes: ['application/pdf'],
+        match: header => header.length >= 5 && header.subarray(0, 5).toString('ascii') === '%PDF-',
+    },
+    {
+        extensions: ['png'],
+        mimes: ['image/png'],
+        match: header =>
+            header.length >= 8 &&
+            header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+    },
+    {
+        extensions: ['jpg', 'jpeg'],
+        mimes: ['image/jpeg', 'image/jpg'],
+        match: header => header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff,
+    },
+    {
+        extensions: ['webp'],
+        mimes: ['image/webp'],
+        match: header =>
+            header.length >= 12 &&
+            header.subarray(0, 4).toString('ascii') === 'RIFF' &&
+            header.subarray(8, 12).toString('ascii') === 'WEBP',
+    },
+    {
+        extensions: ['gif'],
+        mimes: ['image/gif'],
+        match: header => {
+            if (header.length < 6) return false;
+            const magic = header.subarray(0, 6).toString('ascii');
+            return magic === 'GIF87a' || magic === 'GIF89a';
+        },
+    },
+];
 
 /**
  * Validate file type by extension and MIME type
  */
 function validateFileType(filename: string, contentType?: string): void {
-    const ext = filename.split('.').pop()?.toLowerCase() || '';
+    const ext = getFileExtension(filename);
+    const normalizedContentType = contentType?.toLowerCase();
 
     if (!ALLOWED_EXTENSIONS.includes(ext)) {
         throw new Error(`File type not allowed. Allowed types: ${ALLOWED_EXTENSIONS.join(', ')}`);
     }
 
-    if (contentType && !ALLOWED_MIME_TYPES.includes(contentType)) {
-        throw new Error(`MIME type not allowed: ${contentType}`);
+    if (normalizedContentType && !ALLOWED_MIME_TYPES.includes(normalizedContentType)) {
+        throw new Error(`MIME type not allowed: ${normalizedContentType}`);
+    }
+}
+
+function detectFileSignature(header: Buffer): SignatureMatch | null {
+    for (const signature of SIGNATURES) {
+        if (signature.match(header)) {
+            return signature;
+        }
+    }
+    return null;
+}
+
+async function readFileHeader(file: File | Blob | Buffer, length = SIGNATURE_READ_BYTES): Promise<Buffer> {
+    if (Buffer.isBuffer(file)) {
+        return file.subarray(0, length);
+    }
+
+    if (file instanceof Blob) {
+        const slice = file.slice(0, length);
+        const arrayBuffer = await slice.arrayBuffer();
+        return Buffer.from(arrayBuffer);
+    }
+
+    throw new Error('Invalid file type');
+}
+
+async function validateFileSignature(
+    file: File | Blob | Buffer,
+    filename: string,
+    contentType?: string
+): Promise<void> {
+    const header = await readFileHeader(file);
+    const signature = detectFileSignature(header);
+    if (!signature) {
+        throw new Error('File signature not recognized');
+    }
+
+    const ext = getFileExtension(filename);
+    if (!signature.extensions.includes(ext)) {
+        throw new Error('File content does not match extension');
+    }
+
+    if (contentType) {
+        const normalizedContentType = contentType.toLowerCase();
+        if (!signature.mimes.includes(normalizedContentType)) {
+            throw new Error('File content does not match MIME type');
+        }
     }
 }
 
@@ -107,6 +199,8 @@ export async function uploadFile(
     if (size > maxSize) {
         throw new Error(`File too large. Maximum size: ${formatFileSize(maxSize)}`);
     }
+
+    await validateFileSignature(file, filename, contentType);
 
     // Create unique path
     const timestamp = Date.now();
@@ -185,6 +279,8 @@ export async function uploadFileForUser(
     if (size > maxSize) {
         throw new Error(`File too large. Maximum size: ${formatFileSize(maxSize)}`);
     }
+
+    await validateFileSignature(file, filename, contentType);
 
     const timestamp = Date.now();
     const safeUserId = sanitizePathComponent(userId);
