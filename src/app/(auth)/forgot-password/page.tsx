@@ -92,7 +92,7 @@ export default function ForgotPasswordPage() {
                             </Link>
                         </div>
                     ) : (
-                        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
                             {error && (
                                 <div className="flex items-center gap-2 p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
                                     <AlertCircle size={16} />

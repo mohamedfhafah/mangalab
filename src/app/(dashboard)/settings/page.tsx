@@ -537,7 +537,7 @@ export default function SettingsPage() {
                     </p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-6 max-w-xl">
+                <form method="post" onSubmit={handleSubmit} className="space-y-6 max-w-xl">
                     {message.text && (
                         <div className={cn(
                             "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",
@@ -591,7 +591,7 @@ export default function SettingsPage() {
                         <p className="text-amber-100/80 mt-1">{t('security.oauthBody')}</p>
                     </div>
                 ) : (
-                    <form onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
+                    <form method="post" onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
                         {passwordMessage.text && (
                             <div className={cn(
                                 "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",
