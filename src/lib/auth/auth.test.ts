@@ -124,7 +124,6 @@ describe('auth', () => {
             email: 'user@example.com',
             name: 'User',
             password: hashed,
-            image: null,
         });
         prismaMock.user.update.mockResolvedValue({ id: 'user-1' });
 
@@ -169,7 +168,6 @@ describe('auth', () => {
             email: 'user@example.com',
             name: 'User',
             password: await hashPassword('Str0ngPass!'),
-            image: null,
         });
         await expect(authorize({ email: 'user@example.com', password: 'WrongPass1!' })).rejects.toThrow('Invalid email or password');
     });
@@ -203,7 +201,6 @@ describe('auth', () => {
             id: 'user-1',
             name: 'User',
             email: 'user@example.com',
-            image: null,
             plan: 'PRO',
             credits: 10,
             isUnlimited: false,
@@ -345,7 +342,6 @@ describe('auth', () => {
             id: 'user-1',
             name: 'Test',
             email: 'test@example.com',
-            image: null,
             plan: 'PRO',
             credits: 200,
             isUnlimited: false,
