@@ -155,19 +155,66 @@ const LANGUAGE_NAMES: Record<string, string> = {
     it: 'Italian',
 };
 
-// Helper: Get generation config for image output
-function getImageGenerationConfig(resolution: Resolution) {
-    return {
+type GeminiBackend = 'vertex' | 'api_key';
+
+function getImageGenerationConfig(resolution: Resolution, backend: GeminiBackend) {
+    const config: {
+        temperature: number;
+        topP: number;
+        maxOutputTokens: number;
+        responseModalities: Array<'TEXT' | 'IMAGE'>;
+        imageConfig?: {
+            aspectRatio: '2:3';
+            imageSize: string;
+            outputMimeType: 'image/png';
+        };
+    } = {
         temperature: 1,
         topP: 0.95,
         maxOutputTokens: 32768,
         responseModalities: ['TEXT', 'IMAGE'],
-        imageConfig: {
+    };
+
+    if (backend === 'vertex') {
+        config.imageConfig = {
             aspectRatio: '2:3',
             imageSize: IMAGE_SIZE_MAP[resolution],
             outputMimeType: 'image/png',
-        },
-    };
+        };
+    }
+
+    return config;
+}
+
+function getImageGenAI(): { client: GoogleGenAI; backend: GeminiBackend } {
+    const credentialsPath = resolveCredentialsPath();
+
+    if (process.env.GOOGLE_CLOUD_PROJECT) {
+        if (!credentialsPath || hasCredentialsFile(credentialsPath)) {
+            return { client: getGenAI(), backend: 'vertex' };
+        }
+
+        if (process.env.GEMINI_API_KEY) {
+            logger.warn(
+                `GOOGLE_APPLICATION_CREDENTIALS missing at ${credentialsPath}. ` +
+                'Falling back to GEMINI_API_KEY for Gemini calls.'
+            );
+            return { client: getTextGenAI(), backend: 'api_key' };
+        }
+
+        throw new Error(
+            `Gemini/Vertex AI credentials file not found at ${credentialsPath}. ` +
+            'Set GOOGLE_APPLICATION_CREDENTIALS to a valid service account JSON path or configure GEMINI_API_KEY.'
+        );
+    }
+
+    if (process.env.GEMINI_API_KEY) {
+        return { client: getTextGenAI(), backend: 'api_key' };
+    }
+
+    throw new Error(
+        'Gemini API not configured. Set GEMINI_API_KEY or GOOGLE_CLOUD_PROJECT to enable Gemini calls.'
+    );
 }
 
 // Error classification for intelligent retry
@@ -330,6 +377,7 @@ export async function colorizePage(
 
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
+    const { client, backend } = getImageGenAI();
 
     // Build reference images section for prompt
     const refImagePrompt = referenceImages && referenceImages.length > 0
@@ -361,9 +409,9 @@ Generate and return the colorized image.`;
 
     try {
         const response = await withRetry(
-            () => withGeminiSlot(() => getGenAI().models.generateContent({
+            () => withGeminiSlot(() => client.models.generateContent({
                 model: targetModel,
-                config: getImageGenerationConfig(resolution),
+                config: getImageGenerationConfig(resolution, backend),
                 contents: [{ role: 'user', parts }],
             })),
             { context: `Colorize (${targetModel})` }
@@ -402,6 +450,7 @@ export async function translatePage(
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
     const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
+    const { client, backend } = getImageGenAI();
 
     const prompt = `Translate this manga page to ${targetLanguage}.
 - Replace ALL text in speech bubbles with ${targetLanguage} translation
@@ -414,9 +463,9 @@ Generate and return the translated manga page.`;
 
     try {
         const response = await withRetry(
-            () => withGeminiSlot(() => getGenAI().models.generateContent({
+            () => withGeminiSlot(() => client.models.generateContent({
                 model: targetModel,
-                config: getImageGenerationConfig(resolution),
+                config: getImageGenerationConfig(resolution, backend),
                 contents: [{
                     role: 'user',
                     parts: [
@@ -470,6 +519,7 @@ export async function colorizeAndTranslatePage(
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
     const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
+    const { client, backend } = getImageGenAI();
 
     // Build reference images section for prompt
     const refImagePrompt = referenceImages && referenceImages.length > 0
@@ -509,9 +559,9 @@ Generate the colorized + translated manga page.`;
 
     try {
         const response = await withRetry(
-            () => withGeminiSlot(() => getGenAI().models.generateContent({
+            () => withGeminiSlot(() => client.models.generateContent({
                 model: targetModel,
-                config: getImageGenerationConfig(resolution),
+                config: getImageGenerationConfig(resolution, backend),
                 contents: [{ role: 'user', parts }],
             })),
             { context: `Colorize+Translate (${targetModel})` }

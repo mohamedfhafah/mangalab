@@ -18,6 +18,8 @@ vi.mock('@google/genai', () => ({
 
 const originalEnv = {
     GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT,
+    GOOGLE_APPLICATION_CREDENTIALS: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_FLASH_MODEL_NAME: process.env.GEMINI_FLASH_MODEL_NAME,
     GEMINI_PRO_MODEL_NAME: process.env.GEMINI_PRO_MODEL_NAME,
 };
@@ -27,6 +29,18 @@ function restoreEnv() {
         delete process.env.GOOGLE_CLOUD_PROJECT;
     } else {
         process.env.GOOGLE_CLOUD_PROJECT = originalEnv.GOOGLE_CLOUD_PROJECT;
+    }
+
+    if (originalEnv.GOOGLE_APPLICATION_CREDENTIALS === undefined) {
+        delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    } else {
+        process.env.GOOGLE_APPLICATION_CREDENTIALS = originalEnv.GOOGLE_APPLICATION_CREDENTIALS;
+    }
+
+    if (originalEnv.GEMINI_API_KEY === undefined) {
+        delete process.env.GEMINI_API_KEY;
+    } else {
+        process.env.GEMINI_API_KEY = originalEnv.GEMINI_API_KEY;
     }
 
     if (originalEnv.GEMINI_FLASH_MODEL_NAME === undefined) {
@@ -51,6 +65,8 @@ describe('gemini', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         restoreEnv();
+        delete process.env.GEMINI_API_KEY;
+        delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
         process.env.GOOGLE_CLOUD_PROJECT = 'project-id';
     });
 
@@ -62,7 +78,7 @@ describe('gemini', () => {
         delete process.env.GOOGLE_CLOUD_PROJECT;
         const { translatePage } = await loadGemini();
 
-        await expect(translatePage('iVBORabc', 'en', 'HD' as Resolution)).rejects.toThrow('Gemini/Vertex AI not configured');
+        await expect(translatePage('iVBORabc', 'en', 'HD' as Resolution)).rejects.toThrow('Gemini API not configured');
     });
 
     it('colorizes with flash model for HD resolution', async () => {
