@@ -9,7 +9,7 @@ const STRIPE_API_VERSION = process.env.STRIPE_API_VERSION || '2023-10-16';
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
     // API version - update when upgrading stripe package
-    // Current package: stripe@20.1.0
+    // Current package: stripe@20.2.0
     apiVersion: STRIPE_API_VERSION as Stripe.LatestApiVersion,
     typescript: true,
 });
@@ -31,13 +31,26 @@ function getStatusRank(status: Stripe.Subscription.Status): number {
 }
 
 function getSubscriptionTimestamp(subscription: Stripe.Subscription): number {
-    const timestamps = [
-        subscription.current_period_start,
-        subscription.current_period_end,
-        subscription.canceled_at,
-        subscription.ended_at,
-        subscription.created,
-    ].filter((value): value is number => typeof value === 'number');
+    const timestamps: number[] = [];
+
+    for (const item of subscription.items?.data ?? []) {
+        if (typeof item.current_period_start === 'number') {
+            timestamps.push(item.current_period_start);
+        }
+        if (typeof item.current_period_end === 'number') {
+            timestamps.push(item.current_period_end);
+        }
+    }
+
+    if (typeof subscription.canceled_at === 'number') {
+        timestamps.push(subscription.canceled_at);
+    }
+    if (typeof subscription.ended_at === 'number') {
+        timestamps.push(subscription.ended_at);
+    }
+    if (typeof subscription.created === 'number') {
+        timestamps.push(subscription.created);
+    }
 
     return timestamps.length ? Math.max(...timestamps) : 0;
 }

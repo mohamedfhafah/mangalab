@@ -19,6 +19,15 @@ vi.mock('@/lib/db/prisma', () => ({
 import { GET } from './route';
 
 describe('credits last usage route', () => {
+    const baseUser = {
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        plan: 'FREE',
+        credits: 0,
+        isUnlimited: false,
+    };
+
     beforeEach(() => {
         vi.clearAllMocks();
     });
@@ -34,7 +43,7 @@ describe('credits last usage route', () => {
     });
 
     it('returns null when no usage exists', async () => {
-        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
+        requireSessionMock.mockResolvedValue({ session: { user: baseUser }, userId: 'user-1' });
         prismaMock.usageLog.findFirst.mockResolvedValue(null);
 
         const response = await GET();
@@ -45,7 +54,7 @@ describe('credits last usage route', () => {
     });
 
     it('returns latest usage entry', async () => {
-        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
+        requireSessionMock.mockResolvedValue({ session: { user: baseUser }, userId: 'user-1' });
         prismaMock.usageLog.findFirst.mockResolvedValue({
             action: 'process_project',
             credits: 3,

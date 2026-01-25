@@ -37,10 +37,18 @@ async function loadStorage(blobToken?: string) {
 
 describe('storage', () => {
     const baseDir = path.join(localUploadRoot, 'user-1');
+    const baseUser = {
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        plan: 'FREE',
+        credits: 0,
+        isUnlimited: false,
+    };
 
     beforeEach(() => {
         vi.clearAllMocks();
-        authMock.mockResolvedValue({ user: { id: 'user-1', plan: 'FREE' } });
+        authMock.mockResolvedValue({ user: baseUser });
     });
 
     afterEach(async () => {

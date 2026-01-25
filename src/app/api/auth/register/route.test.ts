@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 
 const prismaMock = vi.hoisted(() => ({
     user: {
@@ -90,13 +91,14 @@ describe('register route', () => {
     it('returns requiresVerification when email verification is enabled', async () => {
         process.env.REQUIRE_EMAIL_VERIFICATION = 'true';
 
-        const request = new Request('http://localhost/api/auth/register', {
+        const request = new NextRequest('http://localhost/api/auth/register', {
             method: 'POST',
             body: JSON.stringify({
                 name: 'Test User',
                 email: 'user@example.com',
                 password: 'Password1!',
             }),
+            headers: { 'content-type': 'application/json' },
         });
 
         const response = await POST(request);
@@ -111,13 +113,14 @@ describe('register route', () => {
     it('returns requiresVerification false when email verification is disabled', async () => {
         process.env.REQUIRE_EMAIL_VERIFICATION = 'false';
 
-        const request = new Request('http://localhost/api/auth/register', {
+        const request = new NextRequest('http://localhost/api/auth/register', {
             method: 'POST',
             body: JSON.stringify({
                 name: 'Test User',
                 email: 'user@example.com',
                 password: 'Password1!',
             }),
+            headers: { 'content-type': 'application/json' },
         });
 
         const response = await POST(request);

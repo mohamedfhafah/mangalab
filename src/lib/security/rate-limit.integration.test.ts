@@ -20,6 +20,15 @@ vi.mock('./index', () => securityMocks);
 import { quickRateLimit, withRateLimit } from './rate-limit';
 
 describe('rate-limit', () => {
+    const baseUser = {
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        plan: 'PRO_PLUS',
+        credits: 0,
+        isUnlimited: false,
+    };
+
     beforeEach(() => {
         vi.clearAllMocks();
         securityMocks.getClientIp.mockResolvedValue('203.0.113.1');
@@ -82,7 +91,7 @@ describe('rate-limit', () => {
     });
 
     it('passes pro tier to rate limit checks', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1', plan: 'PRO_PLUS' } });
+        authMock.mockResolvedValue({ user: baseUser });
 
         await withRateLimit('/api/test');
 

@@ -18,6 +18,15 @@ vi.mock('@/lib/comms/notifications', () => ({
 const requireSessionMock = vi.mocked(requireSession);
 const getUserNotificationsMock = vi.mocked(getUserNotifications);
 
+const baseUser = {
+    id: 'user-1',
+    name: 'Test User',
+    email: 'user@example.com',
+    plan: 'FREE',
+    credits: 0,
+    isUnlimited: false,
+};
+
 const baseNotification: Notification = {
     id: 'notif-1',
     userId: 'user-1',
@@ -40,7 +49,7 @@ describe('notifications route', () => {
     });
 
     it('returns hasMore when additional notifications exist', async () => {
-        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
+        requireSessionMock.mockResolvedValue({ session: { user: baseUser }, userId: 'user-1' });
         getUserNotificationsMock.mockResolvedValue({
             notifications: [baseNotification],
             unreadCount: 2,
@@ -64,7 +73,7 @@ describe('notifications route', () => {
     });
 
     it('clamps pagination params', async () => {
-        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
+        requireSessionMock.mockResolvedValue({ session: { user: baseUser }, userId: 'user-1' });
         getUserNotificationsMock.mockResolvedValue({
             notifications: [],
             unreadCount: 0,

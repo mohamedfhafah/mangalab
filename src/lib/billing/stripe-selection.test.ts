@@ -9,15 +9,42 @@ async function loadStripeModule() {
     return await import('./stripe');
 }
 
+function makeApiList<T>(data: T[]): Stripe.ApiList<T> {
+    return {
+        object: 'list',
+        data,
+        has_more: false,
+        url: '/v1/test',
+    } as Stripe.ApiList<T>;
+}
+
+function makeSubscriptionItem(
+    overrides: Partial<Stripe.SubscriptionItem> = {}
+): Stripe.SubscriptionItem {
+    return {
+        id: 'si_base',
+        object: 'subscription_item',
+        billing_thresholds: null,
+        created: 1,
+        current_period_start: 1,
+        current_period_end: 1,
+        discounts: [],
+        metadata: {},
+        plan: {} as Stripe.Plan,
+        price: {} as Stripe.Price,
+        subscription: 'sub_base',
+        tax_rates: null,
+        ...overrides,
+    } as Stripe.SubscriptionItem;
+}
+
 function makeSubscription(overrides: Partial<Stripe.Subscription>): Stripe.Subscription {
     return {
         id: 'sub_base',
         object: 'subscription',
         status: 'active',
-        items: { data: [] } as Stripe.ApiList<Stripe.SubscriptionItem>,
+        items: makeApiList([makeSubscriptionItem()]),
         created: 1,
-        current_period_start: 1,
-        current_period_end: 1,
         cancel_at_period_end: false,
         customer: 'cus_1',
         livemode: false,
@@ -68,12 +95,12 @@ describe('selectPreferredSubscription', () => {
         const older = makeSubscription({
             id: 'sub_old',
             status: 'active',
-            current_period_end: 100,
+            items: makeApiList([makeSubscriptionItem({ current_period_end: 100 })]),
         });
         const newer = makeSubscription({
             id: 'sub_new',
             status: 'active',
-            current_period_end: 200,
+            items: makeApiList([makeSubscriptionItem({ current_period_end: 200 })]),
         });
 
         const selected = selectPreferredSubscription([older, newer]);

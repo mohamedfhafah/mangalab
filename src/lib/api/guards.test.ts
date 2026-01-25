@@ -22,13 +22,18 @@ vi.mock('@/lib/db/prisma', () => ({
 }));
 
 import { requireSession } from './guards';
-
-type SessionUser = {
-    id: string;
-    sessionId?: string;
-};
+import type { Session } from 'next-auth';
 
 describe('requireSession', () => {
+    const baseUser: Session['user'] = {
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        plan: 'FREE',
+        credits: 0,
+        isUnlimited: false,
+    };
+
     beforeEach(() => {
         vi.clearAllMocks();
     });
@@ -45,7 +50,7 @@ describe('requireSession', () => {
     });
 
     it('allows session when sessionId is active', async () => {
-        const user: SessionUser = { id: 'user-1', sessionId: 'sess-1' };
+        const user: Session['user'] = { ...baseUser, sessionId: 'sess-1' };
         authMock.mockResolvedValue({ user });
         prismaMock.userSession.findFirst.mockResolvedValue({ id: 'sess-1' });
 
@@ -58,7 +63,7 @@ describe('requireSession', () => {
     });
 
     it('rejects revoked sessions when sessionId is missing from active list', async () => {
-        const user: SessionUser = { id: 'user-1', sessionId: 'sess-1' }; 
+        const user: Session['user'] = { ...baseUser, sessionId: 'sess-1' };
         authMock.mockResolvedValue({ user });
         prismaMock.userSession.findFirst.mockResolvedValue(null);
 
@@ -71,7 +76,7 @@ describe('requireSession', () => {
     });
 
     it('allows session when no sessionId but user exists', async () => {
-        const user: SessionUser = { id: 'user-1' };
+        const user: Session['user'] = { ...baseUser };
         authMock.mockResolvedValue({ user });
         prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1' });
 
@@ -84,7 +89,7 @@ describe('requireSession', () => {
     });
 
     it('rejects session when no sessionId and user is missing', async () => {
-        const user: SessionUser = { id: 'user-1' };
+        const user: Session['user'] = { ...baseUser };
         authMock.mockResolvedValue({ user });
         prismaMock.user.findUnique.mockResolvedValue(null);
 
