@@ -51,8 +51,21 @@ export async function generateFingerprint(): Promise<string> {
 }
 
 // Check if entity is blocked
-export async function isBlocked(ip: string, fingerprint?: string, userId?: string): Promise<boolean> {
+export async function isBlocked(
+    ip: string,
+    fingerprint?: string,
+    userId?: string,
+    userEmail?: string
+): Promise<boolean> {
     const now = new Date();
+
+    const userValues: Array<{ type: 'USER'; value: string }> = [];
+    if (userId) {
+        userValues.push({ type: 'USER', value: userId });
+    }
+    if (userEmail) {
+        userValues.push({ type: 'USER', value: userEmail });
+    }
 
     const blockedEntity = await prisma.blockedEntity.findFirst({
         where: {
@@ -61,7 +74,7 @@ export async function isBlocked(ip: string, fingerprint?: string, userId?: strin
                     OR: [
                         { type: 'IP', value: ip },
                         ...(fingerprint ? [{ type: 'FINGERPRINT' as const, value: fingerprint }] : []),
-                        ...(userId ? [{ type: 'USER' as const, value: userId }] : []),
+                        ...userValues,
                     ],
                 },
                 {

@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { canApplyCreditDelta, parseCreditsAmount } from '@/lib/billing/credit-guards';
+import { blockEntity } from '@/lib/security';
 
 const logger = createLogger('admin-users');
 
@@ -192,12 +193,11 @@ export async function PATCH(req: NextRequest) {
                 break;
 
             case 'ban':
-                // Create blocked entity
-                await prisma.blockedEntity.create({
-                    data: {
+                await blockEntity('USER', targetUser.id, String(value) || 'Banned by admin');
+                await prisma.blockedEntity.deleteMany({
+                    where: {
                         type: 'USER',
                         value: targetUser.email,
-                        reason: String(value) || 'Banned by admin',
                     },
                 });
                 message = 'User banned';
@@ -208,7 +208,7 @@ export async function PATCH(req: NextRequest) {
                 await prisma.blockedEntity.deleteMany({
                     where: {
                         type: 'USER',
-                        value: targetUser.email,
+                        value: { in: [targetUser.id, targetUser.email] },
                     },
                 });
                 message = 'User unbanned';
