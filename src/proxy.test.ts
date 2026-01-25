@@ -42,6 +42,10 @@ describe('proxy route protection', () => {
         isUnlimited: false,
         isAdmin: false,
     };
+    const baseSession: ProxySession = {
+        user: baseUser,
+        expires: '2026-01-01T00:00:00.000Z',
+    };
 
     beforeEach(() => {
         authMock.mockReset();
@@ -56,7 +60,7 @@ describe('proxy route protection', () => {
     });
 
     it('redirects non-admin users from diagnostics', async () => {
-        authMock.mockResolvedValue({ user: baseUser });
+        authMock.mockResolvedValue(baseSession);
         const response = await proxy(createRequest('/diagnostics'));
 
         expect(response.status).toBe(307);
@@ -64,7 +68,7 @@ describe('proxy route protection', () => {
     });
 
     it('allows authenticated users to access protected pages', async () => {
-        authMock.mockResolvedValue({ user: baseUser });
+        authMock.mockResolvedValue(baseSession);
         const response = await proxy(createRequest('/characters'));
 
         expect(response.status).toBe(200);
