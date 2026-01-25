@@ -27,6 +27,15 @@ vi.mock('@/lib/db/prisma', () => ({
 import { GET } from './route';
 
 describe('credits history route', () => {
+    const baseUser = {
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        plan: 'PRO',
+        credits: 42,
+        isUnlimited: false,
+    };
+
     beforeEach(() => {
         vi.clearAllMocks();
     });
@@ -40,7 +49,7 @@ describe('credits history route', () => {
     });
 
     it('returns ledger and usage totals from logs', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        authMock.mockResolvedValue({ user: baseUser });
 
         prismaMock.user.findUnique.mockResolvedValue({
             credits: 42,

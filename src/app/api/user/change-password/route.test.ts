@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 
 const requireSessionMock = vi.hoisted(() => vi.fn());
 const prismaMock = vi.hoisted(() => ({
@@ -37,10 +38,19 @@ vi.mock('bcryptjs', () => ({
 import { POST } from './route';
 
 describe('change password route', () => {
+    const baseUser = {
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        plan: 'FREE',
+        credits: 0,
+        isUnlimited: false,
+    };
+
     beforeEach(() => {
         vi.clearAllMocks();
         requireSessionMock.mockResolvedValue({
-            session: { user: { id: 'user-1', sessionId: 'session-1' } },
+            session: { user: { ...baseUser, sessionId: 'session-1' } },
             userId: 'user-1',
         });
         prismaMock.user.findUnique.mockResolvedValue({ password: 'hashed' });
@@ -52,12 +62,13 @@ describe('change password route', () => {
     });
 
     it('rejects weak passwords', async () => {
-        const request = new Request('http://localhost/api/user/change-password', {
+        const request = new NextRequest('http://localhost/api/user/change-password', {
             method: 'POST',
             body: JSON.stringify({
                 currentPassword: 'OldPass1!',
                 newPassword: 'weakpass',
             }),
+            headers: { 'content-type': 'application/json' },
         });
 
         const response = await POST(request);
@@ -70,12 +81,13 @@ describe('change password route', () => {
     });
 
     it('revokes other sessions after password change', async () => {
-        const request = new Request('http://localhost/api/user/change-password', {
+        const request = new NextRequest('http://localhost/api/user/change-password', {
             method: 'POST',
             body: JSON.stringify({
                 currentPassword: 'OldPass1!',
                 newPassword: 'NewPass1!',
             }),
+            headers: { 'content-type': 'application/json' },
         });
 
         const response = await POST(request);
