@@ -156,7 +156,7 @@ export default function ContactPage() {
 
                 {/* Contact Form */}
                 <Card className="lg:col-span-3 p-8 bg-card/80 backdrop-blur-xl border-border">
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    <form method="post" onSubmit={handleSubmit} className="space-y-6">
                         {error && (
                             <div className="flex items-center gap-3 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400">
                                 <AlertCircle size={20} />
