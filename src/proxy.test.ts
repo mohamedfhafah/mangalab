@@ -1,8 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
 import type { Session } from 'next-auth';
+import type { Plan } from '@prisma/client';
 
-const authMock = vi.hoisted(() => vi.fn<() => Promise<Session | null>>());
+type ProxySession = Session & {
+    user: {
+        id: string;
+        name: string;
+        email: string;
+        image?: string | null;
+        plan: Plan;
+        credits: number;
+        isUnlimited: boolean;
+        isAdmin?: boolean;
+    };
+};
+
+const authMock = vi.hoisted(() => vi.fn<[], Promise<ProxySession | null>>());
 
 vi.mock('next-auth', () => ({
     default: () => ({
@@ -19,6 +33,17 @@ const createRequest = (path: string, method: string = 'GET') => ({
 }) as unknown as NextRequest;
 
 describe('proxy route protection', () => {
+    const baseUser: ProxySession['user'] = {
+        id: 'user-1',
+        name: 'User',
+        email: 'user@example.com',
+        image: null,
+        plan: 'FREE',
+        credits: 0,
+        isUnlimited: false,
+        isAdmin: false,
+    };
+
     beforeEach(() => {
         authMock.mockReset();
     });
@@ -32,7 +57,7 @@ describe('proxy route protection', () => {
     });
 
     it('redirects non-admin users from diagnostics', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1', isAdmin: false } });
+        authMock.mockResolvedValue({ user: baseUser });
         const response = await proxy(createRequest('/diagnostics'));
 
         expect(response.status).toBe(307);
@@ -40,7 +65,7 @@ describe('proxy route protection', () => {
     });
 
     it('allows authenticated users to access protected pages', async () => {
-        authMock.mockResolvedValue({ user: { id: 'user-1', isAdmin: false } });
+        authMock.mockResolvedValue({ user: baseUser });
         const response = await proxy(createRequest('/characters'));
 
         expect(response.status).toBe(200);
