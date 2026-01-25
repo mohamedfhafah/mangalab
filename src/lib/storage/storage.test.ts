@@ -83,6 +83,13 @@ describe('storage', () => {
         await expect(uploadFile(Buffer.from('test'), 'tests', 'sample.png', 'text/plain')).rejects.toThrow('MIME type not allowed');
     });
 
+    it('rejects spoofed MIME types for uploadFileForUser', async () => {
+        const { uploadFileForUser } = await loadStorage();
+        await expect(
+            uploadFileForUser('user-1', Buffer.from('test'), 'tests', 'sample.png', 'text/plain')
+        ).rejects.toThrow('MIME type not allowed');
+    });
+
     it('uploads blobs locally', async () => {
         const { uploadFile } = await loadStorage();
         const payload = new Blob([Buffer.from('blob-file')], { type: 'image/png' });
