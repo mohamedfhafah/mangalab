@@ -46,6 +46,8 @@ describe('change password route', () => {
         credits: 0,
         isUnlimited: false,
     };
+    const csrfToken = 'csrf-token';
+    const csrfCookie = `csrf_token=${csrfToken}`;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -68,7 +70,11 @@ describe('change password route', () => {
                 currentPassword: 'OldPass1!',
                 newPassword: 'weakpass',
             }),
-            headers: { 'content-type': 'application/json' },
+            headers: {
+                'content-type': 'application/json',
+                'x-csrf-token': csrfToken,
+                cookie: csrfCookie,
+            },
         });
 
         const response = await POST(request);
@@ -87,7 +93,11 @@ describe('change password route', () => {
                 currentPassword: 'OldPass1!',
                 newPassword: 'NewPass1!',
             }),
-            headers: { 'content-type': 'application/json' },
+            headers: {
+                'content-type': 'application/json',
+                'x-csrf-token': csrfToken,
+                cookie: csrfCookie,
+            },
         });
 
         const response = await POST(request);

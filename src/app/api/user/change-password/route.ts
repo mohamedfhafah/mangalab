@@ -1,10 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getClientIp, logSecurityEvent } from '@/lib/security';
 import { PASSWORD_REGEX } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import { isValidCsrf } from '@/lib/security/csrf';
 
 const changePasswordSchema = z.object({
     currentPassword: z.string().min(1, 'Current password is required'),
@@ -13,8 +14,12 @@ const changePasswordSchema = z.object({
         .regex(PASSWORD_REGEX, 'Password must contain uppercase, lowercase, number, and special character'),
 });
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
     try {
+        if (!isValidCsrf(request)) {
+            return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+        }
+
         const authResult = await requireSession();
         if ('response' in authResult) {
             return authResult.response;

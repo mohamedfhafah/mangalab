@@ -9,6 +9,7 @@ import { WelcomeModal } from '@/components/onboarding/WelcomeModal';
 import { Sparkles, AlertCircle, Check, Github, Loader2 } from 'lucide-react';
 import { useRecaptcha } from '@/hooks/useRecaptcha';
 import { cn } from '@/lib/utils';
+import { useCsrfToken } from '@/hooks/useCsrfToken';
 
 interface FormData {
     name: string;
@@ -34,6 +35,7 @@ export default function RegisterPage() {
     const tFooter = useTranslations('footer');
     const router = useRouter();
     const { executeRecaptcha, isConfigured: captchaConfigured } = useRecaptcha();
+    const { token: csrfToken } = useCsrfToken();
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState<FormErrors>({});
     const [showWelcome, setShowWelcome] = useState(false);
@@ -94,6 +96,12 @@ export default function RegisterPage() {
         setIsLoading(true);
 
         try {
+            if (!csrfToken) {
+                setErrors({ general: t('errorGeneral') });
+                setIsLoading(false);
+                return;
+            }
+
             // Execute reCAPTCHA if configured
             let captchaToken: string | null = null;
             if (captchaConfigured) {
@@ -107,7 +115,10 @@ export default function RegisterPage() {
 
             const response = await fetch('/api/auth/register', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
                 body: JSON.stringify({
                     name: formData.name,
                     email: formData.email,
@@ -203,6 +214,7 @@ export default function RegisterPage() {
 
                         {/* Registration Form */}
                         <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
+                            <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                             {errors.general && (
                                 <div className="flex items-center gap-2 p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
                                     <AlertCircle size={16} />

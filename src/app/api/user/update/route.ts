@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
+import { isValidCsrf } from '@/lib/security/csrf';
 
 const logger = createLogger('user-update');
 
 export async function PATCH(request: NextRequest) {
     try {
+        if (!isValidCsrf(request)) {
+            return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+        }
+
         const authResult = await requireSession();
         if ('response' in authResult) {
             return authResult.response;

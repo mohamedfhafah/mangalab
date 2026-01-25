@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { checkRateLimit, getClientIp, logSecurityEvent } from '@/lib/security';
 import { createPasswordResetToken, sendPasswordResetEmail } from '@/lib/comms/email';
 import { createLogger } from '@/lib/utils/logger';
+import { isValidCsrf } from '@/lib/security/csrf';
 
 const logger = createLogger('forgot-password');
 
@@ -18,6 +19,10 @@ const forgotPasswordSchema = z.object({
  * Always returns success to prevent email enumeration.
  */
 export async function POST(req: NextRequest) {
+    if (!isValidCsrf(req)) {
+        return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+    }
+
     // Rate limit: 3 requests per hour per IP
     const ip = await getClientIp();
     const rateLimit = await checkRateLimit(`password-reset:${ip}`, 'passwordReset');

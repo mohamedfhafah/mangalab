@@ -1,10 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getClientIp, logSecurityEvent } from '@/lib/security';
+import { isValidCsrf } from '@/lib/security/csrf';
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
     try {
+        if (!isValidCsrf(request)) {
+            return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+        }
+
         const authResult = await requireSession();
         if ('response' in authResult) return authResult.response;
 

@@ -51,6 +51,19 @@ import { POST } from './route';
 
 const originalRequireVerification = process.env.REQUIRE_EMAIL_VERIFICATION;
 const originalRecaptcha = process.env.RECAPTCHA_SECRET_KEY;
+const csrfToken = 'csrf-token';
+const csrfCookie = `csrf_token=${csrfToken}`;
+
+const makeRequest = (body: Record<string, unknown>) =>
+    new NextRequest('http://localhost/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: {
+            'content-type': 'application/json',
+            'x-csrf-token': csrfToken,
+            cookie: csrfCookie,
+        },
+    });
 
 describe('register route', () => {
     beforeEach(() => {
@@ -91,14 +104,10 @@ describe('register route', () => {
     it('returns requiresVerification when email verification is enabled', async () => {
         process.env.REQUIRE_EMAIL_VERIFICATION = 'true';
 
-        const request = new NextRequest('http://localhost/api/auth/register', {
-            method: 'POST',
-            body: JSON.stringify({
-                name: 'Test User',
-                email: 'user@example.com',
-                password: 'Password1!',
-            }),
-            headers: { 'content-type': 'application/json' },
+        const request = makeRequest({
+            name: 'Test User',
+            email: 'user@example.com',
+            password: 'Password1!',
         });
 
         const response = await POST(request);
@@ -113,14 +122,10 @@ describe('register route', () => {
     it('returns requiresVerification false when email verification is disabled', async () => {
         process.env.REQUIRE_EMAIL_VERIFICATION = 'false';
 
-        const request = new NextRequest('http://localhost/api/auth/register', {
-            method: 'POST',
-            body: JSON.stringify({
-                name: 'Test User',
-                email: 'user@example.com',
-                password: 'Password1!',
-            }),
-            headers: { 'content-type': 'application/json' },
+        const request = makeRequest({
+            name: 'Test User',
+            email: 'user@example.com',
+            password: 'Password1!',
         });
 
         const response = await POST(request);

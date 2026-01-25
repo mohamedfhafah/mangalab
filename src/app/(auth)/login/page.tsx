@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { signIn } from 'next-auth/react';
+import { getCsrfToken, signIn } from 'next-auth/react';
 import { Button, Input, Card } from '@/components/ui';
 import { Sparkles, AlertCircle, Github, LogIn, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -14,6 +14,7 @@ export default function LoginPage() {
     const searchParams = useSearchParams();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [csrfToken, setCsrfToken] = useState<string | null>(null);
     const [formData, setFormData] = useState({
         email: '',
         password: '',
@@ -28,6 +29,18 @@ export default function LoginPage() {
             setError(t('errorGeneric'));
         }
     }, [searchParams, t]);
+
+    useEffect(() => {
+        let active = true;
+        getCsrfToken().then((token) => {
+            if (active) setCsrfToken(token ?? null);
+        }).catch(() => {
+            if (active) setCsrfToken(null);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -108,6 +121,7 @@ export default function LoginPage() {
 
                     {/* Email/Password Form */}
                     <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
+                        <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                         {error && (
                             <div className="flex items-center gap-2 p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
                                 <AlertCircle size={16} />

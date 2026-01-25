@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { resetPasswordWithToken } from '@/lib/comms/email';
 import { PASSWORD_REGEX } from '@/lib/auth';
 import { createLogger } from '@/lib/utils/logger';
+import { isValidCsrf } from '@/lib/security/csrf';
 
 const logger = createLogger('reset-password');
 
@@ -23,6 +24,10 @@ const resetPasswordSchema = z.object({
  * Reset password using a valid reset token.
  */
 export async function POST(req: NextRequest) {
+    if (!isValidCsrf(req)) {
+        return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+    }
+
     try {
         const body = await req.json();
         const validation = resetPasswordSchema.safeParse(body);

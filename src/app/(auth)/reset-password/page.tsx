@@ -6,12 +6,14 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Button, Input, Card } from '@/components/ui';
 import { Sparkles, AlertCircle, CheckCircle, Lock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useCsrfToken } from '@/hooks/useCsrfToken';
 
 function ResetPasswordContent() {
     const t = useTranslations('auth.resetPassword');
     const searchParams = useSearchParams();
     const router = useRouter();
     const token = searchParams.get('token');
+    const { token: csrfToken } = useCsrfToken();
 
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -52,9 +54,18 @@ function ResetPasswordContent() {
         setError('');
 
         try {
+            if (!csrfToken) {
+                setError(t('errorGeneric'));
+                setIsLoading(false);
+                return;
+            }
+
             const res = await fetch('/api/auth/reset-password', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
                 body: JSON.stringify({
                     token,
                     password: formData.password,
@@ -151,6 +162,7 @@ function ResetPasswordContent() {
                         </div>
                     ) : (
                         <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
+                            <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                             {error && (
                                 <div className="flex items-center gap-2 p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
                                     <AlertCircle size={16} />
