@@ -75,12 +75,20 @@
     "credits": {
         "lastUsage": "Last Credit Usage",
         "viewHistory": "Click to see full history →",
+        "viewHistoryTap": "Tap again to open history",
         "actions": {
             "colorize": "Colorization",
             "translate": "Translation",
             "colorize_translate": "Colorize + Translate",
             "process": "Page Processing",
             "process_project": "Project Processing"
+        },
+        "aria": {
+            "balance": "Credits balance: {credits}.",
+            "balanceUnlimited": "Credits balance: unlimited.",
+            "lastUsage": "Last usage: {action} ({count} credits) {time}.",
+            "noUsage": "No recent credit usage.",
+            "linkHint": "Opens credit history."
         },
         "time": {
             "justNow": "Just now",

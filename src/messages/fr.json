@@ -69,12 +69,20 @@
     "credits": {
         "lastUsage": "Dernière Utilisation",
         "viewHistory": "Cliquez pour voir tout l'historique →",
+        "viewHistoryTap": "Touchez encore pour ouvrir l'historique",
         "actions": {
             "colorize": "Colorisation",
             "translate": "Traduction",
             "colorize_translate": "Colorer + Traduire",
             "process": "Traitement de Page",
             "process_project": "Traitement de Projet"
+        },
+        "aria": {
+            "balance": "Solde de crédits : {credits}.",
+            "balanceUnlimited": "Solde de crédits : illimité.",
+            "lastUsage": "Dernière utilisation : {action} ({count} crédits) {time}.",
+            "noUsage": "Aucune utilisation récente.",
+            "linkHint": "Ouvre l'historique des crédits."
         },
         "time": {
             "justNow": "À l'instant",

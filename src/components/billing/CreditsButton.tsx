@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap, Clock, Palette, Infinity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createLogger } from '@/lib/utils/logger';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 const logger = createLogger('credits-button');
 
@@ -14,6 +15,7 @@ interface LastUsage {
     action: string;
     credits: number;
     createdAt: string;
+    projectName?: string | null;
 }
 
 interface CreditsButtonProps {
@@ -24,11 +26,15 @@ interface CreditsButtonProps {
 
 export function CreditsButton({ credits, isUnlimited = false, className }: CreditsButtonProps) {
     const t = useTranslations('credits');
+    const locale = useLocale();
     const [isHovered, setIsHovered] = useState(false);
     const [lastUsage, setLastUsage] = useState<LastUsage | null>(null);
     const [liveCredits, setLiveCredits] = useState(credits);
     const [liveUnlimited, setLiveUnlimited] = useState(isUnlimited);
     const [prevProps, setPrevProps] = useState({ credits, isUnlimited });
+    const [hoverSupported, setHoverSupported] = useState(true);
+    const tooltipId = useId();
+    const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Sync props to state during render (React 19 recommended pattern over useEffect for sync)
     if (credits !== prevProps.credits || isUnlimited !== prevProps.isUnlimited) {
@@ -39,10 +45,11 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
 
     // Check if unlimited (explicit flag)
     // Negative credits now strictly indicate debt/error, not unlimited status
+    const isUnlimitedUser = liveUnlimited;
     const isDebt = liveCredits < 0;
-    const displayCredits = liveUnlimited ? '∞' : liveCredits;
+    const displayCredits = isUnlimitedUser ? '∞' : liveCredits;
 
-    if (isDebt && !isUnlimited) {
+    if (isDebt && !isUnlimitedUser) {
         logger.warn('Negative credit balance detected', { credits });
     }
 
@@ -89,26 +96,43 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
     useEffect(() => {
         const fetchLastUsage = async () => {
             try {
-                const res = await fetch('/api/user/credits/history');
+                const res = await fetch('/api/user/credits/last-usage', { cache: 'no-store' });
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.projects?.length > 0) {
-                        const lastProject = data.projects[0];
-                        if (lastProject.creditsUsed > 0) {
-                            setLastUsage({
-                                action: lastProject.operations.includes('+') ? 'colorize_translate' :
-                                    lastProject.operations.toLowerCase().includes('color') ? 'colorize' : 'translate',
-                                credits: lastProject.creditsUsed,
-                                createdAt: lastProject.updatedAt,
-                            });
-                        }
-                    }
+                    setLastUsage(data.lastUsage ?? null);
                 }
             } catch (error) {
                 logger.error('Failed to fetch last usage', error);
             }
         };
         fetchLastUsage();
+    }, []);
+
+    // Detect hover support for mobile-friendly tooltip behavior
+    useEffect(() => {
+        const mediaQuery = window.matchMedia('(hover: hover)');
+        const updateHoverSupport = () => setHoverSupported(mediaQuery.matches);
+        updateHoverSupport();
+
+        if (typeof mediaQuery.addEventListener === 'function') {
+            mediaQuery.addEventListener('change', updateHoverSupport);
+            return () => mediaQuery.removeEventListener('change', updateHoverSupport);
+        }
+
+        if (typeof mediaQuery.addListener === 'function') {
+            mediaQuery.addListener(updateHoverSupport);
+            return () => mediaQuery.removeListener(updateHoverSupport);
+        }
+
+        return undefined;
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (closeTimeoutRef.current) {
+                clearTimeout(closeTimeoutRef.current);
+            }
+        };
     }, []);
 
     // Format date
@@ -127,16 +151,52 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
         return date.toLocaleDateString();
     };
 
+    const actionKey = lastUsage?.action && t.has(`actions.${lastUsage.action}`)
+        ? lastUsage.action
+        : 'process_project';
+    const actionLabel = lastUsage ? t(`actions.${actionKey}`) : '';
+    const balanceLabel = isUnlimitedUser
+        ? t('aria.balanceUnlimited')
+        : t('aria.balance', { credits: new Intl.NumberFormat(locale).format(liveCredits) });
+    const usageLabel = lastUsage
+        ? t('aria.lastUsage', { action: actionLabel, count: lastUsage.credits, time: formatDate(lastUsage.createdAt) })
+        : t('aria.noUsage');
+    const ariaLabel = `${balanceLabel} ${usageLabel} ${t('aria.linkHint')}`.trim();
+
+    const handleKeyDown = (event: KeyboardEvent<HTMLAnchorElement>) => {
+        if (event.key === 'Escape') {
+            setIsHovered(false);
+        }
+    };
+
+    const handleTouchClick = (event: MouseEvent<HTMLAnchorElement>) => {
+        if (hoverSupported || !lastUsage) return;
+        if (!isHovered) {
+            event.preventDefault();
+            setIsHovered(true);
+            if (closeTimeoutRef.current) {
+                clearTimeout(closeTimeoutRef.current);
+            }
+            closeTimeoutRef.current = setTimeout(() => {
+                setIsHovered(false);
+            }, 2500);
+        }
+    };
+
     return (
         <div className="relative">
             {/* Credits Button - Links to history page */}
             <Link
                 href="/credits"
-                onMouseEnter={() => setIsHovered(true)}
-                onMouseLeave={() => setIsHovered(false)}
+                onMouseEnter={() => hoverSupported && lastUsage && setIsHovered(true)}
+                onMouseLeave={() => hoverSupported && setIsHovered(false)}
+                onFocus={() => lastUsage && setIsHovered(true)}
+                onBlur={() => setIsHovered(false)}
+                onKeyDown={handleKeyDown}
+                onClick={handleTouchClick}
                 className={cn(
                     "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200",
-                    isUnlimited
+                    isUnlimitedUser
                         ? "bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-400 border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.2)]"
                         : isDebt
                             ? "bg-red-500/10 text-red-500 border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.15)]"
@@ -144,8 +204,10 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                     "hover:scale-105 hover:shadow-lg cursor-pointer",
                     className
                 )}
+                aria-label={ariaLabel}
+                aria-describedby={lastUsage ? tooltipId : undefined}
             >
-                {isUnlimited ? (
+                {isUnlimitedUser ? (
                     <Infinity size={14} className="text-amber-400" />
                 ) : (
                     <Zap size={14} />
@@ -160,6 +222,7 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 5 }}
+                        id={tooltipId}
                         className="absolute top-full mt-2 right-0 w-56 p-3 bg-card/95 backdrop-blur-xl border border-border rounded-xl shadow-xl z-50 pointer-events-none"
                     >
                         <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">
@@ -179,7 +242,7 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
                             <span className="text-secondary font-semibold">{t('usage', { count: lastUsage.credits })}</span>
                         </div>
                         <div className="text-[10px] text-primary mt-2 pt-2 border-t border-border">
-                            {t('viewHistory')}
+                            {hoverSupported ? t('viewHistory') : t('viewHistoryTap')}
                         </div>
                     </motion.div>
                 )}

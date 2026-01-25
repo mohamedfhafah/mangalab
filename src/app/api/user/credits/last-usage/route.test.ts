@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const authMock = vi.hoisted(() => vi.fn());
+const prismaMock = vi.hoisted(() => ({
+    usageLog: {
+        findFirst: vi.fn(),
+    },
+}));
+
+vi.mock('@/lib/auth', () => ({
+    auth: authMock,
+}));
+
+vi.mock('@/lib/db/prisma', () => ({
+    prisma: prismaMock,
+}));
+
+import { GET } from './route';
+
+describe('credits last usage route', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('returns 401 when unauthenticated', async () => {
+        authMock.mockResolvedValue(null);
+
+        const response = await GET();
+
+        expect(response.status).toBe(401);
+    });
+
+    it('returns null when no usage exists', async () => {
+        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        prismaMock.usageLog.findFirst.mockResolvedValue(null);
+
+        const response = await GET();
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.lastUsage).toBeNull();
+    });
+
+    it('returns latest usage entry', async () => {
+        authMock.mockResolvedValue({ user: { id: 'user-1' } });
+        prismaMock.usageLog.findFirst.mockResolvedValue({
+            action: 'process_project',
+            credits: 3,
+            createdAt: new Date('2025-01-02T10:00:00Z'),
+            projectId: 'project-1',
+            project: { name: 'Project One' },
+        });
+
+        const response = await GET();
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(body.lastUsage).toEqual({
+            action: 'process_project',
+            credits: 3,
+            createdAt: '2025-01-02T10:00:00.000Z',
+            projectId: 'project-1',
+            projectName: 'Project One',
+        });
+
+        expect(prismaMock.usageLog.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+            where: {
+                userId: 'user-1',
+                success: true,
+                credits: { gt: 0 },
+            },
+            orderBy: { createdAt: 'desc' },
+        }));
+    });
+});
