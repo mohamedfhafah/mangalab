@@ -5,6 +5,7 @@ import { checkRateLimit, getClientIp, logSecurityEvent } from '@/lib/security';
 import { verifyCaptcha } from '@/lib/security/captcha';
 import { validateEmail } from '@/lib/security/disposable-emails';
 import { generateVerificationToken, sendVerificationEmail } from '@/lib/comms/email';
+import { isValidCsrf } from '@/lib/security/csrf';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
 
@@ -20,6 +21,10 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+    if (!isValidCsrf(request)) {
+        return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+    }
+
     // Strict rate limit: 5 registrations per hour per IP (prevents credit farming)
     const ip = await getClientIp();
     const rateLimit = await checkRateLimit(`register:${ip}`, 'registration');

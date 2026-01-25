@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Button, Card } from '@/components/ui';
 import { Send, Mail, MessageSquare, User, Sparkles, CheckCircle, AlertCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useCsrfToken } from '@/hooks/useCsrfToken';
 
 export default function ContactPage() {
     const t = useTranslations('contact');
+    const { token: csrfToken } = useCsrfToken();
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -27,9 +29,18 @@ export default function ContactPage() {
         setError('');
 
         try {
+            if (!csrfToken) {
+                setError(t('form.errorGeneric'));
+                setIsSubmitting(false);
+                return;
+            }
+
             const res = await fetch('/api/contact', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
                 body: JSON.stringify(formData),
             });
 
@@ -157,6 +168,7 @@ export default function ContactPage() {
                 {/* Contact Form */}
                 <Card className="lg:col-span-3 p-8 bg-card/80 backdrop-blur-xl border-border">
                     <form method="post" onSubmit={handleSubmit} className="space-y-6">
+                        <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                         {error && (
                             <div className="flex items-center gap-3 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400">
                                 <AlertCircle size={20} />

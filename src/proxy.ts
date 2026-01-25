@@ -50,6 +50,8 @@ const adminRoutes = [
     '/diagnostics',
 ];
 
+const allowedRegisterPlans = new Set(['free', 'pro', 'pro_plus']);
+
 // API routes that require authentication (excluding auth endpoints)
 const protectedApiRoutes = [
     '/api/projects',
@@ -95,6 +97,23 @@ export async function proxy(request: NextRequest) {
     // Skip auth endpoints (NextAuth handles these)
     if (pathname.startsWith('/api/auth')) {
         return NextResponse.next();
+    }
+
+    if (pathname === '/register') {
+        const plan = request.nextUrl.searchParams.get('plan');
+        const normalizedPlan = plan?.toLowerCase() ?? null;
+        const hasUnexpectedParams = Array.from(request.nextUrl.searchParams.keys())
+            .some((key) => key !== 'plan');
+
+        if (hasUnexpectedParams || (normalizedPlan && !allowedRegisterPlans.has(normalizedPlan))) {
+            return NextResponse.redirect(new URL('/register', request.url));
+        }
+
+        if (normalizedPlan && normalizedPlan !== plan) {
+            const cleanUrl = new URL('/register', request.url);
+            cleanUrl.searchParams.set('plan', normalizedPlan);
+            return NextResponse.redirect(cleanUrl);
+        }
     }
 
     // CRITICAL: Skip proxy for file upload endpoints to avoid body size/parsing issues

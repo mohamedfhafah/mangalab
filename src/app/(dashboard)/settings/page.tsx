@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type UserPreferences } from '@/lib/preferences';
+import { useCsrfToken } from '@/hooks/useCsrfToken';
 
 const LANGUAGES = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
@@ -151,6 +152,7 @@ export default function SettingsPage() {
     const router = useRouter();
     const t = useTranslations('settings');
     const locale = useLocale();
+    const { token: csrfToken } = useCsrfToken();
     const [isLoading, setIsLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
     const [mounted, setMounted] = useState(false);
@@ -399,7 +401,16 @@ export default function SettingsPage() {
         setDeleteError('');
 
         try {
-            const response = await fetch('/api/user/delete', { method: 'DELETE' });
+            if (!csrfToken) {
+                setDeleteError(t('dangerZone.deleteError'));
+                setShowDeleteModal(false);
+                return;
+            }
+
+            const response = await fetch('/api/user/delete', {
+                method: 'DELETE',
+                headers: { 'X-CSRF-Token': csrfToken },
+            });
             const data = await response.json();
 
             if (!response.ok) {
@@ -429,9 +440,18 @@ export default function SettingsPage() {
         setMessage({ type: '', text: '' });
 
         try {
+            if (!csrfToken) {
+                setMessage({ type: 'error', text: t('profile.updateError') });
+                setIsLoading(false);
+                return;
+            }
+
             const response = await fetch('/api/user/update', {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
                 body: JSON.stringify({ name: formData.name }),
             });
 
@@ -464,9 +484,18 @@ export default function SettingsPage() {
 
         setPasswordLoading(true);
         try {
+            if (!csrfToken) {
+                setPasswordMessage({ type: 'error', text: t('security.passwordError') });
+                setPasswordLoading(false);
+                return;
+            }
+
             const response = await fetch('/api/user/change-password', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
                 body: JSON.stringify({
                     currentPassword: passwordData.currentPassword,
                     newPassword: passwordData.newPassword,
@@ -538,6 +567,7 @@ export default function SettingsPage() {
                 </div>
 
                 <form method="post" onSubmit={handleSubmit} className="space-y-6 max-w-xl">
+                    <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                     {message.text && (
                         <div className={cn(
                             "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",
@@ -592,6 +622,7 @@ export default function SettingsPage() {
                     </div>
                 ) : (
                     <form method="post" onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
+                        <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                         {passwordMessage.text && (
                             <div className={cn(
                                 "p-4 rounded-lg flex items-center gap-3 text-sm font-medium",

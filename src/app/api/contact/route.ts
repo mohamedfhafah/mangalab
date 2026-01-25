@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit, getClientIp } from '@/lib/security';
 import { createLogger } from '@/lib/utils/logger';
+import { isValidCsrf } from '@/lib/security/csrf';
 
 const logger = createLogger('contact');
 
@@ -13,6 +14,10 @@ const ContactSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+    if (!isValidCsrf(request)) {
+        return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
+    }
+
     try {
         // Rate limiting
         const ip = await getClientIp();

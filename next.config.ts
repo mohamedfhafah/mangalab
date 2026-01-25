@@ -3,20 +3,47 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
+const recaptchaDomains = process.env.RECAPTCHA_SITE_KEY
+  ? ['https://www.google.com', 'https://www.gstatic.com']
+  : [];
+
+const scriptSrc = ["'self'", "'unsafe-inline'"];
+if (isDev) {
+  scriptSrc.push("'unsafe-eval'");
+}
+scriptSrc.push(...recaptchaDomains);
+
+const connectSrc = ["'self'", ...recaptchaDomains];
+const frameSrc = recaptchaDomains.length > 0
+  ? ["'self'", 'https://www.google.com']
+  : ["'none'"];
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+  `script-src ${scriptSrc.join(' ')}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  [
+    "img-src 'self' data: blob:",
+    'https://images.unsplash.com',
+    'https://avatars.githubusercontent.com',
+    'https://storage.googleapis.com',
+    'https://storage.cloud.google.com',
+    'https://lh3.googleusercontent.com',
+    'https://lh4.googleusercontent.com',
+    'https://lh5.googleusercontent.com',
+    'https://lh6.googleusercontent.com',
+    'https://*.blob.vercel-storage.com',
+    'https://*.public.blob.vercel-storage.com',
+  ].join(' '),
   "font-src 'self' data:",
-  "connect-src 'self' https: wss:",
+  `connect-src ${connectSrc.join(' ')}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  "frame-src 'none'",
+  `frame-src ${frameSrc.join(' ')}`,
   "upgrade-insecure-requests",
 ].join('; ');
 
@@ -121,6 +148,18 @@ const nextConfig: NextConfig = {
           {
             key: 'Permissions-Policy',
             value: permissionsPolicy,
+          },
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin',
+          },
+          {
+            key: 'Cross-Origin-Embedder-Policy',
+            value: 'credentialless',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'same-origin',
           },
         ],
       },

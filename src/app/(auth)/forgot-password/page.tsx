@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { Button, Input, Card } from '@/components/ui';
 import { Sparkles, AlertCircle, CheckCircle, Mail, ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useCsrfToken } from '@/hooks/useCsrfToken';
 
 export default function ForgotPasswordPage() {
     const t = useTranslations('auth.forgotPassword');
+    const { token: csrfToken } = useCsrfToken();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
@@ -19,9 +21,18 @@ export default function ForgotPasswordPage() {
         setError('');
 
         try {
+            if (!csrfToken) {
+                setError(t('errorGeneric'));
+                setIsLoading(false);
+                return;
+            }
+
             const res = await fetch('/api/auth/forgot-password', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
                 body: JSON.stringify({ email }),
             });
 
@@ -93,6 +104,7 @@ export default function ForgotPasswordPage() {
                         </div>
                     ) : (
                         <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
+                            <input type="hidden" name="csrfToken" value={csrfToken ?? ''} />
                             {error && (
                                 <div className="flex items-center gap-2 p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
                                     <AlertCircle size={16} />
