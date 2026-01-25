@@ -111,7 +111,9 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     }
     const creditsToAdd = creditsParsed.value;
 
-    logger.info(`Fulfilling order for user ${userId}: +${creditsToAdd} credits (${type})`);
+    const paymentType = type || 'CREDIT_PACK';
+
+    logger.info(`Fulfilling order for user ${userId}: +${creditsToAdd} credits (${paymentType})`);
 
     // Determine billing period
     const billingPeriod: BillingPeriod | null = billingPeriodStr === 'yearly' ? 'YEARLY' : billingPeriodStr === 'monthly' ? 'MONTHLY' : null;
@@ -127,7 +129,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     }
 
     // For subscriptions, update plan and subscription status
-    if (type === 'SUBSCRIPTION' && planId) {
+    if (paymentType === 'SUBSCRIPTION' && planId) {
         updateData.plan = planId === 'pro' ? 'PRO' : planId === 'pro_plus' ? 'PRO_PLUS' : 'FREE';
         updateData.subscriptionStatus = 'ACTIVE';
         if (billingPeriod) {
@@ -135,17 +137,42 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
         }
         // Subscription ID will be set by the subscription.created webhook
     }
+    const result = await prisma.$transaction(async (tx) => {
+        const alreadyProcessed = await tx.processedPayment.findUnique({
+            where: { stripeSessionId: session.id },
+        });
 
-    const updatedUser = await prisma.user.update({
-        where: { id: userId },
-        data: updateData,
+        if (alreadyProcessed) {
+            return { alreadyProcessed: true, updatedUser: null, payment: alreadyProcessed };
+        }
+
+        const payment = await tx.processedPayment.create({
+            data: {
+                stripeSessionId: session.id,
+                creditsAdded: creditsToAdd,
+                type: paymentType,
+                user: { connect: { id: userId } },
+            },
+        });
+
+        const updatedUser = await tx.user.update({
+            where: { id: userId },
+            data: updateData,
+        });
+
+        return { alreadyProcessed: false, updatedUser, payment };
     });
+
+    if (result.alreadyProcessed) {
+        logger.info(`Checkout session already processed: ${session.id}`);
+        return;
+    }
 
     // Send notification
     try {
         await notifyCreditsAdded(userId, creditsToAdd);
 
-        if (type === 'SUBSCRIPTION') {
+        if (paymentType === 'SUBSCRIPTION') {
             await prisma.notification.create({
                 data: {
                     userId,
@@ -160,7 +187,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
         logger.warn('Failed to send notification', e);
     }
 
-    logger.info(`Fulfillment complete. New balance: ${updatedUser.credits}`);
+    logger.info(`Fulfillment complete. New balance: ${result.updatedUser?.credits}`);
 }
 
 // ============ SUBSCRIPTION HANDLERS ============
@@ -294,16 +321,41 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
         return;
     }
 
-    // Add monthly credits
     const periodEnd = getSubscriptionPeriodEnd(subscription);
-    const updatedUser = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-            credits: { increment: creditsToAdd },
-            subscriptionPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : undefined,
-            subscriptionStatus: 'ACTIVE',
-        },
+    const result = await prisma.$transaction(async (tx) => {
+        const alreadyProcessed = await tx.processedPayment.findUnique({
+            where: { stripeSessionId: invoice.id },
+        });
+
+        if (alreadyProcessed) {
+            return { alreadyProcessed: true, updatedUser: null, payment: alreadyProcessed };
+        }
+
+        const payment = await tx.processedPayment.create({
+            data: {
+                stripeSessionId: invoice.id,
+                creditsAdded: creditsToAdd,
+                type: 'SUBSCRIPTION_RENEWAL',
+                user: { connect: { id: user.id } },
+            },
+        });
+
+        const updatedUser = await tx.user.update({
+            where: { id: user.id },
+            data: {
+                credits: { increment: creditsToAdd },
+                subscriptionPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : undefined,
+                subscriptionStatus: 'ACTIVE',
+            },
+        });
+
+        return { alreadyProcessed: false, updatedUser, payment };
     });
+
+    if (result.alreadyProcessed) {
+        logger.info(`Invoice already processed: ${invoice.id}`);
+        return;
+    }
 
     // Notify user
     await notifyCreditsAdded(user.id, creditsToAdd);
@@ -313,12 +365,12 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
             userId: user.id,
             type: NotificationType.ANNOUNCEMENT,
             title: 'Monthly Credits Renewed! 🎉',
-            message: `Your ${creditsToAdd} monthly credits have been added. New balance: ${updatedUser.credits} credits.`,
+            message: `Your ${creditsToAdd} monthly credits have been added. New balance: ${result.updatedUser?.credits} credits.`,
             priority: NotificationPriority.MEDIUM,
         }
     });
 
-    logger.info(`Monthly renewal for user ${user.id}: +${creditsToAdd} credits. New balance: ${updatedUser.credits}`);
+    logger.info(`Monthly renewal for user ${user.id}: +${creditsToAdd} credits. New balance: ${result.updatedUser?.credits}`);
 }
 
 async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
