@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
 import { SUBSCRIPTION_TIERS, getTierPrice, BillingPeriod } from '@/lib/billing/pricing';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('billing-switch');
 
@@ -19,11 +19,11 @@ const logger = createLogger('billing-switch');
  */
 export async function POST(req: NextRequest) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const body = await req.json();
         const { targetPeriod } = body as { targetPeriod: BillingPeriod };
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
 
         // Get user with subscription info
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: {
                 stripeSubscriptionId: true,
                 stripeCustomerId: true,
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
         // Update user's billing period in database
         await prisma.user.update({
-            where: { id: session.user.id },
+            where: { id: userId },
             data: {
                 billingPeriod: targetPeriod.toUpperCase() as 'MONTHLY' | 'YEARLY',
                 subscriptionPeriodEnd: new Date(periodEnd * 1000),
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
             ? tier.monthlyPrice * 12 - tier.yearlyPrice
             : 0;
 
-        logger.info(`User ${session.user.id} switched to ${targetPeriod} billing`);
+        logger.info(`User ${userId} switched to ${targetPeriod} billing`);
 
         return NextResponse.json({
             success: true,

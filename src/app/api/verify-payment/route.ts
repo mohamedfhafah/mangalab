@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { stripe } from '@/lib/billing/stripe';
 import { prisma } from '@/lib/db/prisma';
 import { notifyCreditsAdded } from '@/lib/comms/notifications';
 import { NotificationType, NotificationPriority } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
 import { parsePositiveCreditsAmount } from '@/lib/billing/credit-guards';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('verify-payment');
 
@@ -20,10 +20,11 @@ const logger = createLogger('verify-payment');
  */
 export async function GET(req: NextRequest) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { session, userId: currentUserId } = authResult;
 
         const { searchParams } = new URL(req.url);
         const sessionId = searchParams.get('session_id');
@@ -71,8 +72,8 @@ export async function GET(req: NextRequest) {
         const type = checkoutSession.metadata?.type || 'CREDIT_PACK';
 
         // Security: Ensure the session belongs to the logged-in user
-        if (userId !== session.user.id) {
-            logger.warn(`User mismatch: ${userId} vs ${session.user.id}`);
+        if (userId !== currentUserId) {
+            logger.warn(`User mismatch: ${userId} vs ${currentUserId}`);
             return NextResponse.json({ error: 'Session does not belong to user' }, { status: 403 });
         }
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 
@@ -7,14 +7,12 @@ const logger = createLogger('user-update');
 
 export async function PATCH(request: NextRequest) {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId } = authResult;
 
         const body = await request.json();
         const { name } = body;
@@ -27,7 +25,7 @@ export async function PATCH(request: NextRequest) {
         }
 
         const user = await prisma.user.update({
-            where: { id: session.user.id },
+            where: { id: userId },
             data: { name: name.trim() },
             select: {
                 id: true,

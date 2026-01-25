@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { markAsRead, dismissNotification } from '@/lib/comms/notifications';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('notification-detail');
 
@@ -11,10 +11,11 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id } = await params;
         const body = await request.json();
@@ -29,9 +30,9 @@ export async function PATCH(
 
         let notification;
         if (action === 'read') {
-            notification = await markAsRead(id, session.user.id);
+            notification = await markAsRead(id, userId);
         } else {
-            notification = await dismissNotification(id, session.user.id);
+            notification = await dismissNotification(id, userId);
         }
 
         if (!notification) {
@@ -57,15 +58,16 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const { id } = await params;
 
         // Use dismiss instead of hard delete
-        const notification = await dismissNotification(id, session.user.id);
+        const notification = await dismissNotification(id, userId);
 
         if (!notification) {
             return NextResponse.json(

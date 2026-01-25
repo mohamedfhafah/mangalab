@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { analyzePage } from '@/lib/ai/analysis';
 import { colorizePage } from '@/lib/ai/gemini';
 import { withRateLimit } from '@/lib/security/rate-limit';
@@ -7,6 +6,7 @@ import { createLogger } from '@/lib/utils/logger';
 import { prisma } from '@/lib/db/prisma';
 import path from 'path';
 import { promises as fs } from 'fs';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('diagnostics');
 
@@ -15,13 +15,14 @@ export async function POST(req: NextRequest) {
     if (rateLimitError) return rateLimitError;
 
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { isAdmin: true },
         });
 

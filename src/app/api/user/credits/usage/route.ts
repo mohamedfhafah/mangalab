@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 
 export async function GET(request: NextRequest) {
-    const session = await auth();
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await requireSession();
+    if ('response' in authResult) {
+        return authResult.response;
     }
+
+    const { userId } = authResult;
 
     const { searchParams } = new URL(request.url);
     const days = parseInt(searchParams.get('days') || '7', 10);
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest) {
         // Get usage logs for the period (successful operations only)
         const logs = await prisma.usageLog.findMany({
             where: {
-                userId: session.user.id,
+                userId,
                 createdAt: { gte: startDate },
                 success: true,
             },

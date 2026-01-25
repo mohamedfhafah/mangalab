@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
@@ -12,15 +12,16 @@ const logger = createLogger('billing-cancel');
  */
 export async function POST() {
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId } = authResult;
 
         // Get user with subscription info
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: {
                 stripeSubscriptionId: true,
                 stripeCustomerId: true,
@@ -40,7 +41,7 @@ export async function POST() {
 
         // Update local status
         await prisma.user.update({
-            where: { id: session.user.id },
+            where: { id: userId },
             data: {
                 subscriptionStatus: 'CANCELED',
             },

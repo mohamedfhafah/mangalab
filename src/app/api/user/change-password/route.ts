@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getClientIp, logSecurityEvent } from '@/lib/security';
 import bcrypt from 'bcryptjs';
@@ -12,10 +12,12 @@ const changePasswordSchema = z.object({
 
 export async function POST(request: Request) {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+
+        const { userId } = authResult;
 
         const body = await request.json();
         const result = changePasswordSchema.safeParse(body);
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
 
         // Get user with password
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { password: true },
         });
 
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
         // Hash and update password
         const hashedPassword = await bcrypt.hash(newPassword, 12);
         await prisma.user.update({
-            where: { id: session.user.id },
+            where: { id: userId },
             data: { password: hashedPassword },
         });
 
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
         await logSecurityEvent({
             type: 'PASSWORD_CHANGED',
             ipAddress,
-            userId: session.user.id,
+            userId,
             reason: 'Password updated',
         });
 

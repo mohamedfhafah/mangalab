@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 
 export async function GET(req: NextRequest) {
-    const session = await auth();
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await requireSession();
+    if ('response' in authResult) {
+        return authResult.response;
     }
+
+    const { userId } = authResult;
 
     const query = req.nextUrl.searchParams.get('q')?.trim();
     if (!query || query.length < 2) {
         return NextResponse.json({ results: [] });
     }
-
-    const userId = session.user.id;
 
     try {
         // Search projects

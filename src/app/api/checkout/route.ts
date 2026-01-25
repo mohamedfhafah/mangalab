@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { stripe } from '@/lib/billing/stripe';
 import { withRateLimit } from '@/lib/security/rate-limit';
 import { CREDIT_PACKS, SUBSCRIPTION_TIERS, BillingPeriod, getTierPrice } from '@/lib/billing/pricing';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('checkout');
 
@@ -14,13 +14,13 @@ export async function POST(req: NextRequest) {
 
     try {
         logger.info('Checkout request received');
-        const session = await auth();
-        logger.debug('Checkout session resolved', session?.user?.id ? 'found' : 'missing');
-
-        if (!session?.user?.id) {
+        const authResult = await requireSession();
+        if ('response' in authResult) {
             logger.warn('Checkout unauthorized: no user session');
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+            return authResult.response;
         }
+        const { session, userId } = authResult;
+        logger.debug('Checkout session resolved', userId ? 'found' : 'missing');
 
         const body = await req.json();
         logger.debug('Checkout payload received', body);

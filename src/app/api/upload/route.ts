@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db/prisma';
 import { isAllowedFileType, generateUniqueFilename, uploadFile } from '@/lib/storage';
 import { FILE_LIMITS, PLAN_FEATURES } from '@/config';
 import { withRateLimit } from '@/lib/security/rate-limit';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('upload');
 
@@ -32,14 +32,11 @@ export async function POST(request: NextRequest) {
     if (rateLimitError) return rateLimitError;
 
     try {
-        const session = await auth();
-
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            );
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
+        const { userId } = authResult;
 
         const formData = await request.formData();
         const file = formData.get('file') as File | null;
@@ -86,7 +83,7 @@ export async function POST(request: NextRequest) {
 
         // Get user plan limits
         const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
+            where: { id: userId },
             select: { plan: true },
         });
 

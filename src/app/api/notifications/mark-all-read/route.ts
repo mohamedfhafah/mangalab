@@ -1,19 +1,19 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { markAllAsRead } from '@/lib/comms/notifications';
 import { createLogger } from '@/lib/utils/logger';
+import { requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('notifications-mark-all');
 
 // POST /api/notifications/mark-all-read - Mark all as read
 export async function POST() {
     try {
-        const session = await auth();
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const authResult = await requireSession();
+        if ('response' in authResult) {
+            return authResult.response;
         }
 
-        const count = await markAllAsRead(session.user.id);
+        const count = await markAllAsRead(authResult.userId);
 
         return NextResponse.json({
             success: true,
