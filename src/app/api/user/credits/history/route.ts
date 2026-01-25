@@ -68,11 +68,29 @@ export async function GET() {
                 action: true,
                 endpoint: true,
                 credits: true,
+                projectId: true,
                 createdAt: true,
             },
         });
 
+        const processedPayments = await prisma.processedPayment.findMany({
+            where: { userId },
+            orderBy: { processedAt: 'desc' },
+            select: {
+                id: true,
+                creditsAdded: true,
+                type: true,
+                processedAt: true,
+            },
+        });
+
         // Calculate credits per project (resolution + model based: HD Flash=1, HD Pro=2, HD+=3, 4K=5)
+        const usageByProject = usageLogs.reduce<Record<string, number>>((acc, log) => {
+            if (!log.projectId) return acc;
+            acc[log.projectId] = (acc[log.projectId] || 0) + log.credits;
+            return acc;
+        }, {});
+
         const projectCredits = projects.map(project => {
             // Calculate credits per page based on resolution and AI model
             let creditsPerPage = 1;
@@ -86,9 +104,7 @@ export async function GET() {
                 creditsPerPage = 1; // HD Flash
             }
 
-            // Count completed pages
-            const completedPages = project.pages.filter(p => p.status === 'COMPLETED').length;
-            const creditsUsed = completedPages * creditsPerPage;
+            const creditsUsed = usageByProject[project.id] || 0;
 
             // Get processing details
             const operations: string[] = [];
@@ -120,7 +136,7 @@ export async function GET() {
         });
 
         // Calculate totals
-        const totalCreditsUsed = projectCredits.reduce((sum, p) => sum + p.creditsUsed, 0);
+        const totalCreditsUsed = usageLogs.reduce((sum, log) => sum + log.credits, 0);
         const totalPagesProcessed = projectCredits.reduce((sum, p) => sum + p.processedPages, 0);
 
         // Get monthly breakdown
@@ -141,6 +157,27 @@ export async function GET() {
             });
         }
 
+        const projectNameById = new Map(projects.map(project => [project.id, project.name]));
+        const usageLedger = usageLogs.map(log => ({
+            id: log.id,
+            kind: 'USAGE',
+            credits: log.credits,
+            createdAt: log.createdAt,
+            projectId: log.projectId,
+            projectName: log.projectId ? projectNameById.get(log.projectId) ?? null : null,
+            source: log.action,
+        }));
+        const additionLedger = processedPayments.map(payment => ({
+            id: payment.id,
+            kind: 'ADDITION',
+            credits: payment.creditsAdded,
+            createdAt: payment.processedAt,
+            source: payment.type,
+        }));
+        const ledger = [...usageLedger, ...additionLedger].sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+
         return NextResponse.json({
             user: {
                 credits: user?.credits ?? 0,
@@ -153,6 +190,7 @@ export async function GET() {
                 totalProjects: projects.length,
             },
             monthlyBreakdown,
+            ledger,
             projects: projectCredits,
         });
     } catch (error) {

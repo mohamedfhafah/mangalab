@@ -106,9 +106,36 @@
         },
         "monthlyUsage": "Monthly Usage",
         "monthlyEmpty": "Monthly usage will appear once credits are spent.",
+        "ledger": {
+            "title": "Credit Ledger",
+            "subtitle": "Every credit change in your account",
+            "tabs": {
+                "all": "All",
+                "usage": "Usage",
+                "additions": "Additions"
+            },
+            "empty": "No credit activity yet.",
+            "labels": {
+                "usage": "Credits Used",
+                "addition": "Credits Added"
+            },
+            "project": "Project: {name}",
+            "projectUnknown": "Project details unavailable",
+            "sources": {
+                "processProject": "Project processing",
+                "colorize": "Colorization",
+                "translate": "Translation",
+                "analyze": "Analysis",
+                "creditPack": "Credit pack",
+                "subscription": "Subscription purchase",
+                "subscriptionRenewal": "Subscription renewal",
+                "usage": "Usage",
+                "addition": "Credit added"
+            }
+        },
         "usageByProject": "Usage by Project",
         "projectsCount": "{count, plural, one {# project} other {# projects}}",
-        "estimateNote": "Per-project usage is estimated from processed pages.",
+        "estimateNote": "Per-project usage is based on processing logs and may be incomplete for older projects.",
         "empty": {
             "title": "No projects yet",
             "description": "Start processing manga pages to see your credit usage here",

@@ -689,6 +689,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
             await prisma.usageLog.create({
                 data: {
                     userId: userId,
+                    projectId: projectId,
                     ipAddress: 'system',
                     endpoint: 'process',
                     action: 'process_project',

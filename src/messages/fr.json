@@ -100,9 +100,36 @@
         },
         "monthlyUsage": "Utilisation mensuelle",
         "monthlyEmpty": "L'utilisation mensuelle apparaîtra après les premières dépenses de crédits.",
+        "ledger": {
+            "title": "Journal des crédits",
+            "subtitle": "Toutes les variations de crédits sur votre compte",
+            "tabs": {
+                "all": "Tout",
+                "usage": "Utilisation",
+                "additions": "Ajouts"
+            },
+            "empty": "Aucune activité de crédits pour le moment.",
+            "labels": {
+                "usage": "Crédits utilisés",
+                "addition": "Crédits ajoutés"
+            },
+            "project": "Projet : {name}",
+            "projectUnknown": "Projet indisponible",
+            "sources": {
+                "processProject": "Traitement du projet",
+                "colorize": "Colorisation",
+                "translate": "Traduction",
+                "analyze": "Analyse",
+                "creditPack": "Pack de crédits",
+                "subscription": "Achat d'abonnement",
+                "subscriptionRenewal": "Renouvellement d'abonnement",
+                "usage": "Utilisation",
+                "addition": "Crédit ajouté"
+            }
+        },
         "usageByProject": "Utilisation par projet",
         "projectsCount": "{count, plural, one {# projet} other {# projets}}",
-        "estimateNote": "L'utilisation par projet est estimée à partir des pages traitées.",
+        "estimateNote": "L'utilisation par projet est basée sur les journaux de traitement et peut être incomplète pour les projets anciens.",
         "empty": {
             "title": "Aucun projet pour le moment",
             "description": "Commencez à traiter des pages de manga pour voir l'utilisation de vos crédits",

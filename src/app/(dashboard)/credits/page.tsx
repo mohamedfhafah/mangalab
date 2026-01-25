@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Zap, ChevronDown, ChevronRight, FileImage, Clock, TrendingDown, Folder, Image as ImageIcon, CheckCircle,
-    XCircle, Loader2, ArrowLeft, Infinity, BarChart3, CreditCard
+    XCircle, Loader2, ArrowLeft, Infinity, BarChart3, CreditCard, ArrowUpRight, ArrowDownRight, List
 } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -51,8 +51,19 @@ interface CreditsData {
         totalProjects: number;
     };
     monthlyBreakdown: { month: string; credits: number }[];
+    ledger: LedgerEntry[];
     projects: ProjectCredits[];
 }
+
+type LedgerEntry = {
+    id: string;
+    kind: 'USAGE' | 'ADDITION';
+    credits: number;
+    createdAt: string;
+    projectId?: string | null;
+    projectName?: string | null;
+    source?: string | null;
+};
 
 const statusIcons: Record<string, typeof CheckCircle> = {
     COMPLETED: CheckCircle,
@@ -76,6 +87,7 @@ export default function CreditsHistoryPage() {
     const [data, setData] = useState<CreditsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
+    const [ledgerFilter, setLedgerFilter] = useState<'all' | 'usage' | 'additions'>('all');
 
     useEffect(() => {
         fetchCreditsHistory();
@@ -128,6 +140,10 @@ export default function CreditsHistoryPage() {
         return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' }).format(new Date(dateStr));
     };
 
+    const formatNumber = (value: number) => {
+        return new Intl.NumberFormat(locale).format(value);
+    };
+
     const formatOperations = (operations: string[]) => {
         if (operations.length === 0) {
             return t('operations.none');
@@ -158,6 +174,21 @@ export default function CreditsHistoryPage() {
         }
     };
 
+    const formatLedgerSource = (entry: LedgerEntry) => {
+        if (entry.kind === 'USAGE') {
+            if (entry.source === 'process_project') return t('ledger.sources.processProject');
+            if (entry.source === 'colorize') return t('ledger.sources.colorize');
+            if (entry.source === 'translate') return t('ledger.sources.translate');
+            if (entry.source === 'analyze') return t('ledger.sources.analyze');
+            return entry.source || t('ledger.sources.usage');
+        }
+
+        if (entry.source === 'CREDIT_PACK') return t('ledger.sources.creditPack');
+        if (entry.source === 'SUBSCRIPTION') return t('ledger.sources.subscription');
+        if (entry.source === 'SUBSCRIPTION_RENEWAL') return t('ledger.sources.subscriptionRenewal');
+        return t('ledger.sources.addition');
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
@@ -182,6 +213,12 @@ export default function CreditsHistoryPage() {
             </div>
         );
     }
+
+    const ledgerEntries = data.ledger.filter(entry => {
+        if (ledgerFilter === 'usage') return entry.kind === 'USAGE';
+        if (ledgerFilter === 'additions') return entry.kind === 'ADDITION';
+        return true;
+    });
 
     return (
         <div className="min-h-screen pt-24 pb-12">
@@ -258,6 +295,83 @@ export default function CreditsHistoryPage() {
                         </div>
                     </Card>
                 </div>
+
+                {/* Ledger */}
+                <Card className="p-6 mb-8 bg-card/50 border-border">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+                        <div className="flex items-center gap-3">
+                            <List className="w-5 h-5 text-primary" />
+                            <div>
+                                <h2 className="font-bold text-foreground">{t('ledger.title')}</h2>
+                                <p className="text-xs text-muted-foreground">{t('ledger.subtitle')}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {(['all', 'usage', 'additions'] as const).map((filter) => (
+                                <button
+                                    key={filter}
+                                    onClick={() => setLedgerFilter(filter)}
+                                    className={cn(
+                                        "px-3 py-1.5 text-xs font-medium rounded-full border transition-colors",
+                                        ledgerFilter === filter
+                                            ? "border-primary bg-primary/10 text-primary"
+                                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                                    )}
+                                >
+                                    {filter === 'all' && t('ledger.tabs.all')}
+                                    {filter === 'usage' && t('ledger.tabs.usage')}
+                                    {filter === 'additions' && t('ledger.tabs.additions')}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    {ledgerEntries.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">{t('ledger.empty')}</p>
+                    ) : (
+                        <div className="space-y-3">
+                            {ledgerEntries.map(entry => {
+                                const isUsage = entry.kind === 'USAGE';
+                                const Icon = isUsage ? ArrowDownRight : ArrowUpRight;
+                                return (
+                                    <div key={entry.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+                                        <div className="flex items-start gap-3">
+                                            <div className={cn(
+                                                "p-2 rounded-lg",
+                                                isUsage ? "bg-red-500/10 text-red-500" : "bg-emerald-500/10 text-emerald-500"
+                                            )}>
+                                                <Icon className="w-4 h-4" />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <div className="font-medium text-foreground">
+                                                    {isUsage ? t('ledger.labels.usage') : t('ledger.labels.addition')}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground">
+                                                    {formatLedgerSource(entry)}
+                                                </div>
+                                                {isUsage && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {entry.projectName
+                                                            ? t('ledger.project', { name: entry.projectName })
+                                                            : t('ledger.projectUnknown')}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2 text-xs text-muted-foreground">
+                                            <span className={cn(
+                                                "text-sm font-semibold",
+                                                isUsage ? "text-red-500" : "text-emerald-500"
+                                            )}>
+                                                {isUsage ? `-${formatNumber(entry.credits)}` : `+${formatNumber(entry.credits)}`}
+                                            </span>
+                                            <span>{formatRelativeDate(entry.createdAt)}</span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </Card>
 
                 {/* Monthly Chart */}
                 {data.monthlyBreakdown.some(m => m.credits > 0) ? (
