@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
-import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
+import { getSubscriptionPeriodEnd, selectPreferredSubscription, stripe } from '@/lib/billing/stripe';
 import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('billing-fix');
@@ -62,11 +62,12 @@ export async function POST() {
             const subscriptions = await stripe.subscriptions.list({
                 customer: user.stripeCustomerId,
                 status: 'all', // Get all to check status
-                limit: 1,
+                limit: 10,
             });
 
-            if (subscriptions.data.length > 0) {
-                stripeSubscription = subscriptions.data[0];
+            stripeSubscription = selectPreferredSubscription(subscriptions.data);
+
+            if (stripeSubscription) {
                 stripeStatus = stripeSubscription.status;
 
                 // Detect billing period from Stripe subscription interval
