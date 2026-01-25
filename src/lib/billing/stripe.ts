@@ -14,6 +14,60 @@ export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
     typescript: true,
 });
 
+const SUBSCRIPTION_STATUS_PRIORITY: Stripe.Subscription.Status[] = [
+    'active',
+    'trialing',
+    'past_due',
+    'unpaid',
+    'paused',
+    'incomplete',
+    'incomplete_expired',
+    'canceled',
+];
+
+function getStatusRank(status: Stripe.Subscription.Status): number {
+    const index = SUBSCRIPTION_STATUS_PRIORITY.indexOf(status);
+    return index === -1 ? SUBSCRIPTION_STATUS_PRIORITY.length : index;
+}
+
+function getSubscriptionTimestamp(subscription: Stripe.Subscription): number {
+    const timestamps = [
+        subscription.current_period_start,
+        subscription.current_period_end,
+        subscription.canceled_at,
+        subscription.ended_at,
+        subscription.created,
+    ].filter((value): value is number => typeof value === 'number');
+
+    return timestamps.length ? Math.max(...timestamps) : 0;
+}
+
+export function selectPreferredSubscription(
+    subscriptions: Stripe.Subscription[]
+): Stripe.Subscription | null {
+    if (!subscriptions.length) {
+        return null;
+    }
+
+    return subscriptions.reduce((best, current) => {
+        const bestRank = getStatusRank(best.status);
+        const currentRank = getStatusRank(current.status);
+
+        if (currentRank < bestRank) {
+            return current;
+        }
+
+        if (currentRank > bestRank) {
+            return best;
+        }
+
+        const bestTimestamp = getSubscriptionTimestamp(best);
+        const currentTimestamp = getSubscriptionTimestamp(current);
+
+        return currentTimestamp > bestTimestamp ? current : best;
+    }, subscriptions[0]);
+}
+
 export function getSubscriptionPeriodEnd(subscription: Stripe.Subscription): number | null {
     const legacyEnd = (subscription as Stripe.Subscription & { current_period_end?: number })
         .current_period_end;

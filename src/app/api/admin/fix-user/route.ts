@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
-import { getSubscriptionPeriodEnd, stripe } from '@/lib/billing/stripe';
+import { getSubscriptionPeriodEnd, selectPreferredSubscription, stripe } from '@/lib/billing/stripe';
 import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('admin-fix-user');
@@ -84,11 +84,12 @@ export async function POST(req: NextRequest) {
                 const subscriptions = await stripe.subscriptions.list({
                     customer: stripeCustomerId,
                     status: 'all',
-                    limit: 1,
+                    limit: 10,
                 });
 
-                if (subscriptions.data.length > 0) {
-                    const sub = subscriptions.data[0];
+                const sub = selectPreferredSubscription(subscriptions.data);
+
+                if (sub) {
                     const interval = sub.items.data[0]?.price?.recurring?.interval;
 
                     if (!billingPeriod) {
