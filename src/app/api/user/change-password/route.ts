@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { getClientIp, logSecurityEvent } from '@/lib/security';
+import { PASSWORD_REGEX } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 const changePasswordSchema = z.object({
     currentPassword: z.string().min(1, 'Current password is required'),
-    newPassword: z.string().min(8, 'New password must be at least 8 characters'),
+    newPassword: z.string()
+        .min(8, 'New password must be at least 8 characters')
+        .regex(PASSWORD_REGEX, 'Password must contain uppercase, lowercase, number, and special character'),
 });
 
 export async function POST(request: Request) {
@@ -17,7 +20,8 @@ export async function POST(request: Request) {
             return authResult.response;
         }
 
-        const { userId } = authResult;
+        const { userId, session } = authResult;
+        const currentSessionId = (session.user as { sessionId?: string }).sessionId ?? null;
 
         const body = await request.json();
         const result = changePasswordSchema.safeParse(body);
@@ -68,6 +72,30 @@ export async function POST(request: Request) {
             data: { password: hashedPassword },
         });
 
+        const now = new Date();
+        const sessionWhere: {
+            userId: string;
+            revokedAt: null;
+            expiresAt: { gt: Date };
+            id?: { not: string };
+        } = {
+            userId,
+            revokedAt: null,
+            expiresAt: { gt: now },
+        };
+
+        if (currentSessionId) {
+            sessionWhere.id = { not: currentSessionId };
+        }
+
+        const revokedSessions = await prisma.userSession.updateMany({
+            where: sessionWhere,
+            data: {
+                revokedAt: now,
+                revokedReason: 'PASSWORD_CHANGED',
+            },
+        });
+
         const ipAddress = await getClientIp();
         await logSecurityEvent({
             type: 'PASSWORD_CHANGED',
@@ -75,6 +103,15 @@ export async function POST(request: Request) {
             userId,
             reason: 'Password updated',
         });
+
+        if (revokedSessions.count > 0) {
+            await logSecurityEvent({
+                type: 'SESSION_REVOKED',
+                ipAddress,
+                userId,
+                reason: 'Other sessions revoked after password change',
+            });
+        }
 
         return NextResponse.json({ message: 'Password changed successfully' });
     } catch (error) {
