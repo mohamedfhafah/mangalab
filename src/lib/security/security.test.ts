@@ -112,6 +112,24 @@ describe('security', () => {
         await expect(isBlocked('203.0.113.1', 'fp', 'user-1')).resolves.toBe(true);
     });
 
+    it('queries USER blocks by userId when provided', async () => {
+        mockPrisma.blockedEntity.findFirst.mockResolvedValue(null);
+
+        await isBlocked('203.0.113.1', undefined, 'user-1');
+
+        expect(mockPrisma.blockedEntity.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+            where: expect.objectContaining({
+                AND: expect.arrayContaining([
+                    expect.objectContaining({
+                        OR: expect.arrayContaining([
+                            { type: 'USER', value: 'user-1' },
+                        ]),
+                    }),
+                ]),
+            }),
+        }));
+    });
+
     it('creates new rate limit windows and increments counts', async () => {
         const first = await checkRateLimit('rate:key', 'anonymous');
         expect(first.allowed).toBe(true);
