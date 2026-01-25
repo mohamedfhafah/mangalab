@@ -33,9 +33,10 @@ export async function withRateLimit(
     const fingerprint = await generateFingerprint();
     const session = await auth();
     const userId = session?.user?.id;
+    const userEmail = session?.user?.email;
 
     // Check if blocked
-    const blocked = await isBlocked(ip, fingerprint, userId);
+    const blocked = await isBlocked(ip, fingerprint, userId, userEmail);
     if (blocked) {
         await logSecurityEvent({
             type: 'BLOCKED',
