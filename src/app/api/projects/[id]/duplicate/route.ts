@@ -35,8 +35,12 @@ export async function POST(
                 userId,
                 status: 'DRAFT',
                 colorStyle: original.colorStyle,
+                customStylePrompt: original.customStylePrompt,
                 targetLang: original.targetLang,
                 resolution: original.resolution,
+                aiModel: original.aiModel,
+                doColorize: original.doColorize,
+                doTranslate: original.doTranslate,
                 totalPages: original.totalPages,
                 // Duplicate pages
                 pages: {

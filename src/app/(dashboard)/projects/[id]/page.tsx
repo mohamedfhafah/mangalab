@@ -10,6 +10,7 @@ import { Download, Check, AlertTriangle, Zap, ArrowLeft, FileText, Image as Imag
 import { cn } from '@/lib/utils';
 import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
+import { getCreditsPerPage } from '@/lib/billing/pricing';
 
 const logger = createLogger('project-page');
 
@@ -125,10 +126,7 @@ export default function ProjectPage() {
     const getEstimatedCost = useCallback(() => {
         if (!project) return 0;
 
-        let creditsPerPage = 1; // Default FLASH
-        if (project.resolution === 'FOUR_K') creditsPerPage = 5;
-        else if (project.resolution === 'HD_PLUS') creditsPerPage = 3;
-        else if (project.resolution === 'HD' && project.aiModel === 'PRO') creditsPerPage = 2; // HD PRO
+        const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel);
 
         // Find pending pages
         const pendingPages = project.pages.filter(p => !['COMPLETED', 'SKIPPED'].includes(p.status)).length;

@@ -118,6 +118,8 @@ export function ProjectSettingsStep({
         return t('estimate.hoursMinutes', { hours, minutes: remainder });
     };
 
+    const isCustomLangMissing = settings.translate && settings.useCustomLang && !settings.customLang.trim();
+
     return (
         <Card variant="glass" className="p-8 space-y-8 animate-in fade-in slide-in-from-right-8 duration-500 bg-card/60 border-border">
             <div className="text-center space-y-2">
@@ -470,7 +472,7 @@ export function ProjectSettingsStep({
                     variant="cosmic"
                     onClick={onContinue}
                     icon={ArrowRight}
-                    disabled={!projectName || (!settings.colorize && !settings.translate)}
+                    disabled={!projectName || (!settings.colorize && !settings.translate) || isCustomLangMissing}
                 >
                     {t('next')}
                 </Button>

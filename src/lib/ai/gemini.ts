@@ -449,7 +449,7 @@ export async function translatePage(
 ): Promise<string> {
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
-    const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
+    const targetLanguage = LANGUAGE_NAMES[targetLang] || targetLang || 'English';
     const { client, backend } = getImageGenAI();
 
     const prompt = `Translate this manga page to ${targetLanguage}.
@@ -518,7 +518,7 @@ export async function colorizeAndTranslatePage(
 
     const resConfig = RESOLUTION_CONFIG[resolution];
     const targetModel = getModel(resolution, aiModel);
-    const targetLanguage = LANGUAGE_NAMES[targetLang] || 'English';
+    const targetLanguage = LANGUAGE_NAMES[targetLang] || targetLang || 'English';
     const { client, backend } = getImageGenAI();
 
     // Build reference images section for prompt

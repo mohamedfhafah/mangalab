@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
 import { requireSession } from '@/lib/api/guards';
+import { isResolutionAllowedForPlan } from '@/lib/processing/resolution';
 
 const logger = createLogger('projects');
 import { checkRateLimit } from '@/lib/security';
@@ -12,7 +13,8 @@ const CreateProjectSchema = z.object({
     colorize: z.boolean(),
     translate: z.boolean(),
     colorStyle: z.enum(['ANIME', 'REALISTIC', 'SOFT', 'CUSTOM']),
-    targetLang: z.string().optional(),
+    customStylePrompt: z.string().max(1000).optional(),
+    targetLang: z.string().trim().min(2).max(40).optional(),
     resolution: z.enum(['HD', 'HD_PLUS', 'FOUR_K']),
     aiModel: z.enum(['FLASH', 'PRO']).optional().default('FLASH'),
 });
@@ -49,7 +51,9 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const { name, colorize, translate, colorStyle, targetLang, resolution, aiModel } = result.data;
+        const { name, colorize, translate, colorStyle, customStylePrompt, targetLang, resolution, aiModel } = result.data;
+        const normalizedTargetLang = targetLang?.trim();
+        const normalizedCustomStylePrompt = customStylePrompt?.trim();
 
         // Check user credits
         const user = await prisma.user.findUnique({
@@ -64,6 +68,30 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        const userPlan = user.plan || plan;
+        const normalizedAiModel = resolution === 'HD' ? aiModel : 'PRO';
+
+        if (colorStyle === 'CUSTOM' && userPlan !== 'PRO_PLUS') {
+            return NextResponse.json(
+                { error: 'Custom style requires Pro+ plan' },
+                { status: 403 }
+            );
+        }
+
+        if (normalizedCustomStylePrompt && userPlan !== 'PRO_PLUS') {
+            return NextResponse.json(
+                { error: 'Custom style prompt requires Pro+ plan' },
+                { status: 403 }
+            );
+        }
+
+        if (!isResolutionAllowedForPlan(userPlan, resolution, normalizedAiModel)) {
+            return NextResponse.json(
+                { error: 'Selected resolution/model is not available for your plan' },
+                { status: 403 }
+            );
+        }
+
         // Create the project with operation flags
         const project = await prisma.project.create({
             data: {
@@ -72,9 +100,10 @@ export async function POST(request: NextRequest) {
                 doColorize: colorize,
                 doTranslate: translate,
                 colorStyle,
-                targetLang: targetLang ?? 'en',
+                targetLang: normalizedTargetLang || 'en',
                 resolution,
-                aiModel, // Now validated by schema
+                aiModel: normalizedAiModel,
+                customStylePrompt: normalizedCustomStylePrompt || null,
             },
         });
 

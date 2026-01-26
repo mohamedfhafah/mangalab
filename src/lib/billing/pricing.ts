@@ -55,10 +55,11 @@ export const RESOLUTION_CONFIG = {
     },
 } as const;
 
-// Helper to get credits for a resolution
-export function getCreditsPerPage(resolution: string): number {
-    if (resolution in CREDITS_PER_PAGE) {
-        return CREDITS_PER_PAGE[resolution];
+// Helper to get credits for a resolution/model combo
+export function getCreditsPerPage(resolution: string, aiModel?: string): number {
+    const normalized = (resolution === 'HD' && aiModel === 'PRO') ? 'HD_PRO' : resolution;
+    if (normalized in CREDITS_PER_PAGE) {
+        return CREDITS_PER_PAGE[normalized];
     }
     return 1; // Default to 1 credit
 }

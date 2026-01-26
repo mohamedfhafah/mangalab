@@ -32,6 +32,11 @@ export async function GET(
         const { userId } = authResult;
 
         const { id: projectId } = await context.params;
+        const isTemp = projectId === 'temp';
+
+        if (isTemp) {
+            return NextResponse.json({ references: [] });
+        }
 
         const projectResult = await requireProject(projectId, userId, { select: { id: true } });
         if ('response' in projectResult) {
@@ -66,10 +71,13 @@ export async function POST(
         const { userId } = authResult;
 
         const { id: projectId } = await context.params;
+        const isTemp = projectId === 'temp';
 
-        const projectResult = await requireProject(projectId, userId, { select: { id: true } });
-        if ('response' in projectResult) {
-            return projectResult.response;
+        if (!isTemp) {
+            const projectResult = await requireProject(projectId, userId, { select: { id: true } });
+            if ('response' in projectResult) {
+                return projectResult.response;
+            }
         }
 
         const formData = await req.formData();
@@ -89,8 +97,7 @@ export async function POST(
             const buffer = Buffer.from(await file.arrayBuffer());
             const folder = `references/${projectId}`;
             const filename = `${Date.now()}-${file.name}`;
-            const uploaded = await uploadFile(buffer, folder, filename, file.type);
-            const imageUrl = uploaded.url;
+            const imageUrl = isTemp ? undefined : (await uploadFile(buffer, folder, filename, file.type)).url;
 
             let extractedData: ExtractedPayload | undefined;
 
@@ -152,34 +159,36 @@ Be precise with hex color codes by analyzing the actual pixel colors.`;
                 }
             }
 
-            const reference = await prisma.projectReference.create({
-                data: {
-                    project: { connect: { id: projectId } },
-                    imageUrl,
-                    label,
-                    extractedCharacters: extractedData?.characters?.length
-                        ? {
-                            createMany: {
-                                data: extractedData.characters.map(character => ({
-                                    name: character.name,
-                                    description: character.description ?? null,
-                                    hairColor: character.hairColor,
-                                    eyeColor: character.eyeColor,
-                                    skinTone: character.skinTone,
-                                    outfits: character.outfits as Prisma.InputJsonValue,
-                                    features: character.features ?? null,
-                                    referenceImageUrl: character.referenceImageUrl ?? null,
-                                    ...(character.sources
-                                        ? { sources: character.sources as Prisma.InputJsonValue }
-                                        : {}),
-                                })),
-                            },
-                        }
-                        : undefined,
-                },
-            });
+            if (!isTemp && imageUrl) {
+                const reference = await prisma.projectReference.create({
+                    data: {
+                        project: { connect: { id: projectId } },
+                        imageUrl,
+                        label,
+                        extractedCharacters: extractedData?.characters?.length
+                            ? {
+                                createMany: {
+                                    data: extractedData.characters.map(character => ({
+                                        name: character.name,
+                                        description: character.description ?? null,
+                                        hairColor: character.hairColor,
+                                        eyeColor: character.eyeColor,
+                                        skinTone: character.skinTone,
+                                        outfits: character.outfits as Prisma.InputJsonValue,
+                                        features: character.features ?? null,
+                                        referenceImageUrl: character.referenceImageUrl ?? null,
+                                        ...(character.sources
+                                            ? { sources: character.sources as Prisma.InputJsonValue }
+                                            : {}),
+                                    })),
+                                },
+                            }
+                            : undefined,
+                    },
+                });
 
-            created.push(reference);
+                created.push(reference);
+            }
         }
 
         return NextResponse.json({
@@ -209,6 +218,9 @@ export async function DELETE(
         const { userId } = authResult;
 
         const { id: projectId } = await context.params;
+        if (projectId === 'temp') {
+            return NextResponse.json({ success: true });
+        }
         const { searchParams } = new URL(req.url);
         const refId = searchParams.get('refId');
 

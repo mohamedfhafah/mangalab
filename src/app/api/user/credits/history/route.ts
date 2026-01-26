@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
+import { getCreditsPerPage } from '@/lib/billing/pricing';
 
 const logger = createLogger('credit-history');
 
@@ -92,16 +93,7 @@ export async function GET() {
 
         const projectCredits = projects.map(project => {
             // Calculate credits per page based on resolution and AI model
-            let creditsPerPage = 1;
-            if (project.resolution === 'FOUR_K') {
-                creditsPerPage = 5;
-            } else if (project.resolution === 'HD_PLUS') {
-                creditsPerPage = 3;
-            } else if (project.resolution === 'HD' && project.aiModel === 'PRO') {
-                creditsPerPage = 2; // HD Pro
-            } else {
-                creditsPerPage = 1; // HD Flash
-            }
+            const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel || undefined);
 
             const creditsUsed = usageByProject[project.id] || 0;
 

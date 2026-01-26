@@ -10,52 +10,52 @@ datasource db {
 // ============ USER & AUTH ============
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String    @unique
-  emailVerified DateTime?
+  id                       String    @id @default(cuid())
+  name                     String
+  email                    String    @unique
+  emailVerified            DateTime?
   emailVerificationToken   String?
   emailVerificationExpires DateTime?
   passwordResetToken       String?
   passwordResetExpires     DateTime?
-  password      String?   // Hashed with bcrypt (12 rounds)
-  image         String?
-  
+  password                 String? // Hashed with bcrypt (12 rounds)
+  image                    String?
+
   // Optional profile data
-  age           Int?
-  gender        Gender?
-  
+  age    Int?
+  gender Gender?
+
   // Subscription & Credits
-  plan          Plan      @default(FREE)
-  credits       Int       @default(0)  // Start with 0, grant on email verification
-  isUnlimited   Boolean   @default(false)
+  plan             Plan    @default(FREE)
+  credits          Int     @default(0) // Start with 0, grant on email verification
+  isUnlimited      Boolean @default(false)
   stripeCustomerId String? @unique
-  
+
   // Subscription tracking
-  stripeSubscriptionId   String?            @unique
-  subscriptionStatus     SubscriptionStatus @default(NONE)
-  subscriptionPeriodEnd  DateTime?
-  billingPeriod          BillingPeriod?
-  
+  stripeSubscriptionId  String?            @unique
+  subscriptionStatus    SubscriptionStatus @default(NONE)
+  subscriptionPeriodEnd DateTime?
+  billingPeriod         BillingPeriod?
+
   // Admin
-  isAdmin       Boolean   @default(false)
-  
+  isAdmin Boolean @default(false)
+
   // Timestamps
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  lastLoginAt   DateTime?
-  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lastLoginAt DateTime?
+
   // Relations
-  accounts      Account[]
-  sessions      Session[]
-  userSessions  UserSession[]
-  projects      Project[]
-  characterLibrary CharacterLibraryEntry[]
-  usageLogs     UsageLog[]
-  notifications Notification[]
+  accounts          Account[]
+  sessions          Session[]
+  userSessions      UserSession[]
+  projects          Project[]
+  characterLibrary  CharacterLibraryEntry[]
+  usageLogs         UsageLog[]
+  notifications     Notification[]
   processedPayments ProcessedPayment[]
-  securityEvents SecurityEvent[]
-  
+  securityEvents    SecurityEvent[]
+
   @@index([email])
 }
 
@@ -94,14 +94,14 @@ model Session {
 }
 
 model UserSession {
-  id           String   @id @default(cuid())
-  userId       String
-  createdAt    DateTime @default(now())
-  lastActiveAt DateTime @default(now())
-  expiresAt    DateTime
-  ipAddress    String?
-  userAgent    String?
-  revokedAt    DateTime?
+  id            String    @id @default(cuid())
+  userId        String
+  createdAt     DateTime  @default(now())
+  lastActiveAt  DateTime  @default(now())
+  expiresAt     DateTime
+  ipAddress     String?
+  userAgent     String?
+  revokedAt     DateTime?
   revokedReason String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -142,29 +142,29 @@ enum BillingPeriod {
 
 // Tracks processed Stripe checkout sessions to prevent double-crediting
 model ProcessedPayment {
-  id                String   @id @default(cuid())
-  stripeSessionId   String   @unique // Stripe checkout session ID
-  userId            String
-  creditsAdded      Int
-  type              String   // 'CREDIT_PACK' or 'SUBSCRIPTION'
-  processedAt       DateTime @default(now())
+  id              String   @id @default(cuid())
+  stripeSessionId String   @unique // Stripe checkout session ID
+  userId          String
+  creditsAdded    Int
+  type            String // 'CREDIT_PACK' or 'SUBSCRIPTION'
+  processedAt     DateTime @default(now())
 
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([stripeSessionId])
 }
 
 // Tracks processed Stripe webhook events to prevent double fulfillment
 model ProcessedStripeEvent {
-  id          String           @id @default(cuid())
-  eventId     String           @unique
+  id          String            @id @default(cuid())
+  eventId     String            @unique
   eventType   String
   status      StripeEventStatus @default(PROCESSING)
   lastError   String?
   processedAt DateTime?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   @@index([eventType])
   @@index([status])
@@ -179,37 +179,38 @@ enum StripeEventStatus {
 // ============ PROJECTS ============
 
 model Project {
-  id          String        @id @default(cuid())
-  userId      String
-  name        String
-  status      ProjectStatus @default(DRAFT)
-  
+  id     String        @id @default(cuid())
+  userId String
+  name   String
+  status ProjectStatus @default(DRAFT)
+
   // Operations
-  doColorize  Boolean       @default(true)
-  doTranslate Boolean       @default(false)
-  
+  doColorize  Boolean @default(true)
+  doTranslate Boolean @default(false)
+
   // Settings
-  colorStyle  ColorStyle    @default(ANIME)
-  targetLang  String        @default("en")
-  resolution  Resolution    @default(HD)
-  aiModel     AIModel       @default(FLASH)  // Which AI model to use
-  
+  colorStyle        ColorStyle @default(ANIME)
+  customStylePrompt String?
+  targetLang        String     @default("en")
+  resolution        Resolution @default(HD)
+  aiModel           AIModel    @default(FLASH) // Which AI model to use
+
   // Stats
-  totalPages  Int           @default(0)
-  processedPages Int        @default(0)
-  
+  totalPages     Int @default(0)
+  processedPages Int @default(0)
+
   // Timestamps
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pages       Page[]
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pages             Page[]
   characterProfiles CharacterProfile[]
   references        ProjectReference[]
   processingJobs    ProcessingJob[]
   usageLogs         UsageLog[]
-  
+
   @@index([userId])
   @@index([userId, createdAt])
   @@index([userId, updatedAt])
@@ -225,8 +226,8 @@ enum JobStatus {
 
 // AI Model selection
 enum AIModel {
-  FLASH     // Gemini Flash - faster, cheaper
-  PRO       // Gemini Pro - better quality
+  FLASH // Gemini Flash - faster, cheaper
+  PRO // Gemini Pro - better quality
 }
 
 enum ProjectStatus {
@@ -237,16 +238,16 @@ enum ProjectStatus {
 }
 
 enum ColorStyle {
-  ANIME       // Vibrant anime style
-  REALISTIC   // Cinematic/realistic
-  SOFT        // Soft pastel colors
-  CUSTOM      // User-defined prompt
+  ANIME // Vibrant anime style
+  REALISTIC // Cinematic/realistic
+  SOFT // Soft pastel colors
+  CUSTOM // User-defined prompt
 }
 
 enum Resolution {
-  HD          // 1080p - Free & Pro
-  HD_PLUS     // 1440p - Pro+ only
-  FOUR_K      // 4K - Pro+ only
+  HD // 1080p - Free & Pro
+  HD_PLUS // 1440p - Pro+ only
+  FOUR_K // 4K - Pro+ only
 }
 
 model ProcessingJob {
@@ -264,39 +265,39 @@ model ProcessingJob {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([projectId, status, createdAt])
 }
 
 model Page {
-  id              String      @id @default(cuid())
-  projectId       String
-  pageNumber      Int
-  
+  id         String @id @default(cuid())
+  projectId  String
+  pageNumber Int
+
   // File URLs (Vercel Blob)
-  originalUrl     String
-  colorizedUrl    String?
-  translatedUrl   String?
-  combinedUrl     String?     // Both colorized + translated
-  
+  originalUrl   String
+  colorizedUrl  String?
+  translatedUrl String?
+  combinedUrl   String? // Both colorized + translated
+
   // Analysis
-  isBlank         Boolean     @default(false)
-  isManga         Boolean     @default(true)
-  analysisData    Json?       // Gemini analysis result
-  
+  isBlank      Boolean @default(false)
+  isManga      Boolean @default(true)
+  analysisData Json? // Gemini analysis result
+
   // Status
-  status          PageStatus  @default(PENDING)
-  errorMessage    String?
-  
+  status       PageStatus @default(PENDING)
+  errorMessage String?
+
   // Timestamps
-  createdAt       DateTime    @default(now())
-  processedAt     DateTime?
-  
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
   // Relations
-  project         Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
   @@unique([projectId, pageNumber])
   @@index([projectId])
   @@index([projectId, status, pageNumber])
@@ -314,106 +315,105 @@ enum PageStatus {
 // ============ CHARACTER PROFILES (Color Consistency) ============
 
 model CharacterProfile {
-  id          String   @id @default(cuid())
-  projectId   String
-  
+  id        String @id @default(cuid())
+  projectId String
+
   // Character identity
   name        String
-  description String?  // "Spiky blonde hair, whisker marks on cheeks"
-  
+  description String? // "Spiky blonde hair, whisker marks on cheeks"
+
   // Core colors (hex codes)
-  hairColor   String   // e.g. "#FFD700"
-  eyeColor    String   // e.g. "#3B82F6"
-  skinTone    String   // e.g. "#FDE68A"
-  
+  hairColor String // e.g. "#FFD700"
+  eyeColor  String // e.g. "#3B82F6"
+  skinTone  String // e.g. "#FDE68A"
+
   // Multiple outfits support
-  outfits     Json     // [{ name: "Default", primary: "#FF6B00", secondary: "#1E3A8A" }]
-  
+  outfits Json // [{ name: "Default", primary: "#FF6B00", secondary: "#1E3A8A" }]
+
   // Distinguishing features for similar characters (twins, etc.)
-  features    String?  // "Scar on left cheek", "Always wears green ribbon"
-  
+  features String? // "Scar on left cheek", "Always wears green ribbon"
+
   // Reference image (cropped face for visual matching)
   referenceImageUrl String?
-  sources     Json?
-  colorMeta   Json?
-  
+  sources           Json?
+  colorMeta         Json?
   // Timestamps
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
   @@unique([projectId, name])
   @@index([projectId])
 }
 
 model CharacterLibraryEntry {
-  id          String   @id @default(cuid())
-  userId      String
+  id     String @id @default(cuid())
+  userId String
 
   // Character identity
   name        String
   description String?
 
   // Core colors (hex codes)
-  hairColor   String
-  eyeColor    String
-  skinTone    String
+  hairColor String
+  eyeColor  String
+  skinTone  String
 
-  outfits     Json
-  features    String?
+  outfits           Json
+  features          String?
   referenceImageUrl String?
-  sources     Json?
-  colorMeta   Json?
+  sources           Json?
+  colorMeta         Json?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
 
 model ProjectReference {
-  id          String   @id @default(cuid())
-  projectId   String
-  
+  id        String @id @default(cuid())
+  projectId String
+
   // Reference image
-  imageUrl    String
-  label       String?  // "Cover art", "Anime screenshot", "Official art"
-  
+  imageUrl String
+  label    String? // "Cover art", "Anime screenshot", "Official art"
+
   // Cached extraction results
-  extractedData Json?  // Cached character data from this image
-  
+  extractedData Json? // Cached character data from this image
+
   // Timestamps
-  createdAt   DateTime @default(now())
-  
+  createdAt DateTime @default(now())
+
   // Relations
-  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project             Project                     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   extractedCharacters ProjectReferenceCharacter[]
-  
+
   @@index([projectId])
 }
 
 model ProjectReferenceCharacter {
-  id          String   @id @default(cuid())
+  id          String @id @default(cuid())
   referenceId String
 
-  name        String
-  description String?
-  hairColor   String
-  eyeColor    String
-  skinTone    String
-  outfits     Json
-  features    String?
+  name              String
+  description       String?
+  hairColor         String
+  eyeColor          String
+  skinTone          String
+  outfits           Json
+  features          String?
   referenceImageUrl String?
-  sources     Json?
+  sources           Json?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  reference   ProjectReference @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+  reference ProjectReference @relation(fields: [referenceId], references: [id], onDelete: Cascade)
 
   @@index([referenceId])
 }
@@ -421,24 +421,24 @@ model ProjectReferenceCharacter {
 // ============ SECURITY & ABUSE PREVENTION ============
 
 model UsageLog {
-  id          String   @id @default(cuid())
-  userId      String?
-  projectId   String?
-  ipAddress   String
-  userAgent   String?
-  endpoint    String
-  action      String   // "colorize", "translate", "analyze"
-  credits     Int      @default(1)
-  success     Boolean
-  
+  id        String  @id @default(cuid())
+  userId    String?
+  projectId String?
+  ipAddress String
+  userAgent String?
+  endpoint  String
+  action    String // "colorize", "translate", "analyze"
+  credits   Int     @default(1)
+  success   Boolean
+
   // Request fingerprint for abuse detection
   fingerprint String?
-  
-  createdAt   DateTime @default(now())
-  
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  
+
+  createdAt DateTime @default(now())
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
   @@index([userId])
   @@index([projectId])
   @@index([userId, success, createdAt])
@@ -450,13 +450,13 @@ model UsageLog {
 }
 
 model BlockedEntity {
-  id          String      @id @default(cuid())
-  type        BlockType
-  value       String      // IP address, fingerprint, or user ID
-  reason      String
-  blockedAt   DateTime    @default(now())
-  expiresAt   DateTime?   // Null = permanent
-  
+  id        String    @id @default(cuid())
+  type      BlockType
+  value     String // IP address, fingerprint, or user ID
+  reason    String
+  blockedAt DateTime  @default(now())
+  expiresAt DateTime? // Null = permanent
+
   @@unique([type, value])
   @@index([type, value])
 }
@@ -472,7 +472,7 @@ model RateLimit {
   key         String   @unique // "ip:xxx" or "user:xxx"
   count       Int      @default(0)
   windowStart DateTime @default(now())
-  
+
   @@index([key])
 }
 
@@ -486,8 +486,8 @@ model SecurityEvent {
   resolved    Boolean           @default(false)
   createdAt   DateTime          @default(now())
 
-  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
-  
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
   @@index([type])
   @@index([ipAddress])
   @@index([createdAt])
@@ -513,17 +513,17 @@ enum NotificationType {
   PROCESSING_PROGRESS
   PROCESSING_COMPLETED
   PROCESSING_FAILED
-  
+
   // Credits
-  CREDITS_LOW          // < 10 remaining
-  CREDITS_HALF_USED    // 50% of purchased used
-  CREDITS_DEPLETED     // 0 remaining
-  CREDITS_ADDED        // Purchase/refill
-  
+  CREDITS_LOW // < 10 remaining
+  CREDITS_HALF_USED // 50% of purchased used
+  CREDITS_DEPLETED // 0 remaining
+  CREDITS_ADDED // Purchase/refill
+
   // Downloads
   DOWNLOAD_READY
   DOWNLOAD_FAILED
-  
+
   // System
   WELCOME
   ANNOUNCEMENT
@@ -534,36 +534,36 @@ enum NotificationPriority {
   LOW
   MEDIUM
   HIGH
-  CRITICAL  // Triggers email
+  CRITICAL // Triggers email
 }
 
 model Notification {
-  id          String               @id @default(cuid())
-  userId      String
-  type        NotificationType
-  priority    NotificationPriority @default(MEDIUM)
-  
-  title       String
-  message     String
-  
+  id       String               @id @default(cuid())
+  userId   String
+  type     NotificationType
+  priority NotificationPriority @default(MEDIUM)
+
+  title   String
+  message String
+
   // Optional metadata (JSON for flexibility)
-  metadata    Json?                // { projectId, pageCount, creditsUsed, etc. }
-  
+  metadata Json? // { projectId, pageCount, creditsUsed, etc. }
+
   // Action URL (optional - where to navigate on click)
-  actionUrl   String?
-  
+  actionUrl String?
+
   // Status
-  read        Boolean              @default(false)
-  dismissed   Boolean              @default(false)
-  emailSent   Boolean              @default(false)
-  
+  read      Boolean @default(false)
+  dismissed Boolean @default(false)
+  emailSent Boolean @default(false)
+
   // Timestamps
-  createdAt   DateTime             @default(now())
-  readAt      DateTime?
-  
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
   // Relations
-  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, read])
   @@index([userId, createdAt])
   @@index([type])
