@@ -1326,7 +1326,7 @@
                 "AI searches anime databases for character info",
                 "Cross-validates colors from multiple sources",
                 "Analyzes your uploaded pages for characters",
-                "Uses Gemini Pro for 95%+ accuracy",
+                "Uses Gemini Flash for high-accuracy results",
                 "Auto-detects art style for better colorization"
             ],
             "mangaName": "Manga/Anime Name",
