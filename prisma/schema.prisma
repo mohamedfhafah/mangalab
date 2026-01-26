@@ -321,6 +321,7 @@ model CharacterProfile {
   // Character identity
   name        String
   description String? // "Spiky blonde hair, whisker marks on cheeks"
+  aliases     String[] @default([])
 
   // Core colors (hex codes)
   hairColor String // e.g. "#FFD700"
@@ -355,6 +356,7 @@ model CharacterLibraryEntry {
   // Character identity
   name        String
   description String?
+  aliases     String[] @default([])
 
   // Core colors (hex codes)
   hairColor String

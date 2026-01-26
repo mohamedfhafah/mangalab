@@ -70,6 +70,7 @@ export async function PATCH(
             {
                 name: existing.name,
                 description: existing.description ?? undefined,
+                aliases: existing.aliases,
                 hairColor: existing.hairColor ?? undefined,
                 eyeColor: existing.eyeColor ?? undefined,
                 skinTone: existing.skinTone ?? undefined,
@@ -93,6 +94,7 @@ export async function PATCH(
             data: {
                 name: normalized.name,
                 description: normalized.description,
+                aliases: normalized.aliases,
                 hairColor: normalized.hairColor,
                 eyeColor: normalized.eyeColor,
                 skinTone: normalized.skinTone,

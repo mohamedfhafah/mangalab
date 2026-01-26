@@ -43,20 +43,80 @@ function normalizeCharacterName(name: string): string {
     return name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function nameMatches(profileName: string, detectedName: string): boolean {
+const UNKNOWN_NAMES = new Set([
+    'unknown',
+    'unknown character',
+    'unknown person',
+    'unidentified',
+    'n/a',
+    'na',
+    'none',
+]);
+
+function isUnknownName(name: string): boolean {
+    const normalized = normalizeCharacterName(name);
+    if (!normalized) return true;
+    return UNKNOWN_NAMES.has(normalized);
+}
+
+function tokenizeNormalizedName(normalized: string): string[] {
+    if (!normalized) return [];
+    const tokens = normalized.split(' ').filter(Boolean);
+    return Array.from(new Set(tokens));
+}
+
+function scoreTokenMatch(profileTokens: string[], detectedTokens: string[]): number {
+    if (!profileTokens.length || !detectedTokens.length) return 0;
+
+    const detectedSet = new Set(detectedTokens);
+    let intersection = 0;
+    for (const token of profileTokens) {
+        if (detectedSet.has(token)) intersection += 1;
+    }
+
+    if (intersection === 0) return 0;
+
+    const profileSubset = intersection === profileTokens.length;
+    const detectedSubset = intersection === detectedTokens.length;
+    if (!profileSubset && !detectedSubset) return 0;
+
+    if (profileSubset && detectedSubset && profileTokens.length === detectedTokens.length) {
+        return 0.95;
+    }
+
+    const maxLen = Math.max(profileTokens.length, detectedTokens.length);
+    const coverage = intersection / maxLen;
+    return 0.6 + (coverage * 0.3);
+}
+
+function scoreNameMatch(profileName: string, detectedName: string): number {
     const profile = normalizeCharacterName(profileName);
     const detected = normalizeCharacterName(detectedName);
-    if (!profile || !detected) return false;
-    if (profile === detected) return true;
-    const profileWords = profile.split(' ');
-    const detectedWords = detected.split(' ');
-    if (profileWords.length === 1 && detectedWords.length > 1) {
-        return detectedWords.includes(profileWords[0]);
+    if (!profile || !detected) return 0;
+    if (profile === detected) return 1;
+    return scoreTokenMatch(tokenizeNormalizedName(profile), tokenizeNormalizedName(detected));
+}
+
+function getBestNameMatchScore(
+    profileName: string,
+    detectedName: string,
+    aliases?: string[] | null
+): number {
+    let best = scoreNameMatch(profileName, detectedName);
+
+    if (aliases && aliases.length > 0) {
+        for (const alias of aliases) {
+            const score = scoreNameMatch(alias, detectedName);
+            const adjusted = Math.max(0, score - 0.02);
+            if (adjusted > best) best = adjusted;
+        }
     }
-    if (detectedWords.length === 1 && profileWords.length > 1) {
-        return profileWords.includes(detectedWords[0]);
-    }
-    return false;
+
+    return best;
+}
+
+function nameMatches(profileName: string, detectedName: string, aliases?: string[] | null): boolean {
+    return getBestNameMatchScore(profileName, detectedName, aliases) > 0;
 }
 
 export function shouldUseDetection(detection: DetectionResult): boolean {
@@ -184,12 +244,33 @@ export function filterActiveProfiles(
     allProfiles: CharacterProfile[],
     detectedNames: string[]
 ): CharacterProfile[] {
-    const active = allProfiles.filter(profile =>
-        detectedNames.some(name => nameMatches(profile.name, name))
-    );
+    if (!detectedNames.length || !allProfiles.length) return [];
 
-    // Limit to 4 profiles max
-    return active.slice(0, 4);
+    const active: CharacterProfile[] = [];
+    const used = new Set<string>();
+
+    for (const detectedName of detectedNames) {
+        if (isUnknownName(detectedName)) continue;
+
+        let best: { profile: CharacterProfile; score: number } | null = null;
+        for (const profile of allProfiles) {
+            if (used.has(profile.id)) continue;
+            const score = getBestNameMatchScore(profile.name, detectedName, profile.aliases);
+            if (score <= 0) continue;
+            if (!best || score > best.score) {
+                best = { profile, score };
+            }
+        }
+
+        if (best) {
+            active.push(best.profile);
+            used.add(best.profile.id);
+        }
+
+        if (active.length >= 4) break;
+    }
+
+    return active;
 }
 
 export function buildReferenceFallbackMap(references: ReferenceFallbackSource[]): Map<string, string> {
@@ -236,7 +317,7 @@ export function applyReferenceFallbacks(
         let fallback = fallbackMap.get(normalizedName);
         if (!fallback) {
             for (const [name, url] of fallbackMap.entries()) {
-                if (nameMatches(profile.name, name)) {
+                if (nameMatches(profile.name, name, profile.aliases)) {
                     fallback = url;
                     break;
                 }

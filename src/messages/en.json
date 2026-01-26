@@ -1253,6 +1253,9 @@
             "titleUpdate": "Update Character",
             "name": "Character Name *",
             "namePlaceholder": "e.g. Naruto Uzumaki",
+            "aliases": "Aliases",
+            "aliasesPlaceholder": "e.g. Konoha's Yellow Flash, The Copy Ninja",
+            "aliasesHint": "Comma-separated nicknames or alternate spellings.",
             "description": "Description",
             "descPlaceholder": "Brief physical description...",
             "hairColor": "Hair Color *",
@@ -1280,6 +1283,7 @@
             "skin": "Skin",
             "outfit": "Outfit",
             "sources": "Sources",
+            "aliases": "Aliases",
             "edit": "Edit",
             "delete": "Delete"
         },

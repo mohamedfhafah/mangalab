@@ -1251,6 +1251,9 @@
             "titleUpdate": "Modifier le Personnage",
             "name": "Nom du Personnage *",
             "namePlaceholder": "ex: Naruto Uzumaki",
+            "aliases": "Alias",
+            "aliasesPlaceholder": "ex: L'Eclair jaune de Konoha, Le Copieur",
+            "aliasesHint": "Surnoms ou variantes séparés par des virgules.",
             "description": "Description",
             "descPlaceholder": "Brève description physique...",
             "hairColor": "Couleur des Cheveux *",
@@ -1278,6 +1281,7 @@
             "skin": "Peau",
             "outfit": "Tenue",
             "sources": "Sources",
+            "aliases": "Alias",
             "edit": "Modifier",
             "delete": "Supprimer"
         },

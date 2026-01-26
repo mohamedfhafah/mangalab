@@ -20,6 +20,7 @@ interface Outfit {
 export interface CharacterFormData {
     name: string;
     description?: string;
+    aliases?: string;
     hairColor: string;
     eyeColor: string;
     skinTone: string;
@@ -29,7 +30,7 @@ export interface CharacterFormData {
 }
 
 interface CharacterFormProps {
-    initialData?: Partial<CharacterFormData>;
+    initialData?: Partial<CharacterFormData> & { aliases?: string | string[] };
     onSubmit: (data: CharacterFormData) => void;
     onCancel: () => void;
     isLoading?: boolean;
@@ -103,6 +104,7 @@ export function CharacterForm({ initialData, onSubmit, onCancel, isLoading, titl
             const base = {
                 name: '',
                 description: '',
+                aliases: '',
                 hairColor: DEFAULT_COLOR,
                 eyeColor: DEFAULT_COLOR,
                 skinTone: DEFAULT_SKIN_TONE,
@@ -117,8 +119,12 @@ export function CharacterForm({ initialData, onSubmit, onCancel, isLoading, titl
             };
             const merged = { ...base, ...initialData };
             const outfits = merged.outfits?.length ? merged.outfits : defaultOutfits;
+            const aliases = Array.isArray(merged.aliases)
+                ? merged.aliases.join(', ')
+                : (merged.aliases || '');
             return {
                 ...merged,
+                aliases,
                 outfits,
                 colorMeta: deriveColorMetaFromValues({
                     hairColor: merged.hairColor ?? DEFAULT_COLOR,
@@ -196,6 +202,19 @@ export function CharacterForm({ initialData, onSubmit, onCancel, isLoading, titl
                             className={errors.name ? 'border-destructive' : ''}
                         />
                         {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+                    </div>
+
+                    {/* Aliases */}
+                    <div className="space-y-1.5">
+                        <label className="text-sm font-medium text-foreground">{t('aliases')}</label>
+                        <Input
+                            value={formData.aliases || ''}
+                            onChange={(e) => setFormData({ ...formData, aliases: e.target.value })}
+                            placeholder={t('aliasesPlaceholder')}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            {t('aliasesHint')}
+                        </p>
                     </div>
 
                     {/* Description */}

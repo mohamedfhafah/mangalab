@@ -45,7 +45,10 @@ export function CharacterWizardStep({ projectId, onNext, onSkip }: CharacterWiza
     };
 
     const handleAddManual = (data: CharacterFormData) => {
-        setCharacters(prev => [...prev, { ...data, id: `new-${Date.now()}`, outfits: data.outfits }]);
+        const aliases = data.aliases
+            ? data.aliases.split(/[,\n;]+/).map(alias => alias.trim()).filter(Boolean)
+            : [];
+        setCharacters(prev => [...prev, { ...data, aliases, id: `new-${Date.now()}`, outfits: data.outfits }]);
         setShowForm(false);
     };
 

@@ -20,6 +20,7 @@ export interface CharacterProfileData {
     id: string;
     name: string;
     description?: string;
+    aliases?: string[];
     hairColor: string;
     eyeColor: string;
     skinTone: string;
@@ -114,6 +115,7 @@ export function CharacterCard({ character, onEdit, onDelete, compact = false }: 
         colorMeta: character.colorMeta,
     });
     const sourcesLabel = t('sources');
+    const aliases = (character.aliases || []).filter(alias => alias.trim().length > 0);
 
     // Compact view - horizontal row with color dots
     if (compact) {
@@ -208,6 +210,11 @@ export function CharacterCard({ character, onEdit, onDelete, compact = false }: 
                     {character.description && (
                         <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
                             {character.description}
+                        </p>
+                    )}
+                    {aliases.length > 0 && (
+                        <p className="text-[10px] text-muted-foreground/80 line-clamp-1 mt-1">
+                            {t('aliases')}: {aliases.join(', ')}
                         </p>
                     )}
                 </div>

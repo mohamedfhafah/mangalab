@@ -47,6 +47,7 @@ const mockProfiles: CharacterProfile[] = [
         projectId: 'project-1',
         name: 'Naruto',
         description: 'Spiky blonde hair',
+        aliases: [],
         hairColor: '#FFD700',
         eyeColor: '#3B82F6',
         skinTone: '#FDE68A',
@@ -63,6 +64,7 @@ const mockProfiles: CharacterProfile[] = [
         projectId: 'project-1',
         name: 'Sasuke',
         description: 'Black spiky hair',
+        aliases: [],
         hairColor: '#1F2937',
         eyeColor: '#111827',
         skinTone: '#FBBF24',
@@ -79,6 +81,7 @@ const mockProfiles: CharacterProfile[] = [
         projectId: 'project-1',
         name: 'Sakura',
         description: 'Pink hair',
+        aliases: [],
         hairColor: '#FFB7C5',
         eyeColor: '#10B981',
         skinTone: '#FDE68A',
@@ -109,6 +112,28 @@ describe('filterActiveProfiles', () => {
 
         expect(result).toHaveLength(1);
         expect(result[0].name).toBe('Naruto');
+    });
+
+    it('matches aliases', () => {
+        const profiles: CharacterProfile[] = [
+            { ...mockProfiles[0], id: 'profile-12', name: 'Kakashi Hatake', aliases: ['Copy Ninja'] },
+        ];
+        const detected = ['Copy Ninja'];
+        const result = filterActiveProfiles(profiles, detected);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].name).toBe('Kakashi Hatake');
+    });
+
+    it('matches word-order swaps', () => {
+        const profiles: CharacterProfile[] = [
+            { ...mockProfiles[0], id: 'profile-13', name: 'Satoru Gojo', aliases: [] },
+        ];
+        const detected = ['Gojo Satoru'];
+        const result = filterActiveProfiles(profiles, detected);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].name).toBe('Satoru Gojo');
     });
 
     it('is case insensitive', () => {
@@ -150,6 +175,13 @@ describe('filterActiveProfiles', () => {
         const result = filterActiveProfiles(manyProfiles, detected);
 
         expect(result).toHaveLength(4);
+    });
+
+    it('preserves detection order and ignores unknowns', () => {
+        const detected = ['Unknown', 'Sakura', 'Naruto'];
+        const result = filterActiveProfiles(mockProfiles, detected);
+
+        expect(result.map(p => p.name)).toEqual(['Sakura', 'Naruto']);
     });
 
     it('returns empty array when no matches', () => {

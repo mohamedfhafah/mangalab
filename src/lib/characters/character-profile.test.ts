@@ -42,4 +42,13 @@ describe('character profile color metadata', () => {
         expect(meta.skinTone.explicit).toBe(false);
         expect(meta.outfits.explicit).toBe(false);
     });
+
+    it('normalizes aliases and removes duplicates', () => {
+        const profile = normalizeProfileInput({
+            name: 'Naruto',
+            aliases: 'Naruto, The Hero, the hero, Uzumaki Naruto',
+        });
+
+        expect(profile?.aliases).toEqual(['The Hero', 'Uzumaki Naruto']);
+    });
 });

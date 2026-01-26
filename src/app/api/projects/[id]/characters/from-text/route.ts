@@ -148,6 +148,7 @@ Color name to hex conversions:
                         projectId,
                         name: p.name,
                         description: p.description || null,
+                        aliases: p.aliases,
                         hairColor: p.hairColor,
                         eyeColor: p.eyeColor,
                         skinTone: p.skinTone,
