@@ -9,6 +9,7 @@ import { getFileAsBase64 } from '@/lib/storage';
 import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
 import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 import { requireProject, requireSession } from '@/lib/api/guards';
+import { ULTRA_ANALYSIS_CREDITS } from '@/lib/billing/pricing';
 
 const logger = createLogger('character-ultra-analysis');
 
@@ -32,13 +33,10 @@ type ProjectWithReferences = Prisma.ProjectGetPayload<{
     };
 }>;
 
-// Ultra Analysis costs 100 credits ($1.00)
-const ULTRA_ANALYSIS_COST = 100;
-
 /**
  * POST /api/projects/[id]/characters/ultra-analysis
  * Premium comprehensive analysis combining all methods
- * Cost: $1.00 (100 credits)
+ * Cost: credits-based premium feature
  */
 export async function POST(
     req: NextRequest,
@@ -67,9 +65,9 @@ export async function POST(
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
         }
 
-        if (!user.isUnlimited && user.credits < ULTRA_ANALYSIS_COST) {
+        if (!user.isUnlimited && user.credits < ULTRA_ANALYSIS_CREDITS) {
             return NextResponse.json(
-                { error: `Insufficient credits. Need ${ULTRA_ANALYSIS_COST}, have ${user.credits}` },
+                { error: `Insufficient credits. Need ${ULTRA_ANALYSIS_CREDITS}, have ${user.credits}` },
                 { status: 402 }
             );
         }
@@ -275,7 +273,7 @@ Use null for any color that remains unknown.`;
         if (isTemp) {
             return NextResponse.json({
                 success: true,
-                cost: ULTRA_ANALYSIS_COST,
+                cost: ULTRA_ANALYSIS_CREDITS,
                 artStyle: merged.artStyle,
                 profiles: merged.characters.map(entry => ({
                     ...entry.normalized,
@@ -288,8 +286,8 @@ Use null for any color that remains unknown.`;
 
         if (!user.isUnlimited) {
             const deduction = await prisma.user.updateMany({
-                where: { id: userId, credits: { gte: ULTRA_ANALYSIS_COST } },
-                data: { credits: { decrement: ULTRA_ANALYSIS_COST } },
+                where: { id: userId, credits: { gte: ULTRA_ANALYSIS_CREDITS } },
+                data: { credits: { decrement: ULTRA_ANALYSIS_CREDITS } },
             });
 
             if (deduction.count === 0) {
@@ -350,7 +348,7 @@ Use null for any color that remains unknown.`;
 
         return NextResponse.json({
             success: true,
-            cost: ULTRA_ANALYSIS_COST,
+            cost: ULTRA_ANALYSIS_CREDITS,
             artStyle: merged.artStyle,
             profiles: created,
             confidence: merged.characters?.[0]?.confidence || 0.9,

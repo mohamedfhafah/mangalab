@@ -10,6 +10,7 @@ import { ReferenceImageUpload } from './ReferenceImageUpload';
 import { CharacterLibraryPicker } from './CharacterLibraryPicker';
 import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
+import { ULTRA_ANALYSIS_CREDITS } from '@/lib/billing/pricing';
 
 const logger = createLogger('character-wizard');
 
@@ -23,6 +24,7 @@ interface CharacterWizardStepProps {
 
 export function CharacterWizardStep({ projectId, onNext, onSkip }: CharacterWizardStepProps) {
     const t = useTranslations('characters.wizard');
+    const ultraPriceLabel = t('ultra.price', { count: ULTRA_ANALYSIS_CREDITS });
     const [method, setMethod] = useState<InputMethod>(null);
     const [characters, setCharacters] = useState<CharacterProfileData[]>([]);
     const [showForm, setShowForm] = useState(false);
@@ -160,7 +162,7 @@ export function CharacterWizardStep({ projectId, onNext, onSkip }: CharacterWiza
                                     <p className="text-sm text-muted-foreground">{t('ultra.desc')}</p>
                                 </div>
                             </div>
-                            <span className="text-sm font-bold text-purple-400">$1.00</span>
+                            <span className="text-sm font-bold text-purple-400">{ultraPriceLabel}</span>
                         </div>
                     </button>
 

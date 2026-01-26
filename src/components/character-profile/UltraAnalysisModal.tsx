@@ -5,6 +5,7 @@ import { Button, Input } from '@/components/ui';
 import { Sparkles, X, CheckCircle2, AlertCircle, Diamond } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
 import { useTranslations } from 'next-intl';
+import { ULTRA_ANALYSIS_CREDITS, estimateCreditCost, formatPrice } from '@/lib/billing/pricing';
 
 interface UltraAnalysisModalProps {
     projectId: string;
@@ -17,6 +18,9 @@ type AnalysisStep = 'input' | 'analyzing' | 'results' | 'error';
 export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAnalysisModalProps) {
     const t = useTranslations('characters.ultraModal');
     const tUpload = useTranslations('projects.new.upload');
+    const creditCost = ULTRA_ANALYSIS_CREDITS;
+    const estimatedPrice = formatPrice(estimateCreditCost(creditCost));
+    const costLabel = t('costLabel', { count: creditCost, price: estimatedPrice });
     const [step, setStep] = useState<AnalysisStep>('input');
     const [mangaName, setMangaName] = useState('');
     const [textDescription, setTextDescription] = useState('');
@@ -100,7 +104,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                         </div>
                         <div>
                             <h2 className="text-lg font-semibold text-foreground">💎 {t('title')}</h2>
-                            <p className="text-xs text-muted-foreground">{t('premium', { cost: '$1.00' })}</p>
+                            <p className="text-xs text-muted-foreground">{t('premium', { cost: costLabel })}</p>
                         </div>
                     </div>
                     <button
@@ -158,7 +162,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
 
                             <div className="flex justify-between items-center pt-4 border-t border-border">
                                 <p className="text-sm text-muted-foreground">
-                                    {t('costInfo', { count: 100, price: '$1.00' })}
+                                    {t('costInfo', { count: creditCost, price: estimatedPrice })}
                                 </p>
                                 <div className="flex gap-3">
                                     <Button variant="ghost" onClick={onCancel}>
