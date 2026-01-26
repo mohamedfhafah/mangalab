@@ -141,4 +141,24 @@ describe('ultra-analysis route', () => {
         expect(jsonBlock).toContain('"outfits":null');
         expect(jsonBlock).not.toMatch(/unknown/i);
     });
+
+    it('returns empty output without merging when no candidates exist', async () => {
+        requireSessionMock.mockResolvedValue({ session: { user: { id: 'user-1' } }, userId: 'user-1' });
+        prismaMock.user.findUnique.mockResolvedValue({ credits: 200, isUnlimited: false });
+        prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+        const request = new NextRequest('http://localhost/api/projects/temp/characters/ultra-analysis', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({}),
+        });
+
+        const response = await POST(request, { params: Promise.resolve({ id: 'temp' }) });
+        expect(response.status).toBe(200);
+
+        const data = await response.json();
+        expect(data.profiles).toEqual([]);
+        expect(data.confidence).toBe(0);
+        expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
 });

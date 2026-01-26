@@ -35,6 +35,10 @@ type ProjectWithReferences = Prisma.ProjectGetPayload<{
 }>;
 
 const UNKNOWN_COLOR_REGEX = /^(?:unknown|unspecified|not specified|n\/a|na|none|null)$/i;
+const MAX_MERGE_CHARACTERS = 40;
+const MAX_TEXT_CHARACTERS = 12;
+const MAX_REFERENCE_CHARACTERS = 20;
+const MAX_PAGE_CHARACTERS = 12;
 
 const sanitizePromptInput = (value: unknown, maxLength: number): string => {
     if (typeof value !== 'string') return '';
@@ -183,6 +187,22 @@ export async function POST(
         const allCharacters: Record<string, unknown>[] = [];
         const sourcesUsed: string[] = [];
         let artStyleHint: string | undefined;
+        let referenceCount = 0;
+        let pageCount = 0;
+
+        const pushCandidates = (items: Record<string, unknown>[], limit?: number) => {
+            if (!items.length) return 0;
+            const remainingOverall = MAX_MERGE_CHARACTERS - allCharacters.length;
+            if (remainingOverall <= 0) return 0;
+            const remainingLimit = typeof limit === 'number'
+                ? Math.min(limit, remainingOverall)
+                : remainingOverall;
+            if (remainingLimit <= 0) return 0;
+            const take = Math.min(items.length, remainingLimit);
+            if (take <= 0) return 0;
+            allCharacters.push(...items.slice(0, take));
+            return take;
+        };
 
         // Step 1: Search by manga name
         if (mangaName) {
@@ -199,7 +219,8 @@ export async function POST(
                 }
 
                 if (result.characters?.length) {
-                    allCharacters.push(...result.characters.map(buildMergeCandidate));
+                    const candidates = result.characters.map(buildMergeCandidate);
+                    pushCandidates(candidates);
                 }
             } catch (e) {
                 logger.error('[ULTRA_SEARCH_ERROR]', e);
@@ -230,7 +251,8 @@ Use null for any color that is unknown or unspecified.`;
                     const normalized = (parsed.data.characters || [])
                         .map(profile => normalizeProfileInput(normalizeUnknownColors(profile)))
                         .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                    allCharacters.push(...normalized.map(buildMergeCandidate));
+                    const candidates = normalized.map(buildMergeCandidate);
+                    pushCandidates(candidates, MAX_TEXT_CHARACTERS);
                 }
             } catch (e) {
                 logger.error('[ULTRA_TEXT_ERROR]', e);
@@ -238,9 +260,11 @@ Use null for any color that is unknown or unspecified.`;
         }
 
         // Step 3: Analyze reference images (only for real projects)
-        if (project && project.references.length > 0) {
+        if (project && project.references.length > 0 && allCharacters.length < MAX_MERGE_CHARACTERS) {
             sourcesUsed.push('references');
             for (const ref of project.references) {
+                if (referenceCount >= MAX_REFERENCE_CHARACTERS || allCharacters.length >= MAX_MERGE_CHARACTERS) break;
+
                 if (ref.extractedCharacters.length > 0) {
                     const normalized = ref.extractedCharacters
                         .map(character => normalizeProfileInput(normalizeUnknownColors({
@@ -255,7 +279,8 @@ Use null for any color that is unknown or unspecified.`;
                             sources: character.sources ?? undefined,
                         })))
                         .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                    allCharacters.push(...normalized.map(buildMergeCandidate));
+                    const candidates = normalized.map(buildMergeCandidate);
+                    referenceCount += pushCandidates(candidates, MAX_REFERENCE_CHARACTERS - referenceCount);
                     continue;
                 }
 
@@ -265,16 +290,18 @@ Use null for any color that is unknown or unspecified.`;
                         const normalized = (extracted.characters as Record<string, unknown>[])
                             .map(character => normalizeProfileInput(normalizeUnknownColors(character)))
                             .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                        allCharacters.push(...normalized.map(buildMergeCandidate));
+                        const candidates = normalized.map(buildMergeCandidate);
+                        referenceCount += pushCandidates(candidates, MAX_REFERENCE_CHARACTERS - referenceCount);
                     }
                 }
             }
         }
 
         // Step 4: Analyze sample pages (only for real projects)
-        if (project && project.pages.length > 0) {
+        if (project && project.pages.length > 0 && allCharacters.length < MAX_MERGE_CHARACTERS) {
             sourcesUsed.push('pages');
             for (const page of project.pages.slice(0, 3)) {
+                if (pageCount >= MAX_PAGE_CHARACTERS || allCharacters.length >= MAX_MERGE_CHARACTERS) break;
                 try {
                     const base64 = await getFileAsBase64(page.originalUrl);
                     const mimeType = detectMimeType(base64);
@@ -303,7 +330,8 @@ Use null for any color that is not visible or unclear.`;
                         const normalized = (parsed.data.characters || [])
                             .map(profile => normalizeProfileInput(normalizeUnknownColors(profile)))
                             .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                        allCharacters.push(...normalized.map(buildMergeCandidate));
+                        const candidates = normalized.map(buildMergeCandidate);
+                        pageCount += pushCandidates(candidates, MAX_PAGE_CHARACTERS - pageCount);
                     }
                 } catch (e) {
                     logger.error('[ULTRA_PAGE_ERROR]', e);
@@ -311,8 +339,13 @@ Use null for any color that is not visible or unclear.`;
             }
         }
 
-        // Step 5: Merge and deduplicate
-        const mergePrompt = `Merge these character profiles into a single accurate list, combining duplicates:
+        // Step 5: Merge and deduplicate (skip when empty)
+        let mergedCharacters: Array<MergeEntry & { normalized: NormalizedCharacterProfile }> = [];
+        let mergedArtStyle = artStyleHint;
+        let sourcesForResponse = sourcesUsed;
+
+        if (allCharacters.length > 0) {
+            const mergePrompt = `Merge these character profiles into a single accurate list, combining duplicates:
 ${JSON.stringify(allCharacters)}
 
 Return JSON with merged, deduplicated characters:
@@ -322,38 +355,45 @@ Return JSON with merged, deduplicated characters:
 }
 Use null for any color that remains unknown.`;
 
-        const mergeResult = await withRetry(
-            () => getTextGenAI().models.generateContent({
-                model: 'gemini-3-flash-preview',
-                contents: mergePrompt,
-            }),
-            'Ultra analysis merge',
-            logger
-        );
-
-        const mergeText = mergeResult.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
-        const mergeJson = extractJsonObject(mergeText);
-        const mergedParsed = MergeSchema.safeParse(JSON.parse(mergeJson));
-        if (!mergedParsed.success) {
-            return NextResponse.json(
-                { error: 'Failed to parse merge result', details: mergedParsed.error.issues },
-                { status: 500 }
+            const mergeResult = await withRetry(
+                () => getTextGenAI().models.generateContent({
+                    model: 'gemini-3-flash-preview',
+                    contents: mergePrompt,
+                }),
+                'Ultra analysis merge',
+                logger
             );
+
+            const mergeText = mergeResult.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
+            const mergeJson = extractJsonObject(mergeText);
+            const mergedParsed = MergeSchema.safeParse(JSON.parse(mergeJson));
+            if (!mergedParsed.success) {
+                return NextResponse.json(
+                    { error: 'Failed to parse merge result', details: mergedParsed.error.issues },
+                    { status: 500 }
+                );
+            }
+
+            const mergedEntries: MergeEntry[] = (mergedParsed.data.characters || [])
+                .map(entry => ({
+                    raw: entry,
+                    normalized: normalizeProfileInput(normalizeUnknownColors(entry)),
+                    confidence: entry.confidence,
+                }));
+
+            mergedCharacters = mergedEntries.filter(
+                (entry): entry is MergeEntry & { normalized: NormalizedCharacterProfile } => Boolean(entry.normalized)
+            );
+            mergedArtStyle = mergedParsed.data.artStyle || artStyleHint;
+            sourcesForResponse = [...sourcesUsed, 'merge'];
         }
 
-        const mergedEntries: MergeEntry[] = (mergedParsed.data.characters || [])
-            .map(entry => ({
-                raw: entry,
-                normalized: normalizeProfileInput(normalizeUnknownColors(entry)),
-                confidence: entry.confidence,
-            }));
-
         const merged = {
-            artStyle: mergedParsed.data.artStyle || artStyleHint,
-            characters: mergedEntries.filter((entry): entry is MergeEntry & { normalized: NormalizedCharacterProfile } => Boolean(entry.normalized)),
+            artStyle: mergedArtStyle,
+            characters: mergedCharacters,
         };
 
-        const sourceCitations = [...sourcesUsed, 'merge'].map(source => ({ source }));
+        const sourceCitations = sourcesForResponse.map(source => ({ source }));
         const mergeSources = (
             existing: NormalizedCharacterProfile['sources'] | undefined,
             extra: NormalizedCharacterProfile['sources']
@@ -368,6 +408,9 @@ Use null for any color that remains unknown.`;
                 return true;
             });
         };
+        const confidence = merged.characters.length
+            ? merged.characters[0]?.confidence ?? 0.9
+            : 0;
 
         if (!user.isUnlimited) {
             const deduction = await prisma.user.updateMany({
@@ -399,8 +442,19 @@ Use null for any color that remains unknown.`;
                     ...entry.normalized,
                     sources: mergeSources(entry.normalized.sources, sourceCitations),
                 })),
-                confidence: merged.characters[0]?.confidence || 0.9,
-                sources: [...sourcesUsed, 'merge'],
+                confidence,
+                sources: sourcesForResponse,
+            });
+        }
+
+        if (merged.characters.length === 0) {
+            return NextResponse.json({
+                success: true,
+                cost: ULTRA_ANALYSIS_CREDITS,
+                artStyle: merged.artStyle,
+                profiles: [],
+                confidence,
+                sources: sourcesForResponse,
             });
         }
 
@@ -458,8 +512,8 @@ Use null for any color that remains unknown.`;
             cost: ULTRA_ANALYSIS_CREDITS,
             artStyle: merged.artStyle,
             profiles: created,
-            confidence: merged.characters?.[0]?.confidence || 0.9,
-            sources: [...sourcesUsed, 'merge'],
+            confidence,
+            sources: sourcesForResponse,
         });
     } catch (error) {
         logger.error('[ULTRA_ANALYSIS_ERROR]', error);
