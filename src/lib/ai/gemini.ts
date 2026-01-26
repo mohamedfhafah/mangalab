@@ -107,11 +107,11 @@ export function getVisionGenAI(): GoogleGenAI {
 const GEMINI_PRO_MODEL = process.env.GEMINI_PRO_MODEL_NAME || 'gemini-3-pro-image-preview'; // Pro+ tier (HD+/4K)
 const GEMINI_FLASH_MODEL = process.env.GEMINI_FLASH_MODEL_NAME || 'gemini-2.5-flash-image'; // Standard tier (HD)
 
-// Resolution to pixel size mapping
+// Resolution to pixel size mapping (portrait manga page, 2:3 aspect ratio)
 const RESOLUTION_CONFIG = {
-    HD: { width: 1920, height: 1080 },
-    HD_PLUS: { width: 2560, height: 1440 },
-    FOUR_K: { width: 3840, height: 2160 },
+    HD: { width: 1080, height: 1620 },
+    HD_PLUS: { width: 1440, height: 2160 },
+    FOUR_K: { width: 2160, height: 3240 },
 } as const;
 
 // Resolution to API imageSize mapping
@@ -386,6 +386,7 @@ export async function colorizePage(
 
     const prompt = `Colorize this manga page. Style: ${enhancedPrompt}.${refImagePrompt}
 - Preserve original line art exactly
+- Aspect ratio: 2:3 (portrait manga page)
 - Resolution: ${resConfig.width}x${resConfig.height}
 Generate and return the colorized image.`;
 
@@ -456,6 +457,7 @@ export async function translatePage(
 - Replace ALL text in speech bubbles with ${targetLanguage} translation
 - Translate sound effects while keeping stylistic integration
 - Preserve the exact art style and panel layout
+- Aspect ratio: 2:3 (portrait manga page)
 - Resolution: ${resConfig.width}x${resConfig.height}
 Generate and return the translated manga page.`;
 
@@ -535,7 +537,7 @@ TRANSLATION to ${targetLanguage}:
 - Replace ALL text with ${targetLanguage} translation
 - Translate sound effects, match font style to emotion
 
-GENERAL: Preserve line art, panel layout. Resolution: ${resConfig.width}x${resConfig.height}
+GENERAL: Preserve line art, panel layout. Aspect ratio: 2:3 (portrait manga page). Resolution: ${resConfig.width}x${resConfig.height}
 
 Generate the colorized + translated manga page.`;
 
