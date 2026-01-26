@@ -1297,6 +1297,12 @@
             "imageColors": {
                 "label": "Utiliser les couleurs basées sur l'image",
                 "hint": "Échantillonne les couleurs depuis les images de référence (plus lent, plus précis)."
+            },
+            "mediaType": {
+                "label": "Type de média",
+                "auto": "Auto",
+                "anime": "Anime",
+                "manga": "Manga"
             }
         },
         "images": {

@@ -36,13 +36,18 @@ export async function POST(
             }
         }
 
-        const { query, maxCharacters = 10, useImageColors = true } = await req.json();
+        const { query, maxCharacters = 10, useImageColors = true, mediaType = 'auto' } = await req.json();
 
         if (!query || typeof query !== 'string') {
             return NextResponse.json({ error: 'Query required' }, { status: 400 });
         }
+        const allowedMediaTypes = new Set(['auto', 'anime', 'manga']);
+        if (typeof mediaType !== 'string' || !allowedMediaTypes.has(mediaType)) {
+            return NextResponse.json({ error: 'Invalid media type' }, { status: 400 });
+        }
         const result = await searchCharactersOnline(query.trim(), Math.min(maxCharacters, 20), {
             useImageColors: Boolean(useImageColors),
+            mediaType,
         });
 
         if (!result.characters.length) {

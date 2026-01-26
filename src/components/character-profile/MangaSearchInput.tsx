@@ -26,6 +26,7 @@ export function MangaSearchInput({ projectId, onCharactersFound }: MangaSearchIn
     const [error, setError] = useState('');
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [useImageColors, setUseImageColors] = useState(true);
+    const [mediaType, setMediaType] = useState<'auto' | 'anime' | 'manga'>('auto');
 
     const handleSearch = async () => {
         if (!query.trim()) return;
@@ -38,7 +39,7 @@ export function MangaSearchInput({ projectId, onCharactersFound }: MangaSearchIn
             const response = await fetch(`/api/projects/${projectId}/characters/from-search`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query: query.trim(), maxCharacters: 10, useImageColors }),
+                body: JSON.stringify({ query: query.trim(), maxCharacters: 10, useImageColors, mediaType }),
             });
 
             const data = await response.json();
@@ -112,6 +113,19 @@ export function MangaSearchInput({ projectId, onCharactersFound }: MangaSearchIn
                         </>
                     )}
                 </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+                <label className="text-xs font-medium text-muted-foreground">{t('mediaType.label')}</label>
+                <select
+                    value={mediaType}
+                    onChange={(e) => setMediaType(e.target.value as 'auto' | 'anime' | 'manga')}
+                    className="bg-input border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                    <option value="auto">{t('mediaType.auto')}</option>
+                    <option value="anime">{t('mediaType.anime')}</option>
+                    <option value="manga">{t('mediaType.manga')}</option>
+                </select>
             </div>
 
             <label className="flex items-start gap-3 text-xs text-muted-foreground">

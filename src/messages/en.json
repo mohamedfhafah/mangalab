@@ -1299,6 +1299,12 @@
             "imageColors": {
                 "label": "Use image-based colors",
                 "hint": "Samples colors from reference images when available (slower, more accurate)."
+            },
+            "mediaType": {
+                "label": "Media type",
+                "auto": "Auto",
+                "anime": "Anime",
+                "manga": "Manga"
             }
         },
         "images": {

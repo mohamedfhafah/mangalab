@@ -34,6 +34,7 @@ type SearchSourceInfo = {
 type SearchOptions = {
     useImageColors?: boolean;
     enableFallbacks?: boolean;
+    mediaType?: SearchMediaType;
 };
 
 export type OnlineSearchResult = {
@@ -42,6 +43,8 @@ export type OnlineSearchResult = {
     characters: NormalizedCharacterProfile[];
     sources: SearchSourceInfo[];
 };
+
+export type SearchMediaType = 'auto' | 'anime' | 'manga';
 
 type ImageColorAnalysis = {
     hairColor?: string | null;
@@ -59,6 +62,63 @@ const IMAGE_ANALYSIS_CONFIDENCE = Number(process.env.SEARCH_IMAGE_CONFIDENCE || 
 const imageColorCache = new Map<string, { expiresAt: number; value: ImageColorAnalysis }>();
 
 const FALLBACK_MIN_CHARACTERS = 6;
+const NAME_MATCH_THRESHOLD = 0.84;
+const TITLE_MATCH_THRESHOLD = 0.82;
+
+const UNICODE_WORD_REGEX = (() => {
+    try {
+        return new RegExp('[^\\p{L}\\p{N}\\s]', 'gu');
+    } catch {
+        return /[^A-Za-z0-9\s]/g;
+    }
+})();
+const DIACRITICS_REGEX = /[\u0300-\u036f]/g;
+const TITLE_NOISE_TOKENS = new Set([
+    'the',
+    'a',
+    'an',
+    'of',
+    'and',
+    'to',
+    'in',
+    'on',
+    'for',
+    'from',
+    'season',
+    'seasons',
+    'part',
+    'parts',
+    'cour',
+    'series',
+    'tv',
+    'movie',
+    'film',
+    'ova',
+    'oav',
+    'ona',
+    'special',
+    'specials',
+    'edition',
+    'version',
+    'complete',
+    'collection',
+    'volume',
+    'vol',
+    'vols',
+    'chapter',
+    'chapters',
+    'arc',
+    'anime',
+    'manga',
+]);
+const TITLE_NOISE_PATTERNS = [
+    /^s\d+$/,
+    /^season\d+$/,
+    /^part\d+$/,
+    /^cour\d+$/,
+    /^vol\d+$/,
+    /^volume\d+$/,
+];
 
 type ColorOrigin = 'text' | 'image';
 
@@ -140,8 +200,132 @@ function stripHtml(text?: string | null): string | undefined {
     return text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function normalizeName(name: string): string {
-    return name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+function stripDiacritics(value: string): string {
+    if (!value) return '';
+    if (typeof value.normalize !== 'function') return value;
+    return value.normalize('NFKD').replace(DIACRITICS_REGEX, '');
+}
+
+function stripBracketedText(value: string): string {
+    return value.replace(/[\(\[][^)\]]*[\)\]]/g, ' ');
+}
+
+function normalizeTokens(value: string): string[] {
+    if (!value) return [];
+    const cleaned = stripDiacritics(stripBracketedText(value))
+        .toLowerCase()
+        .replace(UNICODE_WORD_REGEX, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!cleaned) return [];
+    return cleaned.split(' ').filter(Boolean);
+}
+
+function normalizeNameTokens(name: string): string[] {
+    return normalizeTokens(name);
+}
+
+function normalizeTitleTokens(title: string): string[] {
+    const scrubbed = title.replace(/\b(season|part|cour|volume|vol)\s*\d+\b/gi, ' ');
+    const tokens = normalizeTokens(scrubbed);
+    return tokens.filter(token =>
+        !TITLE_NOISE_TOKENS.has(token) &&
+        !TITLE_NOISE_PATTERNS.some(pattern => pattern.test(token))
+    );
+}
+
+function tokenOverlapScore(aTokens: string[], bTokens: string[]): number {
+    if (!aTokens.length || !bTokens.length) return 0;
+    const aSet = new Set(aTokens);
+    const bSet = new Set(bTokens);
+    let overlap = 0;
+    for (const token of aSet) {
+        if (bSet.has(token)) overlap += 1;
+    }
+    return (2 * overlap) / (aSet.size + bSet.size);
+}
+
+function levenshtein(a: string, b: string): number {
+    const rows = a.length + 1;
+    const cols = b.length + 1;
+    const matrix = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+
+    for (let i = 0; i < rows; i += 1) matrix[i][0] = i;
+    for (let j = 0; j < cols; j += 1) matrix[0][j] = j;
+
+    for (let i = 1; i < rows; i += 1) {
+        for (let j = 1; j < cols; j += 1) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            matrix[i][j] = Math.min(
+                matrix[i - 1][j] + 1,
+                matrix[i][j - 1] + 1,
+                matrix[i - 1][j - 1] + cost
+            );
+        }
+    }
+
+    return matrix[rows - 1][cols - 1];
+}
+
+function stringSimilarity(a: string, b: string): number {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    const distance = levenshtein(a, b);
+    return 1 - distance / Math.max(a.length, b.length, 1);
+}
+
+function titleMatchScore(a?: string, b?: string): number {
+    if (!a || !b) return 0;
+    const tokensA = normalizeTitleTokens(a);
+    const tokensB = normalizeTitleTokens(b);
+    if (!tokensA.length || !tokensB.length) return 0;
+    const textA = tokensA.join(' ');
+    const textB = tokensB.join(' ');
+    if (textA === textB) return 1;
+    const tokenScore = tokenOverlapScore(tokensA, tokensB);
+    const textScore = stringSimilarity(textA, textB);
+    const containsScore = (textA.includes(textB) || textB.includes(textA))
+        ? Math.min(textA.length, textB.length) / Math.max(textA.length, textB.length)
+        : 0;
+    return Math.max(tokenScore, textScore, containsScore);
+}
+
+function buildNameKeys(name: string): string[] {
+    const tokens = normalizeNameTokens(name);
+    if (!tokens.length) return [];
+    const keys = new Set<string>();
+    keys.add(tokens.join(' '));
+    keys.add([...tokens].sort().join(' '));
+    if (tokens.length === 2) {
+        keys.add(`${tokens[1]} ${tokens[0]}`);
+    }
+    const coreTokens = tokens.filter(token => token.length > 1);
+    if (coreTokens.length && coreTokens.length !== tokens.length) {
+        keys.add(coreTokens.join(' '));
+        keys.add([...coreTokens].sort().join(' '));
+    }
+    return Array.from(keys);
+}
+
+function isNameMatch(a: string, b: string): boolean {
+    const tokensA = normalizeNameTokens(a);
+    const tokensB = normalizeNameTokens(b);
+    if (!tokensA.length || !tokensB.length) return false;
+    const textA = tokensA.join(' ');
+    const textB = tokensB.join(' ');
+    if (textA === textB) return true;
+    const similarity = Math.max(
+        stringSimilarity(textA, textB),
+        tokenOverlapScore(tokensA, tokensB)
+    );
+    if (similarity >= NAME_MATCH_THRESHOLD) return true;
+
+    const [shortTokens, longTokens] = tokensA.length <= tokensB.length
+        ? [tokensA, tokensB]
+        : [tokensB, tokensA];
+    const longSet = new Set(longTokens);
+    const containsAll = shortTokens.every(token => longSet.has(token));
+    return containsAll && longTokens.length - shortTokens.length <= 2;
 }
 
 function extractColorFromDescription(description: string | undefined, feature: 'hair' | 'eyes' | 'skin'): string | null {
@@ -344,30 +528,55 @@ function mergeCharacters(
     limit: number,
     origin: ColorOrigin = 'text'
 ): NormalizedCharacterProfile[] {
-    const merged = new Map<string, { character: SourceCharacter; sources: CharacterSource[] }>();
+    const entries: Array<{ character: SourceCharacter; sources: CharacterSource[] }> = [];
+    const keyIndex = new Map<string, number[]>();
+
+    const registerKeys = (keys: string[], index: number) => {
+        for (const key of keys) {
+            const list = keyIndex.get(key);
+            if (list) {
+                if (!list.includes(index)) list.push(index);
+            } else {
+                keyIndex.set(key, [index]);
+            }
+        }
+    };
 
     for (const character of characters) {
-        const key = normalizeName(character.name);
-        if (!key) continue;
-        const existing = merged.get(key);
+        const keys = buildNameKeys(character.name);
+        if (!keys.length) continue;
         const nextSource: CharacterSource = {
             source: character.source,
             url: character.sourceUrl,
             note: buildSourceNote(character.role, origin),
         };
 
-        if (!existing) {
-            merged.set(key, { character, sources: [nextSource] });
+        let matchIndex: number | null = null;
+        for (const key of keys) {
+            const candidates = keyIndex.get(key);
+            if (!candidates) continue;
+            for (const index of candidates) {
+                const existing = entries[index];
+                if (isNameMatch(existing.character.name, character.name)) {
+                    matchIndex = index;
+                    break;
+                }
+            }
+            if (matchIndex !== null) break;
+        }
+
+        if (matchIndex === null) {
+            const index = entries.length;
+            entries.push({ character, sources: [nextSource] });
+            registerKeys(keys, index);
             continue;
         }
 
+        const existing = entries[matchIndex];
         const existingDesc = existing.character.description || '';
         const nextDesc = character.description || '';
         if (nextDesc.length > existingDesc.length) {
-            merged.set(key, {
-                character: { ...existing.character, ...character, description: nextDesc || existingDesc },
-                sources: existing.sources,
-            });
+            existing.character = { ...existing.character, ...character, description: nextDesc || existingDesc };
         }
 
         const sourceKey = `${nextSource.source.toLowerCase()}|${nextSource.url || ''}`;
@@ -377,10 +586,12 @@ function mergeCharacters(
         if (!hasSource) {
             existing.sources.push(nextSource);
         }
+
+        registerKeys(keys, matchIndex);
     }
 
     const profiles: NormalizedCharacterProfile[] = [];
-    for (const entry of merged.values()) {
+    for (const entry of entries) {
         const profile = buildProfileFromSource(entry.character, entry.sources);
         if (profile) profiles.push(profile);
         if (profiles.length >= limit) break;
@@ -389,7 +600,7 @@ function mergeCharacters(
     return profiles;
 }
 
-async function searchAniList(query: string, limit: number) {
+async function searchAniList(query: string, limit: number, mediaType: SearchMediaType) {
     const endpoint = 'https://graphql.anilist.co';
     const queryDoc = `
         query ($search: String, $type: MediaType) {
@@ -446,36 +657,49 @@ async function searchAniList(query: string, limit: number) {
         };
     };
 
-    try {
-        const manga = await run('MANGA');
-        if (manga) return manga;
-    } catch (error) {
-        logger.warn('AniList manga search failed', error);
-    }
+    const types = mediaType === 'auto'
+        ? (['MANGA', 'ANIME'] as const)
+        : ([mediaType === 'manga' ? 'MANGA' : 'ANIME'] as const);
 
-    try {
-        const anime = await run('ANIME');
-        if (anime) return anime;
-    } catch (error) {
-        logger.warn('AniList anime search failed', error);
+    for (const type of types) {
+        try {
+            const result = await run(type);
+            if (result) return result;
+        } catch (error) {
+            logger.warn(`AniList ${type.toLowerCase()} search failed`, error);
+        }
     }
 
     return null;
 }
 
-async function searchJikan(query: string, limit: number) {
+async function searchJikan(query: string, limit: number, mediaType: SearchMediaType) {
     const animeSearch = `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(query)}&limit=1`;
     const mangaSearch = `https://api.jikan.moe/v4/manga?q=${encodeURIComponent(query)}&limit=1`;
 
-    const [anime, manga] = await Promise.allSettled([
-        fetchJson<{ data?: Array<{ mal_id: number; title: string; url?: string; score?: number }> }>(animeSearch),
-        fetchJson<{ data?: Array<{ mal_id: number; title: string; url?: string; score?: number }> }>(mangaSearch),
-    ]);
+    const tasks: Array<Promise<{ data?: Array<{ mal_id: number; title: string; url?: string; score?: number }> }>> = [];
+    const taskTypes: Array<'anime' | 'manga'> = [];
+    if (mediaType === 'auto' || mediaType === 'anime') {
+        tasks.push(fetchJson(animeSearch));
+        taskTypes.push('anime');
+    }
+    if (mediaType === 'auto' || mediaType === 'manga') {
+        tasks.push(fetchJson(mangaSearch));
+        taskTypes.push('manga');
+    }
 
-    const animeData = anime.status === 'fulfilled' ? anime.value.data?.[0] : undefined;
-    const mangaData = manga.status === 'fulfilled' ? manga.value.data?.[0] : undefined;
+    const results = await Promise.allSettled(tasks);
+    const resolved = results.map((result, index) => ({
+        type: taskTypes[index],
+        data: result.status === 'fulfilled' ? result.value.data?.[0] : undefined,
+    }));
+
+    const animeData = resolved.find(entry => entry.type === 'anime')?.data;
+    const mangaData = resolved.find(entry => entry.type === 'manga')?.data;
 
     const pick = (() => {
+        if (mediaType === 'anime') return animeData ? { type: 'anime', data: animeData } : null;
+        if (mediaType === 'manga') return mangaData ? { type: 'manga', data: mangaData } : null;
         if (animeData && mangaData) {
             return (animeData.score || 0) >= (mangaData.score || 0)
                 ? { type: 'anime', data: animeData }
@@ -513,19 +737,37 @@ async function searchJikan(query: string, limit: number) {
     };
 }
 
-async function searchKitsu(query: string, limit: number) {
+async function searchKitsu(query: string, limit: number, mediaType: SearchMediaType) {
     const animeSearch = `https://kitsu.io/api/edge/anime?filter[text]=${encodeURIComponent(query)}&page[limit]=1`;
     const mangaSearch = `https://kitsu.io/api/edge/manga?filter[text]=${encodeURIComponent(query)}&page[limit]=1`;
 
-    const [anime, manga] = await Promise.allSettled([
-        fetchJson<{ data?: Array<{ id: string; attributes: { canonicalTitle?: string; slug?: string } }> }>(animeSearch),
-        fetchJson<{ data?: Array<{ id: string; attributes: { canonicalTitle?: string; slug?: string } }> }>(mangaSearch),
-    ]);
+    const tasks: Array<Promise<{ data?: Array<{ id: string; attributes: { canonicalTitle?: string; slug?: string } }> }>> = [];
+    const taskTypes: Array<'anime' | 'manga'> = [];
+    if (mediaType === 'auto' || mediaType === 'anime') {
+        tasks.push(fetchJson(animeSearch));
+        taskTypes.push('anime');
+    }
+    if (mediaType === 'auto' || mediaType === 'manga') {
+        tasks.push(fetchJson(mangaSearch));
+        taskTypes.push('manga');
+    }
 
-    const animeData = anime.status === 'fulfilled' ? anime.value.data?.[0] : undefined;
-    const mangaData = manga.status === 'fulfilled' ? manga.value.data?.[0] : undefined;
+    const results = await Promise.allSettled(tasks);
+    const resolved = results.map((result, index) => ({
+        type: taskTypes[index],
+        data: result.status === 'fulfilled' ? result.value.data?.[0] : undefined,
+    }));
 
-    const pick = animeData || mangaData ? (animeData ? { type: 'anime', data: animeData } : { type: 'manga', data: mangaData! }) : null;
+    const animeData = resolved.find(entry => entry.type === 'anime')?.data;
+    const mangaData = resolved.find(entry => entry.type === 'manga')?.data;
+
+    const pick = (() => {
+        if (mediaType === 'anime') return animeData ? { type: 'anime', data: animeData } : null;
+        if (mediaType === 'manga') return mangaData ? { type: 'manga', data: mangaData } : null;
+        if (animeData) return { type: 'anime', data: animeData };
+        if (mangaData) return { type: 'manga', data: mangaData };
+        return null;
+    })();
     if (!pick) return null;
 
     const charactersUrl = `https://kitsu.io/api/edge/${pick.type}/${pick.data.id}/relationships/characters?include=character&page[limit]=${limit}`;
@@ -552,7 +794,7 @@ async function searchKitsu(query: string, limit: number) {
     };
 }
 
-async function searchFandom(query: string, limit: number) {
+async function searchFandom(query: string, limit: number, mediaType: SearchMediaType) {
     const searchUrl = `https://community.fandom.com/api/v1/Search/List?query=${encodeURIComponent(query)}&limit=1`;
     try {
         const result = await fetchJson<{ items?: Array<{ title?: string; url?: string }> }>(searchUrl);
@@ -564,12 +806,30 @@ async function searchFandom(query: string, limit: number) {
             : top.url;
         const apiBase = `${baseUrl}/api.php`;
 
-        const categoryCandidates = [
-            'Category:Characters',
-            'Category:Characters_(series)',
-            'Category:Characters_(manga)',
-            'Category:Characters_(anime)',
-        ];
+        const categoryCandidates = (() => {
+            if (mediaType === 'anime') {
+                return [
+                    'Category:Characters_(anime)',
+                    'Category:Characters_(series)',
+                    'Category:Characters',
+                    'Category:Characters_(manga)',
+                ];
+            }
+            if (mediaType === 'manga') {
+                return [
+                    'Category:Characters_(manga)',
+                    'Category:Characters_(series)',
+                    'Category:Characters',
+                    'Category:Characters_(anime)',
+                ];
+            }
+            return [
+                'Category:Characters_(series)',
+                'Category:Characters',
+                'Category:Characters_(manga)',
+                'Category:Characters_(anime)',
+            ];
+        })();
 
         let memberTitles: string[] = [];
 
@@ -641,27 +901,50 @@ export async function searchCharactersOnline(
 ): Promise<OnlineSearchResult> {
     const useImageColors = options.useImageColors !== false;
     const enableFallbacks = options.enableFallbacks !== false;
-    const cacheKey = `${query.toLowerCase()}::${maxCharacters}::${useImageColors ? 'img' : 'text'}::${enableFallbacks ? 'fb' : 'no-fb'}`;
+    const mediaType = options.mediaType || 'auto';
+    const cacheKey = `${query.toLowerCase()}::${maxCharacters}::${useImageColors ? 'img' : 'text'}::${enableFallbacks ? 'fb' : 'no-fb'}::${mediaType}`;
     const cached = getCachedResult(cacheKey);
     if (cached) return cached;
 
     const [aniList, kitsu, wiki] = await Promise.all([
-        searchAniList(query, maxCharacters).catch(() => null),
-        searchKitsu(query, maxCharacters).catch(() => null),
+        searchAniList(query, maxCharacters, mediaType).catch(() => null),
+        searchKitsu(query, maxCharacters, mediaType).catch(() => null),
         searchWikipedia(query).catch(() => null),
     ]);
 
     const sources: SearchSourceInfo[] = [];
     const allCharacters: SourceCharacter[] = [];
+    let primarySeries = aniList?.seriesName || kitsu?.seriesName || null;
+
+    const isTitleAligned = (candidate?: string) => {
+        if (!candidate) return false;
+        if (!primarySeries) return true;
+        if (candidate === primarySeries) return true;
+        return titleMatchScore(primarySeries, candidate) >= TITLE_MATCH_THRESHOLD;
+    };
+
+    const addSourceResult = (
+        source: string,
+        url: string | undefined,
+        note: string | undefined,
+        result?: { seriesName: string; characters: SourceCharacter[] }
+    ) => {
+        if (!result?.seriesName) return false;
+        if (!primarySeries) primarySeries = result.seriesName;
+        if (!isTitleAligned(result.seriesName)) return false;
+        sources.push({ source, url, note });
+        if (result.characters?.length) {
+            allCharacters.push(...result.characters);
+        }
+        return true;
+    };
 
     if (aniList) {
-        sources.push({ source: 'AniList', url: aniList.sourceUrl, note: 'Primary character descriptions' });
-        allCharacters.push(...aniList.characters);
+        addSourceResult('AniList', aniList.sourceUrl, 'Primary character descriptions', aniList);
     }
 
     if (kitsu) {
-        sources.push({ source: 'Kitsu', url: kitsu.sourceUrl, note: 'Kitsu character roster' });
-        allCharacters.push(...kitsu.characters);
+        addSourceResult('Kitsu', kitsu.sourceUrl, 'Kitsu character roster', kitsu);
     }
 
     const shouldUseFallbacks = enableFallbacks &&
@@ -669,31 +952,28 @@ export async function searchCharactersOnline(
 
     const [jikan, fandom] = shouldUseFallbacks
         ? await Promise.all([
-            searchJikan(query, maxCharacters).catch(() => null),
-            searchFandom(query, maxCharacters).catch(() => null),
+            searchJikan(query, maxCharacters, mediaType).catch(() => null),
+            searchFandom(query, maxCharacters, mediaType).catch(() => null),
         ])
         : [null, null];
 
     if (jikan) {
-        sources.push({ source: 'MyAnimeList', url: jikan.sourceUrl, note: 'Fallback character roster' });
-        allCharacters.push(...jikan.characters);
+        addSourceResult('MyAnimeList', jikan.sourceUrl, 'Fallback character roster', jikan);
     }
 
     if (fandom) {
-        sources.push({ source: 'Fandom', url: fandom.sourceUrl, note: 'Community wiki roster' });
-        allCharacters.push(...fandom.characters);
+        addSourceResult('Fandom', fandom.sourceUrl, 'Community wiki roster', fandom);
     }
 
     if (wiki) {
-        sources.push({ source: 'Wikipedia', url: wiki.url, note: wiki.description });
+        const aligned = isTitleAligned(wiki.seriesName);
+        if (aligned) {
+            sources.push({ source: 'Wikipedia', url: wiki.url, note: wiki.description });
+            if (!primarySeries) primarySeries = wiki.seriesName;
+        }
     }
 
-    const seriesName = aniList?.seriesName ||
-        kitsu?.seriesName ||
-        jikan?.seriesName ||
-        fandom?.seriesName ||
-        wiki?.seriesName ||
-        query;
+    const seriesName = primarySeries || wiki?.seriesName || query;
     const artStyle = aniList?.artStyle || undefined;
 
     const baseProfiles = mergeCharacters(allCharacters, maxCharacters, 'text');
