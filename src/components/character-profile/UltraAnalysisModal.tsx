@@ -28,6 +28,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
     const [profiles, setProfiles] = useState<CharacterProfileData[]>([]);
     const [artStyle, setArtStyle] = useState('');
     const [confidence, setConfidence] = useState(0);
+    const [saveErrors, setSaveErrors] = useState<Array<{ name: string; error: string }>>([]);
     const [error, setError] = useState('');
     const [progress, setProgress] = useState('');
 
@@ -39,6 +40,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
 
         setStep('analyzing');
         setError('');
+        setSaveErrors([]);
 
         const steps = [
             t('steps.0'),
@@ -82,7 +84,8 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                 id: p.id || `ultra-${Date.now()}-${i}`
             })));
             setArtStyle(data.artStyle || '');
-            setConfidence(data.confidence || 0.9);
+            setConfidence(data.confidence ?? 0.9);
+            setSaveErrors(Array.isArray(data.saveErrors) ? data.saveErrors : []);
             setStep('results');
         } catch (err) {
             clearInterval(progressInterval);
@@ -251,6 +254,25 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                                     <CharacterCard key={profile.id} character={profile} compact />
                                 ))}
                             </div>
+
+                            {saveErrors.length > 0 && (
+                                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700">
+                                    <div className="flex items-start gap-2">
+                                        <AlertCircle className="mt-0.5 h-4 w-4 text-amber-500" />
+                                        <div>
+                                            <p className="font-medium">
+                                                {t('saveErrorsTitle', { count: saveErrors.length })}
+                                            </p>
+                                            <p className="text-xs text-amber-700/80">{t('saveErrorsHint')}</p>
+                                        </div>
+                                    </div>
+                                    <ul className="mt-2 space-y-1 text-xs">
+                                        {saveErrors.map((entry, index) => (
+                                            <li key={`${entry.name}-${index}`}>{entry.name}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
 
                             <div className="flex justify-end gap-3 pt-4 border-t border-border">
                                 <Button variant="ghost" onClick={() => setStep('input')}>
