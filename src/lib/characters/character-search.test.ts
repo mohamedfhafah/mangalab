@@ -1,11 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_COLOR } from '@/lib/characters/character-profile';
+
+const visionState = vi.hoisted(() => ({ text: '' }));
+const generateContentMock = vi.hoisted(() => vi.fn());
+const getFileAsBase64Mock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/ai/gemini', () => ({
+    getVisionGenAI: () => ({
+        models: { generateContent: generateContentMock },
+    }),
+}));
+
+vi.mock('@/lib/storage', () => ({
+    getFileAsBase64: getFileAsBase64Mock,
+}));
 
 const mockJson = (data: unknown) => ({
     ok: true,
     json: vi.fn().mockResolvedValue(data),
 });
 
-const buildAniListResponse = (title: string, names: string[]) => ({
+const buildAniListResponse = (title: string, names: string[], descriptions: string[] = []) => ({
     data: {
         Page: {
             media: [
@@ -18,7 +33,7 @@ const buildAniListResponse = (title: string, names: string[]) => ({
                         edges: names.map(() => ({ role: 'MAIN' })),
                         nodes: names.map((name, index) => ({
                             name: { full: name },
-                            description: `desc-${index}`,
+                            description: descriptions[index] ?? `desc-${index}`,
                             image: { large: `https://images.test/${index}.jpg` },
                             siteUrl: `https://anilist.co/character/${index}`,
                         })),
@@ -63,6 +78,10 @@ describe('character-search alignment', () => {
     beforeEach(() => {
         fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
+        visionState.text = '';
+        generateContentMock.mockReset();
+        generateContentMock.mockImplementation(() => Promise.resolve({ text: visionState.text }));
+        getFileAsBase64Mock.mockResolvedValue('iVBORfake');
     });
 
     afterEach(() => {
@@ -156,5 +175,158 @@ describe('character-search alignment', () => {
         });
 
         expect(aniListTypes).toEqual(['MANGA']);
+    });
+});
+
+describe('character-search colors', () => {
+    let fetchMock: ReturnType<typeof vi.fn>;
+    const originalConfidence = process.env.SEARCH_IMAGE_CONFIDENCE;
+
+    beforeEach(() => {
+        fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        delete process.env.SEARCH_IMAGE_CONFIDENCE;
+        visionState.text = '';
+        generateContentMock.mockReset();
+        generateContentMock.mockImplementation(() => Promise.resolve({ text: visionState.text }));
+        getFileAsBase64Mock.mockResolvedValue('iVBORfake');
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        if (originalConfidence === undefined) {
+            delete process.env.SEARCH_IMAGE_CONFIDENCE;
+        } else {
+            process.env.SEARCH_IMAGE_CONFIDENCE = originalConfidence;
+        }
+    });
+
+    it('ignores unrelated color words in descriptions', async () => {
+        fetchMock.mockImplementation((url: string) => {
+            if (url === 'https://graphql.anilist.co') {
+                return Promise.resolve(mockJson(
+                    buildAniListResponse('Color Test', ['Test Character'], [
+                        'She wears a red dress and has long hair.',
+                    ])
+                ));
+            }
+            if (url.startsWith('https://kitsu.io/api/edge/')) {
+                return Promise.resolve(mockJson({ data: [] }));
+            }
+            if (url.startsWith('https://en.wikipedia.org/w/rest.php/v1/search/title')) {
+                return Promise.resolve(mockJson({ pages: [] }));
+            }
+            throw new Error(`Unhandled fetch ${url}`);
+        });
+
+        const { searchCharactersOnline } = await loadSearchModule();
+        const result = await searchCharactersOnline('Color Test', 5, {
+            useImageColors: false,
+            enableFallbacks: false,
+            mediaType: 'anime',
+        });
+
+        expect(result.characters[0].hairColor).toBe(DEFAULT_COLOR);
+    });
+
+    it('treats unknown hair color as null and keeps explicit eyes', async () => {
+        fetchMock.mockImplementation((url: string) => {
+            if (url === 'https://graphql.anilist.co') {
+                return Promise.resolve(mockJson(
+                    buildAniListResponse('Color Test', ['Test Character'], [
+                        'Hair color unknown. Eyes are blue.',
+                    ])
+                ));
+            }
+            if (url.startsWith('https://kitsu.io/api/edge/')) {
+                return Promise.resolve(mockJson({ data: [] }));
+            }
+            if (url.startsWith('https://en.wikipedia.org/w/rest.php/v1/search/title')) {
+                return Promise.resolve(mockJson({ pages: [] }));
+            }
+            throw new Error(`Unhandled fetch ${url}`);
+        });
+
+        const { searchCharactersOnline } = await loadSearchModule();
+        const result = await searchCharactersOnline('Color Test', 5, {
+            useImageColors: false,
+            enableFallbacks: false,
+            mediaType: 'anime',
+        });
+
+        expect(result.characters[0].hairColor).toBe(DEFAULT_COLOR);
+        expect(result.characters[0].eyeColor.toLowerCase()).toBe('#0000ff');
+    });
+
+    it('skips image overwrites when confidence is low', async () => {
+        visionState.text = JSON.stringify({
+            hairColor: '#FF0000',
+            eyeColor: null,
+            skinTone: null,
+            outfits: null,
+            confidence: 0.5,
+        });
+
+        fetchMock.mockImplementation((url: string) => {
+            if (url === 'https://graphql.anilist.co') {
+                return Promise.resolve(mockJson(
+                    buildAniListResponse('Color Test', ['Test Character'], [
+                        'Her hair is black.',
+                    ])
+                ));
+            }
+            if (url.startsWith('https://kitsu.io/api/edge/')) {
+                return Promise.resolve(mockJson({ data: [] }));
+            }
+            if (url.startsWith('https://en.wikipedia.org/w/rest.php/v1/search/title')) {
+                return Promise.resolve(mockJson({ pages: [] }));
+            }
+            throw new Error(`Unhandled fetch ${url}`);
+        });
+
+        const { searchCharactersOnline } = await loadSearchModule();
+        const result = await searchCharactersOnline('Color Test', 5, {
+            useImageColors: true,
+            enableFallbacks: false,
+            mediaType: 'anime',
+        });
+
+        expect(result.characters[0].hairColor.toLowerCase()).toBe('#000000');
+    });
+
+    it('overwrites with image colors when confidence is high', async () => {
+        visionState.text = JSON.stringify({
+            hairColor: '#FF0000',
+            eyeColor: null,
+            skinTone: null,
+            outfits: null,
+            confidence: 0.9,
+        });
+
+        fetchMock.mockImplementation((url: string) => {
+            if (url === 'https://graphql.anilist.co') {
+                return Promise.resolve(mockJson(
+                    buildAniListResponse('Color Test', ['Test Character'], [
+                        'Her hair is black.',
+                    ])
+                ));
+            }
+            if (url.startsWith('https://kitsu.io/api/edge/')) {
+                return Promise.resolve(mockJson({ data: [] }));
+            }
+            if (url.startsWith('https://en.wikipedia.org/w/rest.php/v1/search/title')) {
+                return Promise.resolve(mockJson({ pages: [] }));
+            }
+            throw new Error(`Unhandled fetch ${url}`);
+        });
+
+        const { searchCharactersOnline } = await loadSearchModule();
+        const result = await searchCharactersOnline('Color Test', 5, {
+            useImageColors: true,
+            enableFallbacks: false,
+            mediaType: 'anime',
+        });
+
+        expect(result.characters[0].hairColor.toLowerCase()).toBe('#ff0000');
     });
 });

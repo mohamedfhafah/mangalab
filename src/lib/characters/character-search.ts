@@ -58,12 +58,27 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const searchCache = new Map<string, { expiresAt: number; value: OnlineSearchResult }>();
 const IMAGE_COLOR_CACHE_TTL_MS = 60 * 60 * 1000;
 const IMAGE_ANALYSIS_MODEL = 'gemini-3-flash-preview';
-const IMAGE_ANALYSIS_CONFIDENCE = Number(process.env.SEARCH_IMAGE_CONFIDENCE || 0.4);
+const IMAGE_ANALYSIS_CONFIDENCE = (() => {
+    const value = Number(process.env.SEARCH_IMAGE_CONFIDENCE);
+    if (Number.isFinite(value) && value > 0) return value;
+    return 0.6;
+})();
 const imageColorCache = new Map<string, { expiresAt: number; value: ImageColorAnalysis }>();
 
 const FALLBACK_MIN_CHARACTERS = 6;
 const NAME_MATCH_THRESHOLD = 0.84;
 const TITLE_MATCH_THRESHOLD = 0.82;
+const UNKNOWN_COLOR_WORDS = ['unknown', 'unspecified', 'not specified', 'n/a'];
+const UNKNOWN_COLOR_PATTERN = UNKNOWN_COLOR_WORDS
+    .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'))
+    .join('|');
+const UNKNOWN_COLOR_REGEX = new RegExp(`^(?:${UNKNOWN_COLOR_PATTERN})$`);
+const COLOR_WORD_PATTERN = COLOR_WORDS
+    .map(word => word
+        .split(' ')
+        .map(token => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('[-\\s]+'))
+    .join('|');
 
 const UNICODE_WORD_REGEX = (() => {
     try {
@@ -328,29 +343,58 @@ function isNameMatch(a: string, b: string): boolean {
     return containsAll && longTokens.length - shortTokens.length <= 2;
 }
 
+function findHexNearFeature(base: string, featureRegex: RegExp): string | null {
+    const hexRegex = /#(?:[0-9a-f]{3}){1,2}/gi;
+    let match: RegExpExecArray | null;
+    while ((match = hexRegex.exec(base))) {
+        const start = Math.max(0, match.index - 24);
+        const end = Math.min(base.length, match.index + match[0].length + 24);
+        const window = base.slice(start, end);
+        if (featureRegex.test(window)) return match[0];
+    }
+    return null;
+}
+
 function extractColorFromDescription(description: string | undefined, feature: 'hair' | 'eyes' | 'skin'): string | null {
     if (!description) {
         return null;
     }
-
-    const colorPattern = COLOR_WORDS.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const base = description.toLowerCase();
+    const featurePattern = feature === 'hair'
+        ? 'hair(?:\\s+color)?'
+        : feature === 'eyes'
+            ? 'eyes?|eye\\s+color'
+            : 'skin(?:\\s+tone)?|complexion';
+    const featureRegex = new RegExp(`\\b(?:${featurePattern})\\b`);
+    const unknownRegex = new RegExp(
+        `\\b(?:${featurePattern})\\b[^.]{0,32}\\b(?:${UNKNOWN_COLOR_PATTERN})\\b` +
+        `|\\b(?:${UNKNOWN_COLOR_PATTERN})\\b[^.]{0,32}\\b(?:${featurePattern})\\b`
+    );
 
+    if (unknownRegex.test(base)) {
+        return null;
+    }
+
+    const colorRegex = `\\b(${COLOR_WORD_PATTERN})\\b`;
     const patterns = feature === 'hair'
         ? [
-            new RegExp(`(${colorPattern})\\s+hair`),
-            new RegExp(`hair\\s+(?:is|was|looks)\\s+(${colorPattern})`),
-            new RegExp(`(${colorPattern})[-\\s]?haired`),
+            new RegExp(`${colorRegex}\\s+\\b(?:${featurePattern})\\b`),
+            new RegExp(`\\b(?:${featurePattern})\\b\\s*(?:is|was|looks|look|appears|seems|are|has|with)\\s+${colorRegex}`),
+            new RegExp(`\\b(?:${featurePattern})\\b\\s*[:\\-]\\s*${colorRegex}`),
+            new RegExp(`${colorRegex}[-\\s]?haired\\b`),
         ]
         : feature === 'eyes'
             ? [
-                new RegExp(`(${colorPattern})\\s+eyes`),
-                new RegExp(`eyes\\s+(?:are|is|look)\\s+(${colorPattern})`),
-                new RegExp(`(${colorPattern})[-\\s]?eyed`),
+                new RegExp(`${colorRegex}\\s+\\b(?:${featurePattern})\\b`),
+                new RegExp(`\\b(?:${featurePattern})\\b\\s*(?:are|is|look|looks|appear|seem|seems|were|was|has|have|with)\\s+${colorRegex}`),
+                new RegExp(`\\b(?:${featurePattern})\\b\\s*[:\\-]\\s*${colorRegex}`),
+                new RegExp(`${colorRegex}[-\\s]?eyed\\b`),
             ]
             : [
-                new RegExp(`(${colorPattern})\\s+(?:skin|complexion)`),
-                new RegExp(`skin\\s+(?:is|looks)\\s+(${colorPattern})`),
+                new RegExp(`${colorRegex}\\s+\\b(?:${featurePattern})\\b`),
+                new RegExp(`\\b(?:${featurePattern})\\b\\s*(?:is|looks|look|appears|seems|was|has|with)\\s+${colorRegex}`),
+                new RegExp(`\\b(?:${featurePattern})\\b\\s*[:\\-]\\s*${colorRegex}`),
+                new RegExp(`${colorRegex}[-\\s]?skinned\\b`),
             ];
 
     for (const pattern of patterns) {
@@ -360,9 +404,9 @@ function extractColorFromDescription(description: string | undefined, feature: '
         }
     }
 
-    const hexMatch = base.match(/#(?:[0-9a-f]{3}){1,2}/i);
+    const hexMatch = findHexNearFeature(base, featureRegex);
     if (hexMatch) {
-        return normalizeColorInput(hexMatch[0], feature === 'skin' ? DEFAULT_SKIN_TONE : DEFAULT_COLOR);
+        return normalizeColorInput(hexMatch, feature === 'skin' ? DEFAULT_SKIN_TONE : DEFAULT_COLOR);
     }
 
     return null;
@@ -452,6 +496,13 @@ Rules:
     }
 }
 
+function sanitizeAnalysisColor(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const normalized = value.toLowerCase().trim();
+    if (UNKNOWN_COLOR_REGEX.test(normalized)) return null;
+    return value;
+}
+
 async function enhanceProfileWithImageColors(
     profile: NormalizedCharacterProfile,
     enabled: boolean
@@ -462,25 +513,30 @@ async function enhanceProfileWithImageColors(
     const analysis = await analyzeCharacterImage(profile.referenceImageUrl);
     if (!analysis) return profile;
 
-    if (analysis.confidence !== null && analysis.confidence !== undefined &&
-        analysis.confidence < IMAGE_ANALYSIS_CONFIDENCE) {
+    if (analysis.confidence === null || analysis.confidence === undefined) {
+        return profile;
+    }
+    if (analysis.confidence < IMAGE_ANALYSIS_CONFIDENCE) {
         return profile;
     }
 
     const updated = { ...profile, colorMeta: { ...profile.colorMeta } };
     let usedImageColors = false;
-    if (analysis.hairColor) {
-        updated.hairColor = normalizeColorInput(analysis.hairColor, updated.hairColor);
+    const hairColor = sanitizeAnalysisColor(analysis.hairColor);
+    if (hairColor) {
+        updated.hairColor = normalizeColorInput(hairColor, updated.hairColor);
         updated.colorMeta.hairColor = { explicit: true };
         usedImageColors = true;
     }
-    if (analysis.eyeColor) {
-        updated.eyeColor = normalizeColorInput(analysis.eyeColor, updated.eyeColor);
+    const eyeColor = sanitizeAnalysisColor(analysis.eyeColor);
+    if (eyeColor) {
+        updated.eyeColor = normalizeColorInput(eyeColor, updated.eyeColor);
         updated.colorMeta.eyeColor = { explicit: true };
         usedImageColors = true;
     }
-    if (analysis.skinTone) {
-        updated.skinTone = normalizeColorInput(analysis.skinTone, updated.skinTone);
+    const skinTone = sanitizeAnalysisColor(analysis.skinTone);
+    if (skinTone) {
+        updated.skinTone = normalizeColorInput(skinTone, updated.skinTone);
         updated.colorMeta.skinTone = { explicit: true };
         usedImageColors = true;
     }
