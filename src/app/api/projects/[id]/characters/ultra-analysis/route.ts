@@ -310,10 +310,12 @@ Use null for any color that remains unknown.`;
                 });
 
                 if (existing) {
+                    const aliasUpdate = char.aliases.length ? { aliases: char.aliases } : {};
                     // Update existing
                     const updated = await prisma.characterProfile.update({
                         where: { id: existing.id },
                         data: {
+                            ...aliasUpdate,
                             hairColor: char.hairColor,
                             eyeColor: char.eyeColor,
                             skinTone: char.skinTone,
@@ -330,6 +332,7 @@ Use null for any color that remains unknown.`;
                             projectId,
                             name: char.name,
                             description: char.description,
+                            aliases: char.aliases,
                             hairColor: char.hairColor,
                             eyeColor: char.eyeColor,
                             skinTone: char.skinTone,

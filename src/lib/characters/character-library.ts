@@ -5,6 +5,7 @@ export type LibraryEntry = {
     userId: string;
     name: string;
     description?: string | null;
+    aliases?: string[] | null;
     hairColor: string;
     eyeColor: string;
     skinTone: string;
@@ -90,6 +91,29 @@ const mergeSources = (
     (incoming || []).forEach(add);
 
     return merged.length ? merged : undefined;
+};
+
+const mergeAliases = (
+    primary: LibraryEntry['aliases'],
+    incoming: LibraryEntry['aliases'],
+    canonicalName: string
+) => {
+    const list = new Map<string, string>();
+    const canonicalKey = canonicalName.toLowerCase();
+
+    const add = (alias?: string | null) => {
+        if (!alias) return;
+        const trimmed = alias.trim();
+        if (!trimmed) return;
+        const key = trimmed.toLowerCase();
+        if (key === canonicalKey || list.has(key)) return;
+        list.set(key, trimmed);
+    };
+
+    (primary || []).forEach(add);
+    (incoming || []).forEach(add);
+
+    return list.size ? Array.from(list.values()) : undefined;
 };
 
 export const scoreLibraryEntry = (entry: LibraryEntry) => {
@@ -213,6 +237,11 @@ export const mergeLibraryEntries = (primary: LibraryEntry, others: LibraryEntry[
         const mergedSources = mergeSources(merged.sources, entry.sources);
         if (mergedSources) {
             merged = { ...merged, sources: mergedSources };
+        }
+
+        const mergedAliases = mergeAliases(merged.aliases, entry.aliases, merged.name);
+        if (mergedAliases) {
+            merged = { ...merged, aliases: mergedAliases };
         }
     }
 

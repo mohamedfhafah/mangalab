@@ -122,6 +122,7 @@ export async function POST(
                 projectId,
                 name: normalized.name,
                 description: normalized.description,
+                aliases: normalized.aliases,
                 hairColor: normalized.hairColor,
                 eyeColor: normalized.eyeColor,
                 skinTone: normalized.skinTone,

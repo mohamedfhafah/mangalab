@@ -45,6 +45,7 @@ const ColorMetaSchema = z.object({
 export const CharacterInputSchema = z.object({
     name: z.string().min(1).max(100),
     description: z.string().nullable().optional(),
+    aliases: z.union([z.string(), z.array(z.string())]).nullable().optional(),
     hairColor: z.string().nullable().optional(),
     eyeColor: z.string().nullable().optional(),
     skinTone: z.string().nullable().optional(),
@@ -69,6 +70,7 @@ export type ColorMeta = {
 export type NormalizedCharacterProfile = {
     name: string;
     description?: string | null;
+    aliases: string[];
     hairColor: string;
     eyeColor: string;
     skinTone: string;
@@ -82,6 +84,7 @@ export type NormalizedCharacterProfile = {
 export type RawCharacterInput = {
     name?: string;
     description?: string | null;
+    aliases?: string | string[] | null;
     hairColor?: string | null;
     eyeColor?: string | null;
     skinTone?: string | null;
@@ -122,6 +125,34 @@ function normalizeSources(raw: unknown): CharacterSource[] | undefined {
     }
 
     return normalized.length ? normalized : undefined;
+}
+
+function normalizeAliases(raw: unknown, canonicalName: string): string[] | undefined {
+    if (raw === null || raw === undefined) return undefined;
+
+    const base = typeof raw === 'string'
+        ? raw.split(/[,\n;]+/)
+        : Array.isArray(raw) ? raw : [];
+
+    const normalized = base
+        .map(value => normalizeString(value, 100))
+        .filter((value): value is string => Boolean(value));
+
+    if (!normalized.length) return [];
+
+    const canonicalKey = canonicalName.toLowerCase();
+    const seen = new Set<string>();
+    const aliases: string[] = [];
+
+    for (const alias of normalized) {
+        const key = alias.toLowerCase();
+        if (key === canonicalKey || seen.has(key)) continue;
+        seen.add(key);
+        aliases.push(alias);
+        if (aliases.length >= 10) break;
+    }
+
+    return aliases;
 }
 
 function normalizeColorMeta(raw: unknown): Partial<ColorMeta> | undefined {
@@ -253,10 +284,12 @@ export function normalizeProfileInput(input: RawCharacterInput): NormalizedChara
         : normalizeString(featuresRaw, 200);
     const meta = normalizeColorMeta(input.colorMeta);
     const outfits = normalizeOutfits(input.outfits);
+    const aliases = normalizeAliases(input.aliases, name) ?? [];
 
     return {
         name,
         description: description || null,
+        aliases,
         hairColor: normalizeColorInput(input.hairColor, DEFAULT_COLOR),
         eyeColor: normalizeColorInput(input.eyeColor, DEFAULT_COLOR),
         skinTone: normalizeColorInput(input.skinTone, DEFAULT_SKIN_TONE),

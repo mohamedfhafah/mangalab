@@ -62,6 +62,7 @@ export async function POST(
                         projectId,
                         name: entry.name,
                         description: entry.description,
+                        aliases: entry.aliases ?? [],
                         hairColor: entry.hairColor,
                         eyeColor: entry.eyeColor,
                         skinTone: entry.skinTone,

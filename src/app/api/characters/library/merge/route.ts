@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
             where: { id: primaryId },
             data: {
                 description: merged.description,
+                aliases: merged.aliases ?? undefined,
                 hairColor: merged.hairColor,
                 eyeColor: merged.eyeColor,
                 skinTone: merged.skinTone,

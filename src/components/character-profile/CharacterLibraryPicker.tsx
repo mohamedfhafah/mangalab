@@ -67,7 +67,11 @@ export function CharacterLibraryPicker({
     const filteredProfiles = useMemo(() => {
         if (!search.trim()) return profiles;
         const lower = search.toLowerCase();
-        return profiles.filter(profile => profile.name.toLowerCase().includes(lower));
+        return profiles.filter(profile => {
+            if (profile.name.toLowerCase().includes(lower)) return true;
+            const aliases = profile.aliases || [];
+            return aliases.some(alias => alias.toLowerCase().includes(lower));
+        });
     }, [profiles, search]);
 
     const toggleSelect = (id: string) => {

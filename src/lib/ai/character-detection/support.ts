@@ -160,6 +160,9 @@ export function buildCharacterDescriptions(allProfiles: CharacterProfile[]): str
         });
         const outfit = (p.outfits as Array<{ primary?: string }> | null)?.[0] || {};
         const name = sanitizeInput(p.name);
+        const aliases = Array.isArray(p.aliases)
+            ? p.aliases.map(alias => sanitizeInput(alias)).filter(Boolean)
+            : [];
         const hair = meta.hairColor.explicit
             ? sanitizeInput(getSemanticColorName(sanitizeInput(p.hairColor)))
             : '';
@@ -171,10 +174,12 @@ export function buildCharacterDescriptions(allProfiles: CharacterProfile[]): str
             : '';
         const features = sanitizeInput(p.features || '');
         const description = sanitizeInput(p.description || '');
+        const aliasText = aliases.length ? `aliases: ${aliases.join(', ')}` : '';
         const details = [
             hair ? `${hair} hair` : '',
             eyes ? `${eyes} eyes` : '',
             clothes ? `${clothes} outfit` : '',
+            aliasText,
             features ? `features: ${features}` : '',
             description ? `description: ${description}` : '',
         ].filter(Boolean).join(', ');
@@ -203,8 +208,9 @@ MATCHING RULES:
 0. Pages may be black-and-white. If colors are not visible, prioritize hair style, clothing shape, accessories, facial markings, and silhouettes.
 1. Compare visual features (hair, eyes, clothes) to the KNOWN CHARACTERS list.
 2. If a character on page matches a description, output their EXACT name from the list.
-3. Example: If you see a boy with spiky blonde hair and the list has 'Naruto: spiky blonde hair', output 'Naruto'.
-4. Only output 'Unknown' if the character is clearly specific but matches NO profile.
-5. Ignore background crowds.
-6. Return at most 4 characters.`;
+3. If aliases are provided in a description, still output the canonical name in quotes.
+4. Example: If you see a boy with spiky blonde hair and the list has 'Naruto: spiky blonde hair', output 'Naruto'.
+5. Only output 'Unknown' if the character is clearly specific but matches NO profile.
+6. Ignore background crowds.
+7. Return at most 4 characters.`;
 }
