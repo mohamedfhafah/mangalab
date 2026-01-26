@@ -51,6 +51,7 @@ type AnalysisData = {
             issues: string[];
             confidence: number;
             skipped?: boolean;
+            reason?: string;
         };
         translation?: {
             hasText?: boolean;
@@ -251,11 +252,13 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 let validationIssues: string[] = [];
                 let validationConfidence: number | null = null;
                 let validationSkipped = true;
+                let validationReason: string | null = null;
 
                 const customStylePrompt = project.colorStyle === 'CUSTOM'
                     ? project.customStylePrompt?.trim()
                     : undefined;
                 let enhancedPrompt: string | undefined = undefined;
+                let lightingInstructions: string | undefined = undefined;
                 let referenceImages: ReferenceImageData[] = [];
                 let activeProfiles: CharacterProfile[] = [];
                 let sceneContext: SceneContext | null = null;
@@ -309,15 +312,20 @@ const runProcessingJob = async (jobId: string, userId: string) => {
 
                     detectionConfidence = detection.confidence ?? 0;
                     detectionResult = detection;
+                    sceneContext = detection.sceneContext;
                     const useDetection = shouldUseDetection(detection);
 
                     if (useDetection) {
                         activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
-                        sceneContext = detection.sceneContext;
                     } else {
                         logger.debug(`⚠️ [BATCH] Skipping character profiles (confidence ${detectionConfidence})`);
                     }
 
+                    if (sceneContext) {
+                        lightingInstructions = buildLightingInstructions(sceneContext);
+                    }
+
+                    let characterRef: string | undefined;
                     if (activeProfiles.length > 0) {
                         const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
                         const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
@@ -327,12 +335,14 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         }
 
                         const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
-                        const characterRef = refData.prompt;
+                        characterRef = refData.prompt;
                         referenceImages = refData.referenceImages;
-
-                        const lightingInstructions = buildLightingInstructions(detection.sceneContext);
-                        enhancedPrompt = `${characterRef}\n\n${lightingInstructions}`;
                         logger.debug(`🎨 [BATCH] Using ${activeProfiles.length} profiles for page ${page.pageNumber}`);
+                    }
+
+                    const promptParts = [characterRef, lightingInstructions].filter(Boolean);
+                    if (promptParts.length > 0) {
+                        enhancedPrompt = promptParts.join('\n\n');
                     }
                 }
 
@@ -348,7 +358,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     rerun: (prompt: string) => Promise<string>
                 ) => {
                     if (!shouldValidate || !sceneContext) {
-                        return { result: initialResult, failed: false, issues: [] as string[], confidence: null, skipped: true };
+                        return { result: initialResult, failed: false, issues: [] as string[], confidence: null, skipped: true, reason: 'preconditions' };
                     }
 
                     const validation = await validateColorization(
@@ -357,8 +367,19 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         sceneContext
                     );
 
+                    if (validation.skipped) {
+                        return {
+                            result: initialResult,
+                            failed: false,
+                            issues: [],
+                            confidence: null,
+                            skipped: true,
+                            reason: validation.reason || 'skipped',
+                        };
+                    }
+
                     if (validation.valid || validation.confidence < 0.6) {
-                        return { result: initialResult, failed: false, issues: validation.issues || [], confidence: validation.confidence, skipped: false };
+                        return { result: initialResult, failed: false, issues: validation.issues || [], confidence: validation.confidence, skipped: false, reason: null };
                     }
 
                     logger.warn(`⚠️ [BATCH_VALIDATE] Color mismatch detected (confidence ${validation.confidence}). Retrying...`);
@@ -371,12 +392,23 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         sceneContext
                     );
 
-                    if (!retryValidation.valid && retryValidation.confidence >= 0.6) {
-                        logger.warn('❌ [BATCH_VALIDATE] Validation failed after retry');
-                        return { result: retryResult, failed: true, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                    if (retryValidation.skipped) {
+                        return {
+                            result: retryResult,
+                            failed: false,
+                            issues: [],
+                            confidence: null,
+                            skipped: true,
+                            reason: retryValidation.reason || 'skipped',
+                        };
                     }
 
-                    return { result: retryResult, failed: false, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                    if (!retryValidation.valid && retryValidation.confidence >= 0.6) {
+                        logger.warn('❌ [BATCH_VALIDATE] Validation failed after retry');
+                        return { result: retryResult, failed: true, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false, reason: null };
+                    }
+
+                    return { result: retryResult, failed: false, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false, reason: null };
                 };
 
                 if (project.doColorize && project.doTranslate) {
@@ -408,6 +440,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     validationIssues = validation.issues;
                     validationConfidence = validation.confidence;
                     validationSkipped = validation.skipped;
+                    validationReason = validation.reason;
                 } else if (project.doColorize) {
                     resultBase64 = await colorizePage(
                         base64Image,
@@ -435,6 +468,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     validationIssues = validation.issues;
                     validationConfidence = validation.confidence;
                     validationSkipped = validation.skipped;
+                    validationReason = validation.reason;
                 } else if (project.doTranslate) {
                     resultBase64 = await translatePage(
                         base64Image,
@@ -482,10 +516,11 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 }
 
                 const colorValidationData = project.doColorize ? {
-                    valid: !validationFailed,
+                    valid: validationSkipped ? false : !validationFailed,
                     issues: validationIssues,
                     confidence: validationConfidence ?? 0,
                     skipped: validationSkipped,
+                    reason: validationReason ?? undefined,
                 } : undefined;
 
                 const revision = {

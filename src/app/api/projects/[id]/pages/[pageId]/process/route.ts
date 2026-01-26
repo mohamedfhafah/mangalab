@@ -57,6 +57,7 @@ type AnalysisData = {
             issues: string[];
             confidence: number;
             skipped?: boolean;
+            reason?: string;
         };
         translation?: {
             hasText?: boolean;
@@ -303,6 +304,7 @@ export async function POST(
                     : undefined;
                 const baseCustomPrompt = [projectStylePrompt, customPrompt].filter(Boolean).join('\n\n');
                 let enhancedPrompt = baseCustomPrompt;
+                let lightingInstructions: string | undefined = undefined;
                 let activeProfiles: CharacterProfile[] = [];
                 let sceneContext: SceneContext | null = null;
                 let referenceImages: ReferenceImageData[] = [];
@@ -310,6 +312,7 @@ export async function POST(
                 let validationIssues: string[] = [];
                 let validationConfidence: number | null = null;
                 let validationSkipped = true;
+                let validationReason: string | null = null;
                 let detectionConfidence = 0;
 
                 logger.debug('\n\n🎨🎨🎨 [COLORIZE] === Character Profile Integration ===');
@@ -405,13 +408,13 @@ export async function POST(
                     logger.debug(`🔍 [COLORIZE] Confidence: ${detection.confidence}`);
                     detectionConfidence = detection.confidence ?? 0;
                     detectionResult = detection;
+                    sceneContext = detection.sceneContext;
 
                     // Step 2: Filter to only relevant profiles (max 4)
                     logger.debug('🔍 [COLORIZE] Step 2: Filtering to active profiles...');
                     const useDetection = shouldUseDetection(detection);
                     if (useDetection) {
                         activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
-                        sceneContext = detection.sceneContext;
                         logger.debug(`🔍 [COLORIZE] Active profiles: ${activeProfiles.length} / ${allProfiles.length}`);
                         logger.debug('🔍 [COLORIZE] Active names:', activeProfiles.map(p => p.name));
                     } else {
@@ -432,9 +435,12 @@ export async function POST(
                     const characterRef = refData.prompt;
                     referenceImages = refData.referenceImages;
 
-                    const lightingInstructions = buildLightingInstructions(detection.sceneContext);
+                    if (sceneContext) {
+                        lightingInstructions = buildLightingInstructions(sceneContext);
+                    }
 
-                    enhancedPrompt = `${characterRef}\n\n${lightingInstructions}\n\n${enhancedPrompt}`;
+                    const promptParts = [characterRef, lightingInstructions, enhancedPrompt].filter(Boolean);
+                    enhancedPrompt = promptParts.join('\n\n');
 
                     logger.debug('\n📝 [COLORIZE] === ENHANCED PROMPT ===');
                     logger.debug(enhancedPrompt.substring(0, 800) + '...');
@@ -457,7 +463,7 @@ export async function POST(
                     rerun: (prompt: string) => Promise<string>
                 ) => {
                     if (!shouldValidate || !sceneContext) {
-                        return { result: initialResult, failed: false, issues: [] as string[], confidence: null, skipped: true };
+                        return { result: initialResult, failed: false, issues: [] as string[], confidence: null, skipped: true, reason: 'preconditions' };
                     }
 
                     logger.debug('🔍 [VALIDATE] Validating colorization...');
@@ -467,9 +473,21 @@ export async function POST(
                         sceneContext
                     );
 
+                    if (validation.skipped) {
+                        logger.warn('⚠️ [VALIDATE] Validation skipped.');
+                        return {
+                            result: initialResult,
+                            failed: false,
+                            issues: [],
+                            confidence: null,
+                            skipped: true,
+                            reason: validation.reason || 'skipped',
+                        };
+                    }
+
                     if (validation.valid || validation.confidence < 0.6) {
                         logger.debug('✅ [VALIDATE] Passed or low confidence.');
-                        return { result: initialResult, failed: false, issues: validation.issues || [], confidence: validation.confidence, skipped: false };
+                        return { result: initialResult, failed: false, issues: validation.issues || [], confidence: validation.confidence, skipped: false, reason: null };
                     }
 
                     logger.warn(`⚠️ [VALIDATE] Color mismatch detected (confidence ${validation.confidence}). Retrying with strict prompt...`);
@@ -482,13 +500,25 @@ export async function POST(
                         sceneContext
                     );
 
+                    if (retryValidation.skipped) {
+                        logger.warn('⚠️ [VALIDATE] Validation skipped after retry.');
+                        return {
+                            result: retryResult,
+                            failed: false,
+                            issues: [],
+                            confidence: null,
+                            skipped: true,
+                            reason: retryValidation.reason || 'skipped',
+                        };
+                    }
+
                     if (!retryValidation.valid && retryValidation.confidence >= 0.6) {
                         logger.warn('❌ [VALIDATE] Validation failed after retry');
-                        return { result: retryResult, failed: true, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                        return { result: retryResult, failed: true, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false, reason: null };
                     }
 
                     logger.debug('✅ [VALIDATE] Retry succeeded.');
-                    return { result: retryResult, failed: false, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false };
+                    return { result: retryResult, failed: false, issues: retryValidation.issues || [], confidence: retryValidation.confidence, skipped: false, reason: null };
                 };
 
                 // Process based on action type
@@ -508,6 +538,7 @@ export async function POST(
                     validationIssues = validation.issues;
                     validationConfidence = validation.confidence;
                     validationSkipped = validation.skipped;
+                    validationReason = validation.reason;
                     outputBase64 = resultBase64;
                     const saved = await saveProcessedImage(resultBase64, userId, user.plan, projectId, page.pageNumber, 'combined');
                     combinedUrl = saved.url;
@@ -528,6 +559,7 @@ export async function POST(
                     validationIssues = validation.issues;
                     validationConfidence = validation.confidence;
                     validationSkipped = validation.skipped;
+                    validationReason = validation.reason;
                     outputBase64 = resultBase64;
                     const isLayering = !!page.translatedUrl;
                     const saved = await saveProcessedImage(
@@ -569,10 +601,11 @@ export async function POST(
                 }
 
                 const colorValidationData = shouldColorize ? {
-                    valid: !validationFailed,
+                    valid: validationSkipped ? false : !validationFailed,
                     issues: validationIssues,
                     confidence: validationConfidence ?? 0,
                     skipped: validationSkipped,
+                    reason: validationReason ?? undefined,
                 } : undefined;
 
                 const revision = {

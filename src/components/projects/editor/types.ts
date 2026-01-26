@@ -23,6 +23,7 @@ export interface EditorQaValidation {
     issues: string[];
     confidence: number;
     skipped?: boolean;
+    reason?: string;
 }
 
 export interface EditorQaTranslation {

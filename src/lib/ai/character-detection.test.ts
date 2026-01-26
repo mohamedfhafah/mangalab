@@ -558,6 +558,7 @@ describe('validateColorization', () => {
         expect(result.valid).toBe(false);
         expect(result.issues).toEqual(['hair mismatch']);
         expect(result.confidence).toBe(0.2);
+        expect(result.skipped).toBeFalsy();
         const call = generateContentMock.mock.calls[0]?.[0];
         expect(call.contents[1].inlineData.mimeType).toBe('image/gif');
     });
@@ -572,10 +573,48 @@ describe('validateColorization', () => {
         expect(result.valid).toBe(true);
         expect(result.issues).toEqual([]);
         expect(result.confidence).toBe(1);
+        expect(result.skipped).toBe(true);
+        expect(result.reason).toBe('no-profiles');
         expect(generateContentMock).not.toHaveBeenCalled();
     });
 
-    it('returns defaults when validation fails', async () => {
+    it('skips validation when the response JSON is invalid', async () => {
+        generateContentMock.mockResolvedValue({ text: 'not-json' });
+
+        const result = await validateColorization(
+            'iVBORabc',
+            [mockProfiles[0]],
+            { lighting: 'day', environment: 'outdoor', mood: 'normal' }
+        );
+
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual([]);
+        expect(result.skipped).toBe(true);
+        expect(result.reason).toBe('parse-error');
+    });
+
+    it('skips validation when the response schema is invalid', async () => {
+        generateContentMock.mockResolvedValue({
+            text: JSON.stringify({
+                valid: 'yes',
+                issues: 'nope',
+                confidence: 2,
+            }),
+        });
+
+        const result = await validateColorization(
+            'iVBORabc',
+            [mockProfiles[0]],
+            { lighting: 'day', environment: 'outdoor', mood: 'normal' }
+        );
+
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual([]);
+        expect(result.skipped).toBe(true);
+        expect(result.reason).toBe('schema-error');
+    });
+
+    it('skips validation when validation fails', async () => {
         generateContentMock.mockRejectedValue({ status: 400, message: 'bad request' });
 
         const result = await validateColorization(
@@ -584,9 +623,10 @@ describe('validateColorization', () => {
             { lighting: 'day', environment: 'outdoor', mood: 'normal' }
         );
 
-        expect(result.valid).toBe(true);
-        expect(result.issues).toEqual(['Validation skipped due to error']);
-        expect(result.confidence).toBe(0.5);
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual([]);
+        expect(result.skipped).toBe(true);
+        expect(result.reason).toBe('request-error');
     });
 });
 
