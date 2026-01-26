@@ -1321,7 +1321,7 @@
             "title": "Ultra Analysis",
             "premium": "Premium AI character detection • {cost}",
             "whatYouGet": "What you get:",
-            "costLabel": "{count, plural, =1 {# credit} other {# credits}} ({price})",
+            "costLabel": "{count, plural, =1 {# credit} other {# credits}}",
             "features": [
                 "AI searches anime databases for character info",
                 "Cross-validates colors from multiple sources",
@@ -1333,7 +1333,7 @@
             "mangaPlaceholder": "e.g., Naruto, One Piece, Attack on Titan",
             "description": "Additional Description (optional)",
             "descPlaceholder": "Any specific characters or details to focus on...",
-            "costInfo": "Cost: {count} credits ({price})",
+            "costInfo": "Cost: {count} credits",
             "start": "Start Analysis",
             "analyzing": "Analyzing...",
             "complete": "Analysis Complete!",

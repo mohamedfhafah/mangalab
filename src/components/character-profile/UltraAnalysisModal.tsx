@@ -5,7 +5,7 @@ import { Button, Input } from '@/components/ui';
 import { Sparkles, X, CheckCircle2, AlertCircle, Diamond } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
 import { useTranslations } from 'next-intl';
-import { ULTRA_ANALYSIS_CREDITS, estimateCreditCost, formatPrice } from '@/lib/billing/pricing';
+import { ULTRA_ANALYSIS_CREDITS } from '@/lib/billing/pricing';
 
 interface UltraAnalysisModalProps {
     projectId: string;
@@ -19,8 +19,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
     const t = useTranslations('characters.ultraModal');
     const tUpload = useTranslations('projects.new.upload');
     const creditCost = ULTRA_ANALYSIS_CREDITS;
-    const estimatedPrice = formatPrice(estimateCreditCost(creditCost));
-    const costLabel = t('costLabel', { count: creditCost, price: estimatedPrice });
+    const costLabel = t('costLabel', { count: creditCost });
     const [step, setStep] = useState<AnalysisStep>('input');
     const [mangaName, setMangaName] = useState('');
     const [textDescription, setTextDescription] = useState('');
@@ -162,7 +161,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
 
                             <div className="flex justify-between items-center pt-4 border-t border-border">
                                 <p className="text-sm text-muted-foreground">
-                                    {t('costInfo', { count: creditCost, price: estimatedPrice })}
+                                    {t('costInfo', { count: creditCost })}
                                 </p>
                                 <div className="flex gap-3">
                                     <Button variant="ghost" onClick={onCancel}>

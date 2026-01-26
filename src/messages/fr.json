@@ -1319,7 +1319,7 @@
             "title": "Analyse Ultra",
             "premium": "Détection premium des personnages par IA • {cost}",
             "whatYouGet": "Ce que vous obtenez :",
-            "costLabel": "{count, plural, =1 {# crédit} other {# crédits}} ({price})",
+            "costLabel": "{count, plural, =1 {# crédit} other {# crédits}}",
             "features": [
                 "L'IA recherche des infos dans les bases de données d'anime",
                 "Croisement des couleurs depuis plusieurs sources",
@@ -1331,7 +1331,7 @@
             "mangaPlaceholder": "ex: Naruto, One Piece, L'Attaque des Titans",
             "description": "Description Supplémentaire (optionnel)",
             "descPlaceholder": "Personnages ou détails spécifiques sur lesquels se focaliser...",
-            "costInfo": "Coût : {count} crédits ({price})",
+            "costInfo": "Coût : {count} crédits",
             "start": "Lancer l'Analyse",
             "analyzing": "Analyse en cours...",
             "complete": "Analyse Terminée !",
