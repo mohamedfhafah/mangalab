@@ -54,6 +54,7 @@ const mockProfiles: CharacterProfile[] = [
         features: 'Whisker marks on cheeks',
         referenceImageUrl: null,
         sources: null,
+        colorMeta: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     },
@@ -69,6 +70,7 @@ const mockProfiles: CharacterProfile[] = [
         features: null,
         referenceImageUrl: null,
         sources: null,
+        colorMeta: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     },
@@ -84,6 +86,7 @@ const mockProfiles: CharacterProfile[] = [
         features: null,
         referenceImageUrl: null,
         sources: null,
+        colorMeta: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     },
@@ -351,12 +354,11 @@ describe('buildCharacterColorReference', () => {
         expect(result).toContain('Naruto');
     });
 
-    it('includes all color properties', () => {
+    it('includes explicit color properties', () => {
         const result = buildCharacterColorReference([mockProfiles[0]]);
 
         expect(result).toContain('#FFD700'); // hair
         expect(result).toContain('#3B82F6'); // eyes
-        expect(result).toContain('#FDE68A'); // skin
     });
 
     it('includes outfit colors', () => {
@@ -391,6 +393,14 @@ describe('buildCharacterColorReference', () => {
         const result = buildCharacterColorReference([mockProfiles[0]]);
 
         expect(result).toContain('LOCKED');
+    });
+
+    it('does not lock unknown colors', () => {
+        const unknownHair = { ...mockProfiles[0], hairColor: '#808080', colorMeta: null };
+        const result = buildCharacterColorReference([unknownHair]);
+
+        expect(result).toContain('Hair: Unknown');
+        expect(result).toContain('infer from context');
     });
 });
 

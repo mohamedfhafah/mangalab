@@ -1259,6 +1259,8 @@
             "eyeColor": "Eye Color *",
             "skinTone": "Skin Tone *",
             "outfitPrimary": "Outfit Primary",
+            "setColor": "Set color",
+            "unknownHint": "Leave unchecked if you are not sure.",
             "features": "Distinguishing Features",
             "featuresPlaceholder": "e.g. Scar on left cheek, always wears headband",
             "featuresHint": "Helps distinguish from similar characters (twins, siblings)",

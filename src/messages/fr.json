@@ -1257,6 +1257,8 @@
             "eyeColor": "Couleur des Yeux *",
             "skinTone": "Teint de la Peau *",
             "outfitPrimary": "Tenue Principale",
+            "setColor": "Définir la couleur",
+            "unknownHint": "Laissez décoché si vous n'êtes pas sûr.",
             "features": "Signes Distinctifs",
             "featuresPlaceholder": "ex: Cicatrice sur la joue gauche, porte toujours un bandeau",
             "featuresHint": "Aide à distinguer des personnages similaires (jumeaux, frères/sœurs)",

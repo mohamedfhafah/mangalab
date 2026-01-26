@@ -129,6 +129,7 @@ export async function POST(
                 features: normalized.features,
                 referenceImageUrl: normalized.referenceImageUrl,
                 sources: normalized.sources,
+                colorMeta: normalized.colorMeta,
             },
         });
 

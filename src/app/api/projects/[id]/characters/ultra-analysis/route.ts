@@ -99,7 +99,8 @@ export async function POST(
         if (mangaName) {
             sourcesUsed.push('search');
             const searchPrompt = `For the manga/anime "${mangaName}", provide color profiles for main characters.
-Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }`;
+Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }
+Use null for any color that is unknown or unspecified.`;
 
             try {
                 const result = await withRetry(
@@ -129,7 +130,8 @@ Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "ou
         if (textDescription) {
             sourcesUsed.push('text');
             const textPrompt = `Parse character descriptions: "${textDescription}"
-Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }`;
+Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }
+Use null for any color that is unknown or unspecified.`;
 
             try {
                 const result = await withRetry(
@@ -194,7 +196,8 @@ Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "ou
                     const mimeType = detectMimeType(base64);
 
                     const pagePrompt = `Analyze this manga page and identify characters with their likely colors.
-Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "features" }] }`;
+Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "features" }] }
+Use null for any color that is not visible or unclear.`;
 
                     const result = await withVisionSlot(() =>
                         withRetry(
@@ -232,7 +235,8 @@ Return JSON with merged, deduplicated characters:
 {
   "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features", "confidence": 0-1 }],
   "artStyle": "description for colorization prompts"
-}`;
+}
+Use null for any color that remains unknown.`;
 
         const mergeResult = await withRetry(
             () => getTextGenAI().models.generateContent({

@@ -57,20 +57,21 @@ export async function POST(
                 continue;
             }
 
-            const profile = await prisma.characterProfile.create({
-                data: {
-                    projectId,
-                    name: entry.name,
-                    description: entry.description,
-                    hairColor: entry.hairColor,
-                    eyeColor: entry.eyeColor,
-                    skinTone: entry.skinTone,
-                    outfits: (entry.outfits as object) ?? [],
-                    features: entry.features,
-                    referenceImageUrl: entry.referenceImageUrl,
-                    sources: (entry.sources as object) ?? [],
-                },
-            });
+                const profile = await prisma.characterProfile.create({
+                    data: {
+                        projectId,
+                        name: entry.name,
+                        description: entry.description,
+                        hairColor: entry.hairColor,
+                        eyeColor: entry.eyeColor,
+                        skinTone: entry.skinTone,
+                        outfits: (entry.outfits as object) ?? [],
+                        features: entry.features,
+                        referenceImageUrl: entry.referenceImageUrl,
+                        sources: (entry.sources as object) ?? [],
+                        colorMeta: entry.colorMeta ?? undefined,
+                    },
+                });
             created.push(profile);
         }
 

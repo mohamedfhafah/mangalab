@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
                 features: normalized.features,
                 referenceImageUrl: normalized.referenceImageUrl,
                 sources: normalized.sources,
+                colorMeta: normalized.colorMeta,
             },
         });
 

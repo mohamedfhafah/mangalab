@@ -1,4 +1,4 @@
-import { DEFAULT_COLOR, DEFAULT_SKIN_TONE } from '@/lib/characters/character-profile';
+import { deriveColorMetaFromValues, type ColorMeta } from '@/lib/characters/character-profile';
 
 export type LibraryEntry = {
     id: string;
@@ -12,6 +12,7 @@ export type LibraryEntry = {
     features?: string | null;
     referenceImageUrl?: string | null;
     sources?: Array<{ source: string; url?: string | null; note?: string | null }> | null;
+    colorMeta?: ColorMeta | null;
     createdAt?: Date;
 };
 
@@ -39,28 +40,6 @@ const normalizeName = (name: unknown) => {
         .replace(UNICODE_WORD_REGEX, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-};
-
-const isDefaultColor = (color: string, fallback: string) =>
-    color.toLowerCase() === fallback.toLowerCase();
-
-const isDefaultOutfit = (outfits: LibraryEntry['outfits']) => {
-    if (!Array.isArray(outfits) || outfits.length === 0) return true;
-    if (outfits.length === 1) {
-        const outfit = outfits[0] || {};
-        const name = (outfit.name || 'default').toString().toLowerCase();
-        const primary = (outfit.primary || DEFAULT_COLOR).toString();
-        const secondary = (outfit.secondary || '').toString();
-        return name === 'default' &&
-            isDefaultColor(primary, DEFAULT_COLOR) &&
-            (!secondary || isDefaultColor(secondary, DEFAULT_COLOR));
-    }
-    return outfits.every((outfit) => {
-        const primary = (outfit?.primary || DEFAULT_COLOR).toString();
-        const secondary = (outfit?.secondary || '').toString();
-        return isDefaultColor(primary, DEFAULT_COLOR) &&
-            (!secondary || isDefaultColor(secondary, DEFAULT_COLOR));
-    });
 };
 
 const levenshtein = (a: string, b: string) => {
@@ -114,15 +93,16 @@ const mergeSources = (
 };
 
 export const scoreLibraryEntry = (entry: LibraryEntry) => {
+    const meta = deriveColorMetaFromValues(entry);
     let score = 0;
     if (entry.description && entry.description.length > 40) score += 2;
     else if (entry.description && entry.description.length > 10) score += 1;
     if (entry.features) score += 1;
     if (entry.referenceImageUrl) score += 1;
-    if (!isDefaultColor(entry.hairColor, DEFAULT_COLOR)) score += 1;
-    if (!isDefaultColor(entry.eyeColor, DEFAULT_COLOR)) score += 1;
-    if (!isDefaultColor(entry.skinTone, DEFAULT_SKIN_TONE)) score += 1;
-    if (!isDefaultOutfit(entry.outfits)) score += 1;
+    if (meta.hairColor.explicit) score += 1;
+    if (meta.eyeColor.explicit) score += 1;
+    if (meta.skinTone.explicit) score += 1;
+    if (meta.outfits.explicit) score += 1;
     if (entry.sources && entry.sources.length > 0) score += 1;
     return score;
 };
@@ -199,8 +179,11 @@ export const findDuplicateGroups = (entries: LibraryEntry[]): DuplicateGroup[] =
 
 export const mergeLibraryEntries = (primary: LibraryEntry, others: LibraryEntry[]) => {
     let merged = { ...primary };
+    let mergedMeta = deriveColorMetaFromValues(merged);
 
     for (const entry of others) {
+        const entryMeta = deriveColorMetaFromValues(entry);
+
         if (!merged.description || (entry.description && entry.description.length > merged.description.length)) {
             merged = { ...merged, description: entry.description };
         }
@@ -210,17 +193,21 @@ export const mergeLibraryEntries = (primary: LibraryEntry, others: LibraryEntry[
         if (!merged.referenceImageUrl && entry.referenceImageUrl) {
             merged = { ...merged, referenceImageUrl: entry.referenceImageUrl };
         }
-        if (isDefaultColor(merged.hairColor, DEFAULT_COLOR) && !isDefaultColor(entry.hairColor, DEFAULT_COLOR)) {
+        if (!mergedMeta.hairColor.explicit && entryMeta.hairColor.explicit) {
             merged = { ...merged, hairColor: entry.hairColor };
+            mergedMeta = { ...mergedMeta, hairColor: { explicit: true } };
         }
-        if (isDefaultColor(merged.eyeColor, DEFAULT_COLOR) && !isDefaultColor(entry.eyeColor, DEFAULT_COLOR)) {
+        if (!mergedMeta.eyeColor.explicit && entryMeta.eyeColor.explicit) {
             merged = { ...merged, eyeColor: entry.eyeColor };
+            mergedMeta = { ...mergedMeta, eyeColor: { explicit: true } };
         }
-        if (isDefaultColor(merged.skinTone, DEFAULT_SKIN_TONE) && !isDefaultColor(entry.skinTone, DEFAULT_SKIN_TONE)) {
+        if (!mergedMeta.skinTone.explicit && entryMeta.skinTone.explicit) {
             merged = { ...merged, skinTone: entry.skinTone };
+            mergedMeta = { ...mergedMeta, skinTone: { explicit: true } };
         }
-        if (isDefaultOutfit(merged.outfits) && !isDefaultOutfit(entry.outfits)) {
+        if (!mergedMeta.outfits.explicit && entryMeta.outfits.explicit) {
             merged = { ...merged, outfits: entry.outfits };
+            mergedMeta = { ...mergedMeta, outfits: { explicit: true } };
         }
 
         const mergedSources = mergeSources(merged.sources, entry.sources);
@@ -229,7 +216,7 @@ export const mergeLibraryEntries = (primary: LibraryEntry, others: LibraryEntry[
         }
     }
 
-    return merged;
+    return { ...merged, colorMeta: mergedMeta };
 };
 
 export const findDuplicatesForEntry = (entry: LibraryEntry, entries: LibraryEntry[]) => {

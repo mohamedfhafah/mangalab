@@ -11,6 +11,7 @@ import { CharacterProfile } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
 import type { DetectionResult, SceneContext } from './character-detection/types';
 import { getSemanticColorName } from './character-detection/colors';
+import { deriveColorMetaFromValues } from '@/lib/characters/character-profile';
 import {
     DETECTION_MODEL,
     buildCharacterDescriptions,
@@ -346,21 +347,37 @@ export function buildCharacterColorReference(profiles: CharacterProfile[]): stri
     let ref = 'CHARACTER COLOR PROFILES (STRICTLY FOLLOW):\n\n';
 
     for (const p of profiles) {
+        const meta = deriveColorMetaFromValues({
+            hairColor: p.hairColor,
+            eyeColor: p.eyeColor,
+            skinTone: p.skinTone,
+            outfits: p.outfits,
+            colorMeta: p.colorMeta,
+        });
         const outfits = p.outfits as Array<{ name: string; primary: string; secondary?: string }>;
         const defaultOutfit = outfits?.[0] || { name: 'Default', primary: '#808080' };
 
-        const hairName = getSemanticColorName(sanitizeInput(p.hairColor));
-        const eyeName = getSemanticColorName(sanitizeInput(p.eyeColor));
-        const outfitPrimary = getSemanticColorName(sanitizeInput(defaultOutfit.primary));
-        const outfitSecondary = defaultOutfit.secondary ? getSemanticColorName(sanitizeInput(defaultOutfit.secondary)) : '';
+        const hairName = meta.hairColor.explicit
+            ? getSemanticColorName(sanitizeInput(p.hairColor))
+            : 'Unknown';
+        const eyeName = meta.eyeColor.explicit
+            ? getSemanticColorName(sanitizeInput(p.eyeColor))
+            : 'Unknown';
+        const skinTone = meta.skinTone.explicit ? sanitizeInput(p.skinTone) : 'Unknown';
+        const outfitPrimary = meta.outfits.explicit
+            ? getSemanticColorName(sanitizeInput(defaultOutfit.primary))
+            : 'Unknown';
+        const outfitSecondary = meta.outfits.explicit && defaultOutfit.secondary
+            ? getSemanticColorName(sanitizeInput(defaultOutfit.secondary))
+            : '';
         const features = sanitizeInput(p.features || '');
         const name = sanitizeInput(p.name);
 
         ref += `### ${name}${p.referenceImageUrl ? ' (see reference image below)' : ''}
-- Hair: ${hairName} (LOCKED - adjust brightness for lighting only)
-- Eyes: ${eyeName}
-- Skin: ${sanitizeInput(p.skinTone)}
-- Outfit: ${outfitPrimary}${outfitSecondary ? ` + ${outfitSecondary}` : ''}
+- Hair: ${hairName}${meta.hairColor.explicit ? ' (LOCKED - adjust brightness for lighting only)' : ' (infer from context)'}
+- Eyes: ${eyeName}${meta.eyeColor.explicit ? '' : ' (infer from context)'}
+- Skin: ${skinTone}${meta.skinTone.explicit ? '' : ' (infer from context)'}
+- Outfit: ${outfitPrimary}${outfitSecondary ? ` + ${outfitSecondary}` : ''}${meta.outfits.explicit ? '' : ' (infer from context)'}
 ${features ? `- Features: ${features}` : ''}
 ${p.referenceImageUrl ? '- Visual Reference: See embedded image crop' : ''}
 
@@ -372,7 +389,8 @@ ${p.referenceImageUrl ? '- Visual Reference: See embedded image crop' : ''}
 2. Only adjust brightness/saturation for lighting, not hue
 3. Use features to distinguish similar-looking characters
 4. For partial visibility (just hand/hair), match by color
-5. Match characters by comparing to their reference images if provided`;
+5. Match characters by comparing to their reference images if provided
+6. If a field is marked Unknown, infer from scene context and do not lock the hue`;
 
     return ref;
 }

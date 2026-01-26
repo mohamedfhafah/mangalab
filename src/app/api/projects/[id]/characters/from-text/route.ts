@@ -54,14 +54,17 @@ export async function POST(
 For each character mentioned, extract:
 - name: Character name
 - description: Brief physical description
-- hairColor: Hex color code (e.g., "#FFD700" for blonde). If only color name given, convert to hex.
-- eyeColor: Hex color code
-- skinTone: Hex color code (default "#FDE68A" if not specified)
+- hairColor: Hex color code (e.g., "#FFD700" for blonde). If only color name given, convert to hex. Use null if unknown.
+- eyeColor: Hex color code or null if unknown
+- skinTone: Hex color code or null if unknown
 - outfits: Array of { name: string, primary: string (hex), secondary: string (hex) }
 - features: Any distinguishing features
 
 Return ONLY valid JSON array, no markdown:
 [{ "name": "...", "hairColor": "#...", ... }]
+
+Rules:
+- If a color is not specified or unclear, set it to null.
 
 Color name to hex conversions:
 - blonde/yellow: #FFD700
