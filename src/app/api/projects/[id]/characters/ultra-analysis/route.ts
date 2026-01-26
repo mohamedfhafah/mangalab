@@ -34,6 +34,90 @@ type ProjectWithReferences = Prisma.ProjectGetPayload<{
     };
 }>;
 
+const UNKNOWN_COLOR_REGEX = /^(?:unknown|unspecified|not specified|n\/a|na|none|null)$/i;
+
+const sanitizePromptInput = (value: unknown, maxLength: number): string => {
+    if (typeof value !== 'string') return '';
+    return value.replace(/[\x00-\x1F\x7F`]/g, '').trim().slice(0, maxLength);
+};
+
+const normalizeUnknownColors = <T extends Record<string, unknown>>(input: T): T => {
+    const next = { ...input } as Record<string, unknown>;
+    for (const key of ['hairColor', 'eyeColor', 'skinTone']) {
+        const value = next[key];
+        if (typeof value === 'string' && UNKNOWN_COLOR_REGEX.test(value.trim())) {
+            next[key] = null;
+        }
+    }
+
+    if (Array.isArray(next.outfits)) {
+        const cleaned: Record<string, unknown>[] = [];
+        let sawUnknown = false;
+
+        for (const item of next.outfits) {
+            if (!item || typeof item !== 'object') continue;
+            const outfit = { ...(item as Record<string, unknown>) };
+            let hasPrimary = false;
+
+            const primary = outfit.primary;
+            if (typeof primary === 'string') {
+                const trimmed = primary.trim();
+                if (!trimmed || UNKNOWN_COLOR_REGEX.test(trimmed)) {
+                    sawUnknown = true;
+                    outfit.primary = null;
+                } else {
+                    hasPrimary = true;
+                }
+            } else if (primary === null) {
+                sawUnknown = true;
+                outfit.primary = null;
+            } else if (primary !== undefined) {
+                sawUnknown = true;
+                outfit.primary = null;
+            }
+
+            const secondary = outfit.secondary;
+            if (typeof secondary === 'string') {
+                const trimmed = secondary.trim();
+                if (!trimmed || UNKNOWN_COLOR_REGEX.test(trimmed)) {
+                    sawUnknown = true;
+                    outfit.secondary = null;
+                }
+            } else if (secondary === null) {
+                sawUnknown = true;
+                outfit.secondary = null;
+            } else if (secondary !== undefined) {
+                sawUnknown = true;
+                outfit.secondary = null;
+            }
+
+            if (hasPrimary) {
+                cleaned.push(outfit);
+            }
+        }
+
+        if (cleaned.length) {
+            next.outfits = cleaned;
+        } else if (sawUnknown) {
+            next.outfits = null;
+        }
+    }
+
+    return next as T;
+};
+
+const buildMergeCandidate = (profile: NormalizedCharacterProfile): Record<string, unknown> => ({
+    name: profile.name,
+    description: profile.description || undefined,
+    hairColor: profile.colorMeta.hairColor.explicit ? profile.hairColor : null,
+    eyeColor: profile.colorMeta.eyeColor.explicit ? profile.eyeColor : null,
+    skinTone: profile.colorMeta.skinTone.explicit ? profile.skinTone : null,
+    outfits: profile.colorMeta.outfits.explicit ? profile.outfits : null,
+    features: profile.features || undefined,
+    referenceImageUrl: profile.referenceImageUrl || undefined,
+    sources: profile.sources,
+});
+
 /**
  * POST /api/projects/[id]/characters/ultra-analysis
  * Premium comprehensive analysis combining all methods
@@ -89,8 +173,8 @@ export async function POST(
         }
 
         const payload = await req.json();
-        const mangaName = typeof payload.mangaName === 'string' ? payload.mangaName.trim() : '';
-        const textDescription = typeof payload.textDescription === 'string' ? payload.textDescription.trim() : '';
+        const mangaName = sanitizePromptInput(payload.mangaName, 120);
+        const textDescription = sanitizePromptInput(payload.textDescription, 1200);
         const mediaType: SearchMediaType = payload.mediaType === 'anime' || payload.mediaType === 'manga'
             ? payload.mediaType
             : 'auto';
@@ -115,7 +199,7 @@ export async function POST(
                 }
 
                 if (result.characters?.length) {
-                    allCharacters.push(...result.characters);
+                    allCharacters.push(...result.characters.map(buildMergeCandidate));
                 }
             } catch (e) {
                 logger.error('[ULTRA_SEARCH_ERROR]', e);
@@ -144,9 +228,9 @@ Use null for any color that is unknown or unspecified.`;
                 if (parsed.success) {
                     artStyleHint = artStyleHint || parsed.data.artStyle;
                     const normalized = (parsed.data.characters || [])
-                        .map(profile => normalizeProfileInput(profile))
+                        .map(profile => normalizeProfileInput(normalizeUnknownColors(profile)))
                         .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                    allCharacters.push(...normalized);
+                    allCharacters.push(...normalized.map(buildMergeCandidate));
                 }
             } catch (e) {
                 logger.error('[ULTRA_TEXT_ERROR]', e);
@@ -158,8 +242,8 @@ Use null for any color that is unknown or unspecified.`;
             sourcesUsed.push('references');
             for (const ref of project.references) {
                 if (ref.extractedCharacters.length > 0) {
-                    for (const character of ref.extractedCharacters) {
-                        allCharacters.push({
+                    const normalized = ref.extractedCharacters
+                        .map(character => normalizeProfileInput(normalizeUnknownColors({
                             name: character.name,
                             description: character.description ?? undefined,
                             hairColor: character.hairColor,
@@ -169,15 +253,19 @@ Use null for any color that is unknown or unspecified.`;
                             features: character.features ?? undefined,
                             referenceImageUrl: character.referenceImageUrl ?? undefined,
                             sources: character.sources ?? undefined,
-                        });
-                    }
+                        })))
+                        .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
+                    allCharacters.push(...normalized.map(buildMergeCandidate));
                     continue;
                 }
 
                 if (ref.extractedData) {
                     const extracted = ref.extractedData as { characters?: unknown[] };
                     if (extracted.characters) {
-                        allCharacters.push(...(extracted.characters as Record<string, unknown>[]));
+                        const normalized = (extracted.characters as Record<string, unknown>[])
+                            .map(character => normalizeProfileInput(normalizeUnknownColors(character)))
+                            .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
+                        allCharacters.push(...normalized.map(buildMergeCandidate));
                     }
                 }
             }
@@ -213,9 +301,9 @@ Use null for any color that is not visible or unclear.`;
                     const parsed = CharacterEnvelopeSchema.safeParse(JSON.parse(jsonStr));
                     if (parsed.success) {
                         const normalized = (parsed.data.characters || [])
-                            .map(profile => normalizeProfileInput(profile))
+                            .map(profile => normalizeProfileInput(normalizeUnknownColors(profile)))
                             .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                        allCharacters.push(...normalized);
+                        allCharacters.push(...normalized.map(buildMergeCandidate));
                     }
                 } catch (e) {
                     logger.error('[ULTRA_PAGE_ERROR]', e);
@@ -256,7 +344,7 @@ Use null for any color that remains unknown.`;
         const mergedEntries: MergeEntry[] = (mergedParsed.data.characters || [])
             .map(entry => ({
                 raw: entry,
-                normalized: normalizeProfileInput(entry),
+                normalized: normalizeProfileInput(normalizeUnknownColors(entry)),
                 confidence: entry.confidence,
             }));
 
