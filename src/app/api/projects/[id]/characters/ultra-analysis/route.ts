@@ -269,6 +269,26 @@ Use null for any color that remains unknown.`;
 
         const sourceCitations = [...sourcesUsed, 'merge'].map(source => ({ source }));
 
+        if (!user.isUnlimited) {
+            const deduction = await prisma.user.updateMany({
+                where: { id: userId, credits: { gte: ULTRA_ANALYSIS_CREDITS } },
+                data: { credits: { decrement: ULTRA_ANALYSIS_CREDITS } },
+            });
+
+            if (deduction.count === 0) {
+                return NextResponse.json(
+                    { error: 'Insufficient credits - please try again' },
+                    { status: 402 }
+                );
+            }
+
+            if (isTemp) {
+                logger.info(`[ULTRA_ANALYSIS] Deducted ${ULTRA_ANALYSIS_CREDITS} credits for temp analysis`, { userId });
+            }
+        } else if (isTemp) {
+            logger.info('[ULTRA_ANALYSIS] Unlimited user temp analysis', { userId });
+        }
+
         // For temp project, return profiles without saving
         if (isTemp) {
             return NextResponse.json({
@@ -282,20 +302,6 @@ Use null for any color that remains unknown.`;
                 confidence: merged.characters[0]?.confidence || 0.9,
                 sources: [...sourcesUsed, 'merge'],
             });
-        }
-
-        if (!user.isUnlimited) {
-            const deduction = await prisma.user.updateMany({
-                where: { id: userId, credits: { gte: ULTRA_ANALYSIS_CREDITS } },
-                data: { credits: { decrement: ULTRA_ANALYSIS_CREDITS } },
-            });
-
-            if (deduction.count === 0) {
-                return NextResponse.json(
-                    { error: 'Insufficient credits - please try again' },
-                    { status: 402 }
-                );
-            }
         }
 
         // Step 6: Save profiles (only for real projects)
