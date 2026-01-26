@@ -202,6 +202,20 @@ export const CREDIT_PACKS = [
     },
 ] as const;
 
+// Premium feature pricing
+export const ULTRA_ANALYSIS_CREDITS = 6;
+
+const DEFAULT_CREDIT_PRICE = (() => {
+    const popularPack = CREDIT_PACKS.find(pack => pack.popular);
+    if (popularPack) return popularPack.pricePerCredit;
+    if (CREDIT_PACKS.length > 0) return CREDIT_PACKS[0].pricePerCredit;
+    return 0.17;
+})();
+
+export function estimateCreditCost(credits: number): number {
+    return credits * DEFAULT_CREDIT_PRICE;
+}
+
 // Helper functions
 export function getSubscriptionTier(tierId: string) {
     return Object.values(SUBSCRIPTION_TIERS).find(tier => tier.id === tierId);

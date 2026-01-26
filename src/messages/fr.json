@@ -1209,7 +1209,8 @@
             "ultra": {
                 "title": "Analyse Ultra",
                 "accuracy": "Précision 95%",
-                "desc": "IA avancée, vérification multi-sources"
+                "desc": "IA avancée, vérification multi-sources",
+                "price": "{count, plural, =1 {# crédit} other {# crédits}}"
             },
             "orFree": "ou utilisez les méthodes gratuites",
             "recommended": "Recommandé",
@@ -1318,6 +1319,7 @@
             "title": "Analyse Ultra",
             "premium": "Détection premium des personnages par IA • {cost}",
             "whatYouGet": "Ce que vous obtenez :",
+            "costLabel": "{count, plural, =1 {# crédit} other {# crédits}} ({price})",
             "features": [
                 "L'IA recherche des infos dans les bases de données d'anime",
                 "Croisement des couleurs depuis plusieurs sources",

@@ -1211,7 +1211,8 @@
             "ultra": {
                 "title": "Ultra Analysis",
                 "accuracy": "95% accuracy",
-                "desc": "AI-powered, multi-source verification"
+                "desc": "AI-powered, multi-source verification",
+                "price": "{count, plural, =1 {# credit} other {# credits}}"
             },
             "orFree": "or use free methods",
             "recommended": "Recommended",
@@ -1320,6 +1321,7 @@
             "title": "Ultra Analysis",
             "premium": "Premium AI character detection • {cost}",
             "whatYouGet": "What you get:",
+            "costLabel": "{count, plural, =1 {# credit} other {# credits}} ({price})",
             "features": [
                 "AI searches anime databases for character info",
                 "Cross-validates colors from multiple sources",
