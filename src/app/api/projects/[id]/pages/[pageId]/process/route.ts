@@ -7,6 +7,9 @@ import { ColorStyle, Prisma, type CharacterProfile } from '@prisma/client';
 import { getFileAsBase64, uploadFileForUser } from '@/lib/storage';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
+import { detectImageMimeFromBase64, extensionForImageMime } from '@/lib/utils/image-mime';
+import { getCreditsPerPage } from '@/lib/billing/pricing';
+import { isResolutionAllowedForPlan } from '@/lib/processing/resolution';
 import { randomUUID } from 'crypto';
 import { classifyProcessingError } from '@/lib/processing/processing-errors';
 import { syncProjectProcessingState } from '@/lib/processing/project-processing';
@@ -38,7 +41,7 @@ const ProcessSchema = z.object({
     style: z.enum(['ANIME', 'REALISTIC', 'SOFT', 'CUSTOM']).optional(),
     resolution: z.enum(['HD', 'HD_PLUS', 'FOUR_K']).optional(),
     aiModel: z.enum(['FLASH', 'PRO']).optional(),
-    targetLang: z.string().min(2).max(5).optional(), // e.g., 'en', 'ja', 'zh-CN'
+    targetLang: z.string().trim().min(2).max(40).optional(), // e.g., 'en', 'ja', 'zh-CN', 'Traditional Chinese'
     actions: z.object({
         colorize: z.boolean().optional(),
         translate: z.boolean().optional(),
@@ -102,15 +105,19 @@ async function saveProcessedImage(
     pageNumber: number,
     type: 'colorized' | 'translated' | 'combined'
 ): Promise<SaveImageResult> {
+    const outputMimeType = detectImageMimeFromBase64(base64Data);
+    if (!outputMimeType) {
+        throw new Error('Unsupported output image format');
+    }
     const paddedPageNum = pageNumber.toString().padStart(4, '0');
-    const filename = `page-${paddedPageNum}-${type}-${Date.now()}.png`;
+    const filename = `page-${paddedPageNum}-${type}-${Date.now()}.${extensionForImageMime(outputMimeType)}`;
     const buffer = Buffer.from(base64Data, 'base64');
     const uploadResult = await uploadFileForUser(
         userId,
         buffer,
         projectId,
         filename,
-        'image/png',
+        outputMimeType,
         { plan: userPlan }
     );
 
@@ -179,7 +186,8 @@ export async function POST(
         // Processing settings (override with body if provided)
         const currentStyle = (style as ColorStyle) || project.colorStyle;
         const currentResolution = resolution || project.resolution;
-        const currentTargetLang = targetLang || project.targetLang;
+        const normalizedTargetLang = targetLang?.trim();
+        const currentTargetLang = normalizedTargetLang || project.targetLang;
         const customPrompt = prompt;
         const requestedAiModel = aiModel || project.aiModel;
         const effectiveAiModel = currentResolution !== 'HD'
@@ -192,12 +200,6 @@ export async function POST(
         const shouldTranslate = actions?.translate ?? Boolean(project.doTranslate);
 
         // ============ CRITICAL: Credit Check & Deduction ============
-        const getCreditsPerPage = (resolutionValue: string, aiModelValue?: string): number => {
-            if (resolutionValue === 'FOUR_K') return 5;
-            if (resolutionValue === 'HD_PLUS') return 3;
-            if (resolutionValue === 'HD' && aiModelValue === 'PRO') return 2;
-            return 1;
-        };
         const CREDIT_COST = getCreditsPerPage(currentResolution, effectiveAiModel);
 
         // Fetch user with credit info
@@ -208,6 +210,20 @@ export async function POST(
 
         if (!user) {
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        }
+
+        if (currentStyle === 'CUSTOM' && user.plan !== 'PRO_PLUS') {
+            return NextResponse.json(
+                { error: 'Custom style requires Pro+ plan' },
+                { status: 403 }
+            );
+        }
+
+        if (!isResolutionAllowedForPlan(user.plan || 'FREE', currentResolution, effectiveAiModel)) {
+            return NextResponse.json(
+                { error: 'Selected resolution/model is not available for your plan' },
+                { status: 403 }
+            );
         }
 
         // Check if user has credits (unless unlimited)
@@ -282,7 +298,11 @@ export async function POST(
                 let translatedUrl = page.translatedUrl;
                 let combinedUrl = page.combinedUrl;
                 // NEW: Character Profile Integration
-                let enhancedPrompt = customPrompt || '';
+                const projectStylePrompt = currentStyle === 'CUSTOM'
+                    ? project.customStylePrompt?.trim()
+                    : undefined;
+                const baseCustomPrompt = [projectStylePrompt, customPrompt].filter(Boolean).join('\n\n');
+                let enhancedPrompt = baseCustomPrompt;
                 let activeProfiles: CharacterProfile[] = [];
                 let sceneContext: SceneContext | null = null;
                 let referenceImages: ReferenceImageData[] = [];

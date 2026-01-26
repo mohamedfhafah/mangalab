@@ -35,6 +35,7 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
     const [hoverSupported, setHoverSupported] = useState(true);
     const tooltipId = useId();
     const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const billingAbortRef = useRef<AbortController | null>(null);
 
     // Sync props to state during render (React 19 recommended pattern over useEffect for sync)
     if (credits !== prevProps.credits || isUnlimited !== prevProps.isUnlimited) {
@@ -57,16 +58,36 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
     useEffect(() => {
         let cancelled = false;
         const fetchBilling = async () => {
+            if (billingAbortRef.current) {
+                billingAbortRef.current.abort();
+            }
+            const controller = new AbortController();
+            billingAbortRef.current = controller;
+
             try {
-                const res = await fetch('/api/user/billing', { cache: 'no-store' });
+                const res = await fetch('/api/user/billing', {
+                    cache: 'no-store',
+                    credentials: 'include',
+                    signal: controller.signal,
+                });
                 if (!res.ok) return;
+                const contentType = res.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    logger.warn('Unexpected billing response type', {
+                        status: res.status,
+                        contentType,
+                    });
+                    return;
+                }
                 const data = await res.json();
                 if (!cancelled) {
                     setLiveCredits(data.credits);
                     setLiveUnlimited(data.isUnlimited);
                 }
             } catch (error) {
-                logger.error('Failed to refresh credits badge', error);
+                if (controller.signal.aborted) return;
+                const message = error instanceof Error ? error.message : String(error);
+                logger.error('Failed to refresh credits badge', message);
             }
         };
 
@@ -89,6 +110,9 @@ export function CreditsButton({ credits, isUnlimited = false, className }: Credi
             cancelled = true;
             window.removeEventListener('focus', onFocus);
             clearInterval(poll);
+            if (billingAbortRef.current) {
+                billingAbortRef.current.abort();
+            }
         };
     }, []);
 

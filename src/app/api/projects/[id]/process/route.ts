@@ -7,6 +7,9 @@ import type { ColorStyle, Resolution } from '@/types';
 import { notifyProcessingStatus, checkAndNotifyCredits, pushToSSE } from '@/lib/comms/notifications';
 import { Prisma, type CharacterProfile } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
+import { detectImageMimeFromBase64, extensionForImageMime } from '@/lib/utils/image-mime';
+import { getCreditsPerPage } from '@/lib/billing/pricing';
+import { isResolutionAllowedForPlan } from '@/lib/processing/resolution';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { classifyProcessingError, type ProcessingErrorDetails } from '@/lib/processing/processing-errors';
@@ -87,13 +90,6 @@ const ProcessBodySchema = z.object({
     action: z.enum(['start', 'pause', 'resume', 'retry_failed']).optional(),
     mode: z.enum(['pending', 'failed', 'all']).optional(),
 });
-
-const getCreditsPerPage = (resolution: string, aiModel?: string): number => {
-    if (resolution === 'FOUR_K') return 5;
-    if (resolution === 'HD_PLUS') return 3;
-    if (resolution === 'HD' && aiModel === 'PRO') return 2;
-    return 1;
-};
 
 const getProcessingMode = (rawMode?: string, action?: string): JobMode => {
     if (action === 'retry_failed') return 'failed';
@@ -256,6 +252,9 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 let validationConfidence: number | null = null;
                 let validationSkipped = true;
 
+                const customStylePrompt = project.colorStyle === 'CUSTOM'
+                    ? project.customStylePrompt?.trim()
+                    : undefined;
                 let enhancedPrompt: string | undefined = undefined;
                 let referenceImages: ReferenceImageData[] = [];
                 let activeProfiles: CharacterProfile[] = [];
@@ -337,6 +336,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     }
                 }
 
+                const basePrompt = [customStylePrompt, enhancedPrompt].filter(Boolean).join('\n\n') || undefined;
                 const shouldValidate = project.doColorize && activeProfiles.length > 0 && !!sceneContext && detectionConfidence >= 0.6;
                 const strictPromptSuffix = `STRICT COLOR LOCKS:
 - Do NOT change hue for hair/eyes/skin; only adjust brightness/saturation for lighting.
@@ -362,7 +362,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     }
 
                     logger.warn(`⚠️ [BATCH_VALIDATE] Color mismatch detected (confidence ${validation.confidence}). Retrying...`);
-                    const strictPrompt = `${enhancedPrompt}\n\n${strictPromptSuffix}`;
+                    const strictPrompt = `${basePrompt}\n\n${strictPromptSuffix}`;
                     const retryResult = await rerun(strictPrompt);
 
                     const retryValidation = await validateColorization(
@@ -383,7 +383,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     resultBase64 = await colorizeAndTranslatePage(
                         base64Image,
                         project.colorStyle as ColorStyle,
-                        enhancedPrompt,
+                        basePrompt,
                         project.targetLang,
                         project.resolution as Resolution,
                         effectiveAiModel,
@@ -412,7 +412,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     resultBase64 = await colorizePage(
                         base64Image,
                         project.colorStyle as ColorStyle,
-                        enhancedPrompt,
+                        basePrompt,
                         project.resolution as Resolution,
                         effectiveAiModel,
                         false,
@@ -446,14 +446,19 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     throw new Error('No operation selected');
                 }
 
+                const outputMimeType = detectImageMimeFromBase64(resultBase64);
+                if (!outputMimeType) {
+                    throw new Error('Unsupported output image format');
+                }
+
                 const buffer = Buffer.from(resultBase64, 'base64');
-                const filename = `processed-${page.pageNumber}-${Date.now()}.png`;
+                const filename = `processed-${page.pageNumber}-${Date.now()}.${extensionForImageMime(outputMimeType)}`;
 
                 const uploadResult = await uploadFile(
                     buffer,
                     job.projectId,
                     filename,
-                    'image/png'
+                    outputMimeType
                 );
 
                 let translationQa: {
@@ -683,7 +688,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
         await syncProjectProcessingState(projectId);
 
         if (runSuccessCount > 0) {
-            const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel || undefined);
+            const creditsPerPage = getCreditsPerPage(project.resolution, effectiveAiModel);
             const totalCredits = runSuccessCount * creditsPerPage;
 
             await prisma.usageLog.create({
@@ -806,6 +811,24 @@ export async function POST(
             return projectResult.response;
         }
         const { project } = projectResult;
+        const userPlan = project.user.plan || 'FREE';
+        const shouldValidatePlan = action !== 'pause';
+
+        if (shouldValidatePlan) {
+            if (project.colorStyle === 'CUSTOM' && userPlan !== 'PRO_PLUS') {
+                return NextResponse.json(
+                    { error: 'Custom style requires Pro+ plan' },
+                    { status: 403 }
+                );
+            }
+
+            if (!isResolutionAllowedForPlan(userPlan, project.resolution, project.aiModel)) {
+                return NextResponse.json(
+                    { error: 'Selected resolution/model is not available for your plan' },
+                    { status: 403 }
+                );
+            }
+        }
 
         if (action === 'pause') {
             const activeJob = await prisma.processingJob.findFirst({
@@ -887,7 +910,8 @@ export async function POST(
             return NextResponse.json({ message: 'No pages to process' });
         }
 
-        const creditsPerPage = getCreditsPerPage(project.resolution, project.aiModel || undefined);
+        const effectiveAiModel = project.aiModel === 'PRO' || project.resolution !== 'HD' ? 'PRO' : 'FLASH';
+        const creditsPerPage = getCreditsPerPage(project.resolution, effectiveAiModel);
         const estimatedCost = pagesToProcess.length * creditsPerPage;
         const userCredits = project.user.credits;
         const isUnlimited = project.user.isUnlimited;

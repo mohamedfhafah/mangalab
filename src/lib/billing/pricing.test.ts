@@ -14,6 +14,8 @@ import {
 describe('pricing', () => {
     it('returns credits per page for known resolutions and defaults for unknown', () => {
         expect(getCreditsPerPage('HD')).toBe(1);
+        expect(getCreditsPerPage('HD', 'FLASH')).toBe(1);
+        expect(getCreditsPerPage('HD', 'PRO')).toBe(2);
         expect(getCreditsPerPage('HD_PRO')).toBe(2);
         expect(getCreditsPerPage('HD_PLUS')).toBe(3);
         expect(getCreditsPerPage('FOUR_K')).toBe(5);

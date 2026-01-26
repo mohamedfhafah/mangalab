@@ -7,6 +7,21 @@ import { requireProject, requireSession } from '@/lib/api/guards';
 
 const logger = createLogger('project');
 
+const MIME_EXTENSION_MAP: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+};
+
+function getFileExtension(file: File): string {
+    const fromMime = MIME_EXTENSION_MAP[file.type];
+    if (fromMime) return fromMime;
+    const match = file.name.match(/\.([a-z0-9]+)$/i);
+    return match ? match[1].toLowerCase() : 'png';
+}
+
 // Add pages to a project
 export async function POST(
     request: NextRequest,
@@ -46,7 +61,8 @@ export async function POST(
         for (let i = 0; i < files.length; i++) {
             const file = files[i];
             const pageNumber = existingPageCount + i + 1;
-            const filename = `page-${pageNumber.toString().padStart(4, '0')}.png`;
+            const extension = getFileExtension(file);
+            const filename = `page-${pageNumber.toString().padStart(4, '0')}.${extension}`;
 
             // Upload via storage lib (handles local/cloud)
             const uploadResult = await uploadFile(file, projectId, filename, file.type);

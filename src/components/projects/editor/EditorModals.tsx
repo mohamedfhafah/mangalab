@@ -79,7 +79,6 @@ export function StyleModal({
         { id: 'ANIME', label: t('options.ANIME'), color: 'bg-pink-500' },
         { id: 'REALISTIC', label: t('options.REALISTIC'), color: 'bg-blue-500' },
         { id: 'SOFT', label: t('options.SOFT'), color: 'bg-green-500' },
-        { id: 'BW', label: t('options.BW'), color: 'bg-zinc-500' },
     ];
 
     return (
