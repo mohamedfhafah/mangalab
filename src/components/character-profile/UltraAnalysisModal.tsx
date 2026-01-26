@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { Sparkles, X, CheckCircle2, AlertCircle, Diamond } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
@@ -31,12 +31,42 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
     const [saveErrors, setSaveErrors] = useState<Array<{ name: string; error: string }>>([]);
     const [error, setError] = useState('');
     const [progress, setProgress] = useState('');
+    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+    const isMountedRef = useRef(true);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            if (intervalRef.current) {
+                clearInterval(intervalRef.current);
+                intervalRef.current = null;
+            }
+            if (abortRef.current) {
+                abortRef.current.abort();
+                abortRef.current = null;
+            }
+        };
+    }, []);
 
     const handleAnalyze = async () => {
         if (!mangaName.trim() && !textDescription.trim()) {
             setError(t('errorInput'));
             return;
         }
+
+        if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+        }
+        if (abortRef.current) {
+            abortRef.current.abort();
+            abortRef.current = null;
+        }
+
+        const controller = new AbortController();
+        abortRef.current = controller;
 
         setStep('analyzing');
         setError('');
@@ -52,7 +82,13 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
         ];
 
         let currentStep = 0;
-        const progressInterval = setInterval(() => {
+        const clearProgress = () => {
+            if (intervalRef.current) {
+                clearInterval(intervalRef.current);
+                intervalRef.current = null;
+            }
+        };
+        intervalRef.current = setInterval(() => {
             if (currentStep < steps.length) {
                 setProgress(steps[currentStep]);
                 currentStep++;
@@ -63,6 +99,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
             const response = await fetch(`/api/projects/${projectId}/characters/ultra-analysis`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
                 body: JSON.stringify({
                     mangaName: mangaName.trim() || undefined,
                     textDescription: textDescription.trim() || undefined,
@@ -70,7 +107,8 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                 }),
             });
 
-            clearInterval(progressInterval);
+            clearProgress();
+            if (!isMountedRef.current) return;
 
             const data = await response.json();
 
@@ -88,9 +126,15 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
             setSaveErrors(Array.isArray(data.saveErrors) ? data.saveErrors : []);
             setStep('results');
         } catch (err) {
-            clearInterval(progressInterval);
+            clearProgress();
+            if (!isMountedRef.current) return;
+            if (err instanceof DOMException && err.name === 'AbortError') return;
             setError(err instanceof Error ? err.message : t('errorInput'));
             setStep('error');
+        } finally {
+            if (abortRef.current === controller) {
+                abortRef.current = null;
+            }
         }
     };
 
