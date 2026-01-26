@@ -84,6 +84,13 @@ export async function POST(
         const files = formData.getAll('files') as File[];
         const extract = formData.get('extract') === 'true';
         const label = formData.get('label') as string || undefined;
+        const primaryRaw = formData.get('primary');
+        const isPrimary = primaryRaw === 'true' || primaryRaw === '1';
+        const confidenceRaw = formData.get('confidence');
+        const parsedConfidence = typeof confidenceRaw === 'string' ? Number.parseFloat(confidenceRaw) : NaN;
+        const confidence = Number.isFinite(parsedConfidence)
+            ? Math.min(Math.max(parsedConfidence, 0), 1)
+            : undefined;
 
         if (files.length === 0) {
             return NextResponse.json({ error: 'No files provided' }, { status: 400 });
@@ -165,6 +172,8 @@ Be precise with hex color codes by analyzing the actual pixel colors.`;
                         project: { connect: { id: projectId } },
                         imageUrl,
                         label,
+                        isPrimary,
+                        confidence: confidence ?? null,
                         extractedCharacters: extractedData?.characters?.length
                             ? {
                                 createMany: {

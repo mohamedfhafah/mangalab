@@ -28,6 +28,7 @@ import {
     buildCharacterReferenceData,
     buildLightingInstructions,
     buildReferenceFallbackMap,
+    applyReferenceFallbacks,
     buildProfilesSignature,
     detectActiveCharacters,
     detectActiveCharactersFromBase64,
@@ -639,7 +640,7 @@ describe('buildReferenceFallbackMap', () => {
             },
         ]);
 
-        expect(map.get('sakura')).toBe('https://example.com/ref.png');
+        expect(map.get('sakura')?.imageUrl).toBe('https://example.com/ref.png');
     });
 
     it('falls back to extractedData payloads', () => {
@@ -652,6 +653,63 @@ describe('buildReferenceFallbackMap', () => {
             },
         ]);
 
-        expect(map.get('naruto')).toBe('https://example.com/ref-2.png');
+        expect(map.get('naruto')?.imageUrl).toBe('https://example.com/ref-2.png');
+    });
+
+    it('prefers primary references over newer ones', () => {
+        const map = buildReferenceFallbackMap([
+            {
+                imageUrl: 'https://example.com/primary.png',
+                createdAt: new Date('2024-01-01T00:00:00.000Z'),
+                isPrimary: true,
+                extractedCharacters: [{ name: 'Naruto' }],
+            },
+            {
+                imageUrl: 'https://example.com/newer.png',
+                createdAt: new Date('2024-02-01T00:00:00.000Z'),
+                extractedCharacters: [{ name: 'Naruto' }],
+            },
+        ]);
+
+        expect(map.get('naruto')?.imageUrl).toBe('https://example.com/primary.png');
+    });
+
+    it('is deterministic across input order', () => {
+        const references = [
+            {
+                imageUrl: 'https://example.com/old.png',
+                createdAt: new Date('2024-01-01T00:00:00.000Z'),
+                confidence: 0.4,
+                extractedCharacters: [{ name: 'Sakura' }],
+            },
+            {
+                imageUrl: 'https://example.com/new.png',
+                createdAt: new Date('2024-02-01T00:00:00.000Z'),
+                confidence: 0.4,
+                extractedCharacters: [{ name: 'Sakura' }],
+            },
+        ];
+
+        const mapA = buildReferenceFallbackMap(references);
+        const mapB = buildReferenceFallbackMap([...references].reverse());
+
+        expect(mapA.get('sakura')?.imageUrl).toBe('https://example.com/new.png');
+        expect(mapB.get('sakura')?.imageUrl).toBe('https://example.com/new.png');
+    });
+});
+
+describe('applyReferenceFallbacks', () => {
+    it('prefers exact name matches over partial matches', () => {
+        const profiles: CharacterProfile[] = [
+            { ...mockProfiles[0], id: 'profile-99', name: 'Ann', referenceImageUrl: null },
+        ];
+        const fallbackMap = new Map([
+            ['ann', { imageUrl: 'https://example.com/exact.png', createdAtMs: 1, isPrimary: false, confidence: 0 }],
+            ['anna', { imageUrl: 'https://example.com/partial.png', createdAtMs: 2, isPrimary: true, confidence: 1 }],
+        ]);
+
+        const result = applyReferenceFallbacks(profiles, fallbackMap);
+
+        expect(result[0].referenceImageUrl).toBe('https://example.com/exact.png');
     });
 });

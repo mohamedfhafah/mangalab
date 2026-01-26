@@ -384,6 +384,8 @@ model ProjectReference {
   // Reference image
   imageUrl String
   label    String? // "Cover art", "Anime screenshot", "Official art"
+  isPrimary Boolean @default(false)
+  confidence Float?
 
   // Cached extraction results
   extractedData Json? // Cached character data from this image
