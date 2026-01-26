@@ -5,6 +5,7 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createLogger } from '@/lib/utils/logger';
+import { detectImageMimeFromBase64 } from '@/lib/utils/image-mime';
 
 // Lazy-initialized Gemini client
 let genAI: GoogleGenerativeAI | null = null;
@@ -36,6 +37,7 @@ export interface PageAnalysisResult {
  */
 export async function analyzePage(imageBase64: string): Promise<PageAnalysisResult> {
     const model = getGenAI().getGenerativeModel({ model: 'gemini-3-flash-preview' });
+    const mimeType = detectImageMimeFromBase64(imageBase64) || 'image/png';
 
     const prompt = `Analyze this image and respond in JSON format only with these fields:
 {
@@ -54,7 +56,7 @@ Only respond with the JSON object, no other text.`;
             prompt,
             {
                 inlineData: {
-                    mimeType: 'image/png',
+                    mimeType,
                     data: imageBase64,
                 },
             },

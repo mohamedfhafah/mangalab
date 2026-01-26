@@ -26,6 +26,11 @@ const LANGUAGE_LABELS: Record<string, string> = {
     en: 'EN', es: 'ES', fr: 'FR', de: 'DE', ja: 'JP', ko: 'KR', zh: 'CN', ar: 'AR', pt: 'PT', ru: 'RU'
 };
 
+const formatTargetLang = (lang?: string) => {
+    if (!lang) return '';
+    return LANGUAGE_LABELS[lang] || (lang.length <= 5 ? lang.toUpperCase() : lang);
+};
+
 interface Project {
     id: string;
     name: string;
@@ -243,7 +248,7 @@ export default function ProjectsPage() {
                                             {project.targetLang && (
                                                 <span className="flex items-center gap-1 px-2 py-0.5 bg-black/60 backdrop-blur-sm text-white text-[9px] font-bold uppercase rounded border border-white/10">
                                                     <Languages size={10} />
-                                                    {LANGUAGE_LABELS[project.targetLang] || project.targetLang.toUpperCase()}
+                                                    {formatTargetLang(project.targetLang)}
                                                 </span>
                                             )}
                                         </div>

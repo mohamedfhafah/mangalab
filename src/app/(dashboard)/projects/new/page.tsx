@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { Button, Card, MangaBackground } from '@/components/ui';
 import { UploadedFile } from '@/components/common/FileUpload';
 import { CharacterWizardStep, CharacterProfileData } from '@/components/character-profile';
-import { RESOLUTIONS, SUPPORTED_LANGUAGES } from '@/config';
+import { SUPPORTED_LANGUAGES } from '@/config';
 import { ProjectWizardProgress } from '@/components/projects/new/ProjectWizardProgress';
 import { ProjectQuickGuide } from '@/components/projects/new/ProjectQuickGuide';
 import { ProjectUploadStep } from '@/components/projects/new/ProjectUploadStep';
@@ -18,6 +18,7 @@ import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { createLogger } from '@/lib/utils/logger';
 import { useTranslations } from 'next-intl';
 import { readPreferences, getProjectDefaults } from '@/lib/preferences';
+import { getCreditsPerPage as getCreditsPerPageForResolution } from '@/lib/billing/pricing';
 
 const logger = createLogger('project-wizard');
 
@@ -69,14 +70,10 @@ export default function NewProjectPage() {
         }));
     }, []);
 
-    const getCreditsPerPage = () => {
-        const resolution = RESOLUTIONS.find(
-            r => `${r.value}_${r.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`
-        );
-        return resolution?.credits || 1;
-    };
+    const getCreditsPerPageForSettings = () =>
+        getCreditsPerPageForResolution(settings.resolution, settings.aiModel);
 
-    const getEstimatedCost = () => selectedPages.length * getCreditsPerPage();
+    const getEstimatedCost = () => selectedPages.length * getCreditsPerPageForSettings();
 
     const getEstimatedTimeMinutes = () => {
         if (selectedPages.length === 0 || (!settings.colorize && !settings.translate)) return 0;
@@ -203,6 +200,10 @@ export default function NewProjectPage() {
         setError('');
 
         try {
+            const trimmedCustomLang = settings.customLang.trim();
+            const resolvedTargetLang = settings.useCustomLang && trimmedCustomLang
+                ? trimmedCustomLang
+                : settings.targetLang;
             const projectRes = await fetch('/api/projects', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -212,7 +213,7 @@ export default function NewProjectPage() {
                     translate: settings.translate,
                     colorStyle: settings.colorStyle,
                     customStylePrompt: settings.colorStyle === 'CUSTOM' ? settings.customStylePrompt : undefined,
-                    targetLang: settings.useCustomLang ? settings.customLang : settings.targetLang,
+                    targetLang: resolvedTargetLang,
                     resolution: settings.resolution,
                     aiModel: settings.aiModel,
                 }),
@@ -227,7 +228,17 @@ export default function NewProjectPage() {
 
             const formData = new FormData();
             for (const page of selectedPages) {
-                formData.append('files', page.blob, `page-${page.pageNumber}.png`);
+                const mimeType = page.blob.type;
+                const extension = mimeType === 'image/jpeg'
+                    ? 'jpg'
+                    : mimeType === 'image/png'
+                        ? 'png'
+                        : mimeType === 'image/webp'
+                            ? 'webp'
+                            : mimeType === 'image/gif'
+                                ? 'gif'
+                                : 'png';
+                formData.append('files', page.blob, `page-${page.pageNumber}.${extension}`);
             }
 
             const uploadRes = await fetch(`/api/projects/${project.id}`, {

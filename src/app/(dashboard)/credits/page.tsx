@@ -124,6 +124,10 @@ export default function CreditsHistoryPage() {
         }).format(new Date(dateStr));
     };
 
+    const formatTargetLang = (lang: string) => (
+        lang && lang.length <= 5 ? lang.toUpperCase() : lang
+    );
+
     const formatRelativeDate = (dateStr: string) => {
         const date = new Date(dateStr);
         const now = new Date();
@@ -531,7 +535,7 @@ export default function CreditsHistoryPage() {
                                                         </div>
                                                         <div>
                                                             <p className="text-muted-foreground text-xs">{t('project.details.targetLanguage')}</p>
-                                                            <p className="font-medium text-foreground">{project.targetLang.toUpperCase()}</p>
+                                                            <p className="font-medium text-foreground">{formatTargetLang(project.targetLang)}</p>
                                                         </div>
                                                         <div>
                                                             <p className="text-muted-foreground text-xs">{t('project.details.created')}</p>
