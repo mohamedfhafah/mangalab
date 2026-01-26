@@ -9,6 +9,7 @@ import { getVisionGenAI } from '@/lib/ai/gemini';
 import { getFileAsBase64 } from '@/lib/storage';
 import { CharacterProfile } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
+import { z } from 'zod';
 import type { DetectionResult, SceneContext } from './character-detection/types';
 import { getSemanticColorName } from './character-detection/colors';
 import { deriveColorMetaFromValues } from '@/lib/characters/character-profile';
@@ -30,6 +31,13 @@ const logger = createLogger('character-detection');
 export type { DetectionResult, SceneContext } from './character-detection/types';
 
 export const DETECTION_CONFIDENCE_THRESHOLD = 0.5;
+
+const ValidationSchema = z.object({
+    valid: z.boolean().optional(),
+    issues: z.array(z.string()).optional(),
+    confidence: z.number().min(0).max(1).optional(),
+    details: z.record(z.string()).optional(),
+}).passthrough();
 
 export type ReferenceImageCache = Map<string, { base64: string; mimeType: string } | null>;
 export type ReferenceFallbackCharacter = { name?: string | null };
@@ -554,9 +562,9 @@ export async function validateColorization(
     base64Image: string,  // F6 FIX: Accept base64 directly instead of URL (which fails for local paths)
     expectedProfiles: CharacterProfile[],
     sceneContext: SceneContext
-): Promise<{ valid: boolean; issues: string[]; confidence: number }> {
+): Promise<{ valid: boolean; issues: string[]; confidence: number; skipped?: boolean; reason?: string }> {
     if (expectedProfiles.length === 0) {
-        return { valid: true, issues: [], confidence: 1.0 };
+        return { valid: true, issues: [], confidence: 1.0, skipped: true, reason: 'no-profiles' };
     }
 
     try {
@@ -600,17 +608,30 @@ Rules:
             )
         );
 
-        const text = result.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
-        const data = JSON.parse(text);
+        const rawText = result.text || '';
+        const jsonStr = extractJsonObject(rawText);
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(jsonStr);
+        } catch (parseError) {
+            logger.warn('[VALIDATION_PARSE_ERROR] Invalid JSON payload', parseError);
+            return { valid: false, issues: [], confidence: 0, skipped: true, reason: 'parse-error' };
+        }
 
+        const parsedResult = ValidationSchema.safeParse(parsed);
+        if (!parsedResult.success) {
+            logger.warn('[VALIDATION_PARSE_ERROR] Schema validation failed', parsedResult.error.issues);
+            return { valid: false, issues: [], confidence: 0, skipped: true, reason: 'schema-error' };
+        }
+
+        const data = parsedResult.data;
         return {
             valid: data.valid ?? true,
-            issues: data.issues || [],
-            confidence: data.confidence || 0.8,
+            issues: data.issues ?? [],
+            confidence: data.confidence ?? 0.8,
         };
     } catch (error) {
         logger.error('[VALIDATION_ERROR]', error);
-        // On error, assume valid to not block pipeline
-        return { valid: true, issues: ['Validation skipped due to error'], confidence: 0.5 };
+        return { valid: false, issues: [], confidence: 0, skipped: true, reason: 'request-error' };
     }
 }
