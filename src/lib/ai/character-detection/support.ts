@@ -1,6 +1,7 @@
 import type { CharacterProfile } from '@prisma/client';
 import type { DetectionResult, SceneContext } from './types';
 import { getSemanticColorName } from './colors';
+import { deriveColorMetaFromValues } from '@/lib/characters/character-profile';
 
 export const DETECTION_MODEL = 'gemini-3-flash-preview';
 
@@ -150,11 +151,24 @@ export function extractJsonObject(rawText: string): string {
 
 export function buildCharacterDescriptions(allProfiles: CharacterProfile[]): string {
     return allProfiles.map(p => {
+        const meta = deriveColorMetaFromValues({
+            hairColor: p.hairColor,
+            eyeColor: p.eyeColor,
+            skinTone: p.skinTone,
+            outfits: p.outfits,
+            colorMeta: p.colorMeta,
+        });
         const outfit = (p.outfits as Array<{ primary?: string }> | null)?.[0] || {};
         const name = sanitizeInput(p.name);
-        const hair = sanitizeInput(getSemanticColorName(sanitizeInput(p.hairColor)));
-        const eyes = sanitizeInput(getSemanticColorName(sanitizeInput(p.eyeColor)));
-        const clothes = sanitizeInput(getSemanticColorName(sanitizeInput(outfit.primary || 'default')));
+        const hair = meta.hairColor.explicit
+            ? sanitizeInput(getSemanticColorName(sanitizeInput(p.hairColor)))
+            : '';
+        const eyes = meta.eyeColor.explicit
+            ? sanitizeInput(getSemanticColorName(sanitizeInput(p.eyeColor)))
+            : '';
+        const clothes = meta.outfits.explicit
+            ? sanitizeInput(getSemanticColorName(sanitizeInput(outfit.primary || 'default')))
+            : '';
         const features = sanitizeInput(p.features || '');
         const description = sanitizeInput(p.description || '');
         const details = [

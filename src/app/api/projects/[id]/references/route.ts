@@ -125,12 +125,14 @@ Return ONLY valid JSON (no markdown):
 
 Be precise with hex color codes by analyzing the actual pixel colors.`;
 
+                    const safetyRule = '\nIf a color is not visible or ambiguous, set it to null.';
+
                     const result = await withVisionSlot(() =>
                         withRetry(
                             () => getVisionGenAI().models.generateContent({
                                 model: 'gemini-3-flash-preview',
                                 contents: [
-                                    { text: prompt },
+                                    { text: `${prompt}${safetyRule}` },
                                     { inlineData: { data: base64, mimeType } },
                                 ],
                             }),

@@ -3,7 +3,12 @@
 import React from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { CharacterSource } from '@/lib/characters/character-profile';
+import {
+    deriveColorMetaFromValues,
+    DEFAULT_COLOR,
+    type CharacterSource,
+    type ColorMeta,
+} from '@/lib/characters/character-profile';
 
 interface Outfit {
     name: string;
@@ -22,6 +27,7 @@ export interface CharacterProfileData {
     features?: string;
     referenceImageUrl?: string;
     sources?: CharacterSource[];
+    colorMeta?: ColorMeta | null;
 }
 
 interface CharacterCardProps {
@@ -31,14 +37,22 @@ interface CharacterCardProps {
     compact?: boolean;
 }
 
-function ColorDot({ color, label }: { color: string; label: string }) {
-    const isValidColor = color && color !== '#808080';
+function ColorDot({
+    color,
+    label,
+    explicit,
+}: {
+    color: string;
+    label: string;
+    explicit: boolean;
+}) {
+    const displayColor = explicit ? color : DEFAULT_COLOR;
     return (
-        <div className="flex items-center gap-1.5" title={`${label}: ${color}`}>
+        <div className="flex items-center gap-1.5" title={`${label}: ${explicit ? color : 'unknown'}`}>
             <div
-                className={`w-4 h-4 rounded-full border-2 shadow-sm ${isValidColor ? 'border-white/30' : 'border-dashed border-white/20'
+                className={`w-4 h-4 rounded-full border-2 shadow-sm ${explicit ? 'border-white/30' : 'border-dashed border-white/20'
                     }`}
-                style={{ backgroundColor: color || '#808080' }}
+                style={{ backgroundColor: displayColor || DEFAULT_COLOR }}
             />
             <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
                 {label}
@@ -92,6 +106,13 @@ function SourcesLine({ sources, label }: { sources?: CharacterSource[]; label: s
 export function CharacterCard({ character, onEdit, onDelete, compact = false }: CharacterCardProps) {
     const t = useTranslations('characters.card');
     const defaultOutfit = character.outfits?.[0];
+    const meta = deriveColorMetaFromValues({
+        hairColor: character.hairColor,
+        eyeColor: character.eyeColor,
+        skinTone: character.skinTone,
+        outfits: character.outfits,
+        colorMeta: character.colorMeta,
+    });
     const sourcesLabel = t('sources');
 
     // Compact view - horizontal row with color dots
@@ -121,24 +142,24 @@ export function CharacterCard({ character, onEdit, onDelete, compact = false }: 
                     <div className="flex items-center gap-2 mt-1">
                         <div
                             className="w-3 h-3 rounded-full border border-white/20"
-                            style={{ backgroundColor: character.hairColor }}
-                            title={`${t('hair')}: ${character.hairColor}`}
+                            style={{ backgroundColor: meta.hairColor.explicit ? character.hairColor : DEFAULT_COLOR }}
+                            title={`${t('hair')}: ${meta.hairColor.explicit ? character.hairColor : 'unknown'}`}
                         />
                         <div
                             className="w-3 h-3 rounded-full border border-white/20"
-                            style={{ backgroundColor: character.eyeColor }}
-                            title={`${t('eyes')}: ${character.eyeColor}`}
+                            style={{ backgroundColor: meta.eyeColor.explicit ? character.eyeColor : DEFAULT_COLOR }}
+                            title={`${t('eyes')}: ${meta.eyeColor.explicit ? character.eyeColor : 'unknown'}`}
                         />
                         <div
                             className="w-3 h-3 rounded-full border border-white/20"
-                            style={{ backgroundColor: character.skinTone }}
-                            title={`${t('skin')}: ${character.skinTone}`}
+                            style={{ backgroundColor: meta.skinTone.explicit ? character.skinTone : DEFAULT_COLOR }}
+                            title={`${t('skin')}: ${meta.skinTone.explicit ? character.skinTone : 'unknown'}`}
                         />
                         {defaultOutfit && (
                             <div
                                 className="w-3 h-3 rounded-full border border-white/20"
-                                style={{ backgroundColor: defaultOutfit.primary }}
-                                title={`${t('outfit')}: ${defaultOutfit.primary}`}
+                                style={{ backgroundColor: meta.outfits.explicit ? defaultOutfit.primary : DEFAULT_COLOR }}
+                                title={`${t('outfit')}: ${meta.outfits.explicit ? defaultOutfit.primary : 'unknown'}`}
                             />
                         )}
                     </div>
@@ -218,11 +239,11 @@ export function CharacterCard({ character, onEdit, onDelete, compact = false }: 
 
             {/* Color Grid - 2x2 layout */}
             <div className="grid grid-cols-2 gap-2">
-                <ColorDot color={character.hairColor} label={t('hair')} />
-                <ColorDot color={character.eyeColor} label={t('eyes')} />
-                <ColorDot color={character.skinTone} label={t('skin')} />
+                <ColorDot color={character.hairColor} label={t('hair')} explicit={meta.hairColor.explicit} />
+                <ColorDot color={character.eyeColor} label={t('eyes')} explicit={meta.eyeColor.explicit} />
+                <ColorDot color={character.skinTone} label={t('skin')} explicit={meta.skinTone.explicit} />
                 {defaultOutfit && (
-                    <ColorDot color={defaultOutfit.primary} label={t('outfit')} />
+                    <ColorDot color={defaultOutfit.primary} label={t('outfit')} explicit={meta.outfits.explicit} />
                 )}
             </div>
 

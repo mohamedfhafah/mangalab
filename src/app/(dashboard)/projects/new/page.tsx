@@ -272,6 +272,7 @@ export default function NewProjectPage() {
                                 features: char.features,
                                 referenceImageUrl: char.referenceImageUrl,
                                 sources: char.sources,
+                                colorMeta: char.colorMeta,
                             }),
                         });
 

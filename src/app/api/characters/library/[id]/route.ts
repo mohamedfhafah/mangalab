@@ -77,6 +77,7 @@ export async function PATCH(
                 features: existing.features ?? undefined,
                 referenceImageUrl: existing.referenceImageUrl ?? undefined,
                 sources: existing.sources as unknown as Array<{ source: string; url?: string | null; note?: string | null }>,
+                colorMeta: existing.colorMeta as unknown,
             },
             {
                 ...validation.data,
@@ -99,6 +100,7 @@ export async function PATCH(
                 features: normalized.features,
                 referenceImageUrl: normalized.referenceImageUrl,
                 sources: normalized.sources,
+                colorMeta: normalized.colorMeta,
             },
         });
 

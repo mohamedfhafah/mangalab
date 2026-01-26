@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
                 features: merged.features,
                 referenceImageUrl: merged.referenceImageUrl,
                 sources: merged.sources ?? undefined,
+                colorMeta: merged.colorMeta ?? undefined,
             },
         });
 

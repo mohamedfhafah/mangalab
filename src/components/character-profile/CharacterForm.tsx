@@ -4,6 +4,12 @@ import React, { useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import {
+    DEFAULT_COLOR,
+    DEFAULT_SKIN_TONE,
+    deriveColorMetaFromValues,
+    type ColorMeta,
+} from '@/lib/characters/character-profile';
 
 interface Outfit {
     name: string;
@@ -19,6 +25,7 @@ export interface CharacterFormData {
     skinTone: string;
     outfits: Outfit[];
     features?: string;
+    colorMeta: ColorMeta;
 }
 
 interface CharacterFormProps {
@@ -29,42 +36,99 @@ interface CharacterFormProps {
     title?: string;
 }
 
-function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function ColorInput({
+    label,
+    value,
+    onChange,
+    explicit,
+    onExplicitChange,
+    knownLabel,
+    unknownHint,
+}: {
+    label: string;
+    value: string;
+    onChange: (v: string) => void;
+    explicit: boolean;
+    onExplicitChange: (v: boolean) => void;
+    knownLabel: string;
+    unknownHint: string;
+}) {
     return (
         <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">{label}</label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-3">
+                <label className="text-sm font-medium text-foreground">{label}</label>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                        type="checkbox"
+                        checked={explicit}
+                        onChange={(e) => onExplicitChange(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-border bg-input text-primary focus:ring-primary"
+                    />
+                    <span>{knownLabel}</span>
+                </label>
+            </div>
+            <div className={`flex items-center gap-2 ${explicit ? '' : 'opacity-50'}`}>
                 <input
                     type="color"
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
-                    className="w-10 h-10 rounded-lg border border-border cursor-pointer bg-transparent"
+                    disabled={!explicit}
+                    className="w-10 h-10 rounded-lg border border-border cursor-pointer bg-transparent disabled:cursor-not-allowed"
                 />
                 <input
                     type="text"
                     value={value.toUpperCase()}
                     onChange={(e) => onChange(e.target.value)}
-                    className="flex-1 px-3 py-2 bg-input border border-border rounded-lg text-sm font-mono uppercase"
+                    disabled={!explicit}
+                    className="flex-1 px-3 py-2 bg-input border border-border rounded-lg text-sm font-mono uppercase disabled:cursor-not-allowed"
                     placeholder="#000000"
                     maxLength={7}
                 />
             </div>
+            {!explicit && (
+                <p className="text-[11px] text-muted-foreground">{unknownHint}</p>
+            )}
         </div>
     );
 }
 
 export function CharacterForm({ initialData, onSubmit, onCancel, isLoading, title }: CharacterFormProps) {
     const t = useTranslations('characters.form');
+    const knownLabel = t('setColor');
+    const unknownHint = t('unknownHint');
 
     const [formData, setFormData] = useState<CharacterFormData>({
-        name: '',
-        description: '',
-        hairColor: '#000000',
-        eyeColor: '#000000',
-        skinTone: '#FDE68A',
-        outfits: [{ name: 'Default', primary: '#808080' }],
-        features: '',
-        ...initialData,
+        ...(() => {
+            const defaultOutfits = [{ name: 'Default', primary: DEFAULT_COLOR }];
+            const base = {
+                name: '',
+                description: '',
+                hairColor: DEFAULT_COLOR,
+                eyeColor: DEFAULT_COLOR,
+                skinTone: DEFAULT_SKIN_TONE,
+                outfits: defaultOutfits,
+                features: '',
+                colorMeta: deriveColorMetaFromValues({
+                    hairColor: DEFAULT_COLOR,
+                    eyeColor: DEFAULT_COLOR,
+                    skinTone: DEFAULT_SKIN_TONE,
+                    outfits: defaultOutfits,
+                }),
+            };
+            const merged = { ...base, ...initialData };
+            const outfits = merged.outfits?.length ? merged.outfits : defaultOutfits;
+            return {
+                ...merged,
+                outfits,
+                colorMeta: deriveColorMetaFromValues({
+                    hairColor: merged.hairColor ?? DEFAULT_COLOR,
+                    eyeColor: merged.eyeColor ?? DEFAULT_COLOR,
+                    skinTone: merged.skinTone ?? DEFAULT_SKIN_TONE,
+                    outfits,
+                    colorMeta: merged.colorMeta,
+                }),
+            };
+        })(),
     });
 
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -77,13 +141,13 @@ export function CharacterForm({ initialData, onSubmit, onCancel, isLoading, titl
         }
 
         const hexRegex = /^#[0-9A-Fa-f]{6}$/;
-        if (!hexRegex.test(formData.hairColor)) {
+        if (formData.colorMeta.hairColor.explicit && !hexRegex.test(formData.hairColor)) {
             newErrors.hairColor = t('errors.invalidHex');
         }
-        if (!hexRegex.test(formData.eyeColor)) {
+        if (formData.colorMeta.eyeColor.explicit && !hexRegex.test(formData.eyeColor)) {
             newErrors.eyeColor = t('errors.invalidHex');
         }
-        if (!hexRegex.test(formData.skinTone)) {
+        if (formData.colorMeta.skinTone.explicit && !hexRegex.test(formData.skinTone)) {
             newErrors.skinTone = t('errors.invalidHex');
         }
 
@@ -151,21 +215,49 @@ export function CharacterForm({ initialData, onSubmit, onCancel, isLoading, titl
                             label={t('hairColor')}
                             value={formData.hairColor}
                             onChange={(v) => setFormData({ ...formData, hairColor: v })}
+                            explicit={formData.colorMeta.hairColor.explicit}
+                            onExplicitChange={(explicit) => setFormData({
+                                ...formData,
+                                colorMeta: { ...formData.colorMeta, hairColor: { explicit } },
+                            })}
+                            knownLabel={knownLabel}
+                            unknownHint={unknownHint}
                         />
                         <ColorInput
                             label={t('eyeColor')}
                             value={formData.eyeColor}
                             onChange={(v) => setFormData({ ...formData, eyeColor: v })}
+                            explicit={formData.colorMeta.eyeColor.explicit}
+                            onExplicitChange={(explicit) => setFormData({
+                                ...formData,
+                                colorMeta: { ...formData.colorMeta, eyeColor: { explicit } },
+                            })}
+                            knownLabel={knownLabel}
+                            unknownHint={unknownHint}
                         />
                         <ColorInput
                             label={t('skinTone')}
                             value={formData.skinTone}
                             onChange={(v) => setFormData({ ...formData, skinTone: v })}
+                            explicit={formData.colorMeta.skinTone.explicit}
+                            onExplicitChange={(explicit) => setFormData({
+                                ...formData,
+                                colorMeta: { ...formData.colorMeta, skinTone: { explicit } },
+                            })}
+                            knownLabel={knownLabel}
+                            unknownHint={unknownHint}
                         />
                         <ColorInput
                             label={t('outfitPrimary')}
                             value={formData.outfits[0]?.primary || '#808080'}
                             onChange={(v) => updateOutfit(0, 'primary', v)}
+                            explicit={formData.colorMeta.outfits.explicit}
+                            onExplicitChange={(explicit) => setFormData({
+                                ...formData,
+                                colorMeta: { ...formData.colorMeta, outfits: { explicit } },
+                            })}
+                            knownLabel={knownLabel}
+                            unknownHint={unknownHint}
                         />
                     </div>
 

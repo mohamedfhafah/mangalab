@@ -31,6 +31,17 @@ const SourceSchema = z.object({
     note: z.string().max(200).nullable().optional(),
 });
 
+const ColorFieldMetaSchema = z.object({
+    explicit: z.boolean(),
+});
+
+const ColorMetaSchema = z.object({
+    hairColor: ColorFieldMetaSchema.optional(),
+    eyeColor: ColorFieldMetaSchema.optional(),
+    skinTone: ColorFieldMetaSchema.optional(),
+    outfits: ColorFieldMetaSchema.optional(),
+});
+
 export const CharacterInputSchema = z.object({
     name: z.string().min(1).max(100),
     description: z.string().nullable().optional(),
@@ -41,9 +52,19 @@ export const CharacterInputSchema = z.object({
     features: z.union([z.string(), z.array(z.string())]).nullable().optional(),
     referenceImageUrl: z.string().url().nullable().optional(),
     sources: z.array(SourceSchema).optional(),
+    colorMeta: ColorMetaSchema.nullable().optional(),
 });
 
 export type CharacterSource = z.infer<typeof SourceSchema>;
+
+export type ColorFieldMeta = z.infer<typeof ColorFieldMetaSchema>;
+
+export type ColorMeta = {
+    hairColor: ColorFieldMeta;
+    eyeColor: ColorFieldMeta;
+    skinTone: ColorFieldMeta;
+    outfits: ColorFieldMeta;
+};
 
 export type NormalizedCharacterProfile = {
     name: string;
@@ -55,6 +76,7 @@ export type NormalizedCharacterProfile = {
     features?: string | null;
     referenceImageUrl?: string | null;
     sources?: CharacterSource[];
+    colorMeta: ColorMeta;
 };
 
 export type RawCharacterInput = {
@@ -67,6 +89,7 @@ export type RawCharacterInput = {
     features?: string | string[] | null;
     referenceImageUrl?: string | null;
     sources?: CharacterSource[];
+    colorMeta?: Partial<ColorMeta> | null;
 };
 
 function normalizeString(value: unknown, maxLength: number): string | undefined {
@@ -101,6 +124,28 @@ function normalizeSources(raw: unknown): CharacterSource[] | undefined {
     return normalized.length ? normalized : undefined;
 }
 
+function normalizeColorMeta(raw: unknown): Partial<ColorMeta> | undefined {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const parsed = ColorMetaSchema.safeParse(raw);
+    if (!parsed.success) return undefined;
+    return parsed.data;
+}
+
+function hasValue(raw: unknown): boolean {
+    if (raw === null || raw === undefined) return false;
+    if (typeof raw === 'string') return raw.trim().length > 0;
+    if (Array.isArray(raw)) return raw.length > 0;
+    return true;
+}
+
+function resolveExplicitFromInput(
+    raw: unknown,
+    meta?: ColorFieldMeta
+): boolean {
+    if (meta && typeof meta.explicit === 'boolean') return meta.explicit;
+    return hasValue(raw);
+}
+
 function expandShortHex(hex: string): string {
     const normalized = hex.replace('#', '');
     if (normalized.length !== 3) return `#${normalized}`;
@@ -122,6 +167,25 @@ export function normalizeColorInput(input: unknown, fallback: string): string {
     }
 
     return fallback;
+}
+
+function isDefaultColor(value: string, fallback: string): boolean {
+    return value.toLowerCase() === fallback.toLowerCase();
+}
+
+function isDefaultOutfit(outfits: Array<{ name: string; primary: string; secondary?: string }>): boolean {
+    if (!outfits.length) return true;
+    if (outfits.length === 1) {
+        const outfit = outfits[0];
+        const defaultName = (outfit.name || '').toLowerCase() === 'default';
+        const defaultPrimary = isDefaultColor(outfit.primary, DEFAULT_COLOR);
+        const defaultSecondary = !outfit.secondary || isDefaultColor(outfit.secondary, DEFAULT_COLOR);
+        return defaultName && defaultPrimary && defaultSecondary;
+    }
+    return outfits.every(outfit =>
+        isDefaultColor(outfit.primary, DEFAULT_COLOR) &&
+        (!outfit.secondary || isDefaultColor(outfit.secondary, DEFAULT_COLOR))
+    );
 }
 
 export function normalizeOutfits(raw: unknown): Array<{ name: string; primary: string; secondary?: string }> {
@@ -160,6 +224,24 @@ export function normalizeOutfits(raw: unknown): Array<{ name: string; primary: s
     return fallback;
 }
 
+export function deriveColorMetaFromValues(input: {
+    hairColor: string;
+    eyeColor: string;
+    skinTone: string;
+    outfits?: unknown;
+    colorMeta?: unknown;
+}): ColorMeta {
+    const meta = normalizeColorMeta(input.colorMeta);
+    const normalizedOutfits = normalizeOutfits(input.outfits);
+
+    return {
+        hairColor: { explicit: meta?.hairColor?.explicit ?? !isDefaultColor(input.hairColor, DEFAULT_COLOR) },
+        eyeColor: { explicit: meta?.eyeColor?.explicit ?? !isDefaultColor(input.eyeColor, DEFAULT_COLOR) },
+        skinTone: { explicit: meta?.skinTone?.explicit ?? !isDefaultColor(input.skinTone, DEFAULT_SKIN_TONE) },
+        outfits: { explicit: meta?.outfits?.explicit ?? !isDefaultOutfit(normalizedOutfits) },
+    };
+}
+
 export function normalizeProfileInput(input: RawCharacterInput): NormalizedCharacterProfile | null {
     const name = normalizeString(input.name, 100);
     if (!name) return null;
@@ -169,6 +251,8 @@ export function normalizeProfileInput(input: RawCharacterInput): NormalizedChara
     const features = Array.isArray(featuresRaw)
         ? featuresRaw.filter(item => typeof item === 'string').join('. ')
         : normalizeString(featuresRaw, 200);
+    const meta = normalizeColorMeta(input.colorMeta);
+    const outfits = normalizeOutfits(input.outfits);
 
     return {
         name,
@@ -176,10 +260,16 @@ export function normalizeProfileInput(input: RawCharacterInput): NormalizedChara
         hairColor: normalizeColorInput(input.hairColor, DEFAULT_COLOR),
         eyeColor: normalizeColorInput(input.eyeColor, DEFAULT_COLOR),
         skinTone: normalizeColorInput(input.skinTone, DEFAULT_SKIN_TONE),
-        outfits: normalizeOutfits(input.outfits),
+        outfits,
         features: features || null,
         referenceImageUrl: input.referenceImageUrl || null,
         sources: normalizeSources(input.sources),
+        colorMeta: {
+            hairColor: { explicit: resolveExplicitFromInput(input.hairColor, meta?.hairColor) },
+            eyeColor: { explicit: resolveExplicitFromInput(input.eyeColor, meta?.eyeColor) },
+            skinTone: { explicit: resolveExplicitFromInput(input.skinTone, meta?.skinTone) },
+            outfits: { explicit: resolveExplicitFromInput(input.outfits, meta?.outfits) },
+        },
     };
 }
 
@@ -196,6 +286,15 @@ export function normalizeProfileUpdate(
     if (input.outfits === undefined) {
         merged.outfits = existing.outfits;
     }
+    const mergedMeta = normalizeColorMeta(input.colorMeta);
+    const baseMeta = existing.colorMeta || deriveColorMetaFromValues(existing);
+
+    merged.colorMeta = {
+        hairColor: { explicit: mergedMeta?.hairColor?.explicit ?? (input.hairColor !== undefined ? resolveExplicitFromInput(input.hairColor) : baseMeta.hairColor.explicit) },
+        eyeColor: { explicit: mergedMeta?.eyeColor?.explicit ?? (input.eyeColor !== undefined ? resolveExplicitFromInput(input.eyeColor) : baseMeta.eyeColor.explicit) },
+        skinTone: { explicit: mergedMeta?.skinTone?.explicit ?? (input.skinTone !== undefined ? resolveExplicitFromInput(input.skinTone) : baseMeta.skinTone.explicit) },
+        outfits: { explicit: mergedMeta?.outfits?.explicit ?? (input.outfits !== undefined ? resolveExplicitFromInput(input.outfits) : baseMeta.outfits.explicit) },
+    };
 
     const normalized = normalizeProfileInput(merged);
 

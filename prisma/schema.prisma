@@ -336,7 +336,7 @@ model CharacterProfile {
   // Reference image (cropped face for visual matching)
   referenceImageUrl String?
   sources           Json?
-
+  colorMeta         Json?
   // Timestamps
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -365,6 +365,7 @@ model CharacterLibraryEntry {
   features          String?
   referenceImageUrl String?
   sources           Json?
+  colorMeta         Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

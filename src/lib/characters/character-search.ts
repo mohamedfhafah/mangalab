@@ -144,9 +144,9 @@ function normalizeName(name: string): string {
     return name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function extractColorFromDescription(description: string | undefined, feature: 'hair' | 'eyes' | 'skin'): string {
+function extractColorFromDescription(description: string | undefined, feature: 'hair' | 'eyes' | 'skin'): string | null {
     if (!description) {
-        return feature === 'skin' ? DEFAULT_SKIN_TONE : DEFAULT_COLOR;
+        return null;
     }
 
     const colorPattern = COLOR_WORDS.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
@@ -181,7 +181,7 @@ function extractColorFromDescription(description: string | undefined, feature: '
         return normalizeColorInput(hexMatch[0], feature === 'skin' ? DEFAULT_SKIN_TONE : DEFAULT_COLOR);
     }
 
-    return feature === 'skin' ? DEFAULT_SKIN_TONE : DEFAULT_COLOR;
+    return null;
 }
 
 function isDefaultColor(value: string, fallback: string): boolean {
@@ -204,11 +204,12 @@ function isDefaultOutfit(outfits: NormalizedCharacterProfile['outfits']): boolea
 }
 
 function needsImageColors(profile: NormalizedCharacterProfile): boolean {
-    const hairDefault = isDefaultColor(profile.hairColor, DEFAULT_COLOR);
-    const eyeDefault = isDefaultColor(profile.eyeColor, DEFAULT_COLOR);
-    const skinDefault = isDefaultColor(profile.skinTone, DEFAULT_SKIN_TONE);
-    const outfitDefault = isDefaultOutfit(profile.outfits);
-    return hairDefault || eyeDefault || skinDefault || outfitDefault;
+    const meta = profile.colorMeta;
+    const hairKnown = meta?.hairColor?.explicit ?? !isDefaultColor(profile.hairColor, DEFAULT_COLOR);
+    const eyeKnown = meta?.eyeColor?.explicit ?? !isDefaultColor(profile.eyeColor, DEFAULT_COLOR);
+    const skinKnown = meta?.skinTone?.explicit ?? !isDefaultColor(profile.skinTone, DEFAULT_SKIN_TONE);
+    const outfitKnown = meta?.outfits?.explicit ?? !isDefaultOutfit(profile.outfits);
+    return !hairKnown || !eyeKnown || !skinKnown || !outfitKnown;
 }
 
 async function analyzeCharacterImage(imageUrl: string): Promise<ImageColorAnalysis | null> {
@@ -282,24 +283,28 @@ async function enhanceProfileWithImageColors(
         return profile;
     }
 
-    const updated = { ...profile };
+    const updated = { ...profile, colorMeta: { ...profile.colorMeta } };
     let usedImageColors = false;
     if (analysis.hairColor) {
         updated.hairColor = normalizeColorInput(analysis.hairColor, updated.hairColor);
+        updated.colorMeta.hairColor = { explicit: true };
         usedImageColors = true;
     }
     if (analysis.eyeColor) {
         updated.eyeColor = normalizeColorInput(analysis.eyeColor, updated.eyeColor);
+        updated.colorMeta.eyeColor = { explicit: true };
         usedImageColors = true;
     }
     if (analysis.skinTone) {
         updated.skinTone = normalizeColorInput(analysis.skinTone, updated.skinTone);
+        updated.colorMeta.skinTone = { explicit: true };
         usedImageColors = true;
     }
     if (analysis.outfits && analysis.outfits.length > 0) {
         const normalizedOutfits = normalizeOutfits(analysis.outfits);
         if (!isDefaultOutfit(normalizedOutfits)) {
             updated.outfits = normalizedOutfits;
+            updated.colorMeta.outfits = { explicit: true };
             usedImageColors = true;
         }
     }
@@ -325,7 +330,7 @@ function buildProfileFromSource(
         hairColor: extractColorFromDescription(description, 'hair'),
         eyeColor: extractColorFromDescription(description, 'eyes'),
         skinTone: extractColorFromDescription(description, 'skin'),
-        outfits: normalizeOutfits([]),
+        outfits: [],
         features: character.role || undefined,
         referenceImageUrl: character.imageUrl,
         sources,
