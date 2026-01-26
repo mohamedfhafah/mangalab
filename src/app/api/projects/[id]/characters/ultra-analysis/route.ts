@@ -10,6 +10,7 @@ import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterPr
 import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 import { requireProject, requireSession } from '@/lib/api/guards';
 import { ULTRA_ANALYSIS_CREDITS } from '@/lib/billing/pricing';
+import { searchCharactersOnline, type SearchMediaType } from '@/lib/characters/character-search';
 
 const logger = createLogger('character-ultra-analysis');
 
@@ -87,7 +88,13 @@ export async function POST(
             project = projectResult.project as ProjectWithReferences;
         }
 
-        const { mangaName, textDescription } = await req.json();
+        const payload = await req.json();
+        const mangaName = typeof payload.mangaName === 'string' ? payload.mangaName.trim() : '';
+        const textDescription = typeof payload.textDescription === 'string' ? payload.textDescription.trim() : '';
+        const mediaType: SearchMediaType = payload.mediaType === 'anime' || payload.mediaType === 'manga'
+            ? payload.mediaType
+            : 'auto';
+        const useImageColors = payload.useImageColors !== false;
 
         const allCharacters: Record<string, unknown>[] = [];
         const sourcesUsed: string[] = [];
@@ -96,28 +103,19 @@ export async function POST(
         // Step 1: Search by manga name
         if (mangaName) {
             sourcesUsed.push('search');
-            const searchPrompt = `For the manga/anime "${mangaName}", provide color profiles for main characters.
-Return JSON: { "characters": [{ "name", "hairColor", "eyeColor", "skinTone", "outfits", "features" }] }
-Use null for any color that is unknown or unspecified.`;
 
             try {
-                const result = await withRetry(
-                    () => getTextGenAI().models.generateContent({
-                        model: 'gemini-3-flash-preview',
-                        contents: searchPrompt,
-                    }),
-                    'Ultra analysis search',
-                    logger
-                );
-                const text = result.text?.replace(/```json?\n?|\n?```/g, '').trim() || '{}';
-                const jsonStr = extractJsonObject(text);
-                const parsed = CharacterEnvelopeSchema.safeParse(JSON.parse(jsonStr));
-                if (parsed.success) {
-                    artStyleHint = artStyleHint || parsed.data.artStyle;
-                    const normalized = (parsed.data.characters || [])
-                        .map(profile => normalizeProfileInput(profile))
-                        .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
-                    allCharacters.push(...normalized);
+                const result = await searchCharactersOnline(mangaName, 10, {
+                    mediaType,
+                    useImageColors,
+                });
+
+                if (result.artStyle) {
+                    artStyleHint = artStyleHint || result.artStyle;
+                }
+
+                if (result.characters?.length) {
+                    allCharacters.push(...result.characters);
                 }
             } catch (e) {
                 logger.error('[ULTRA_SEARCH_ERROR]', e);
@@ -268,6 +266,20 @@ Use null for any color that remains unknown.`;
         };
 
         const sourceCitations = [...sourcesUsed, 'merge'].map(source => ({ source }));
+        const mergeSources = (
+            existing: NormalizedCharacterProfile['sources'] | undefined,
+            extra: NormalizedCharacterProfile['sources']
+        ) => {
+            const merged = [...(existing || []), ...extra];
+            if (!merged.length) return undefined;
+            const seen = new Set<string>();
+            return merged.filter(entry => {
+                const key = `${entry.source.toLowerCase()}|${entry.url || ''}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        };
 
         if (!user.isUnlimited) {
             const deduction = await prisma.user.updateMany({
@@ -297,7 +309,7 @@ Use null for any color that remains unknown.`;
                 artStyle: merged.artStyle,
                 profiles: merged.characters.map(entry => ({
                     ...entry.normalized,
-                    sources: sourceCitations,
+                    sources: mergeSources(entry.normalized.sources, sourceCitations),
                 })),
                 confidence: merged.characters[0]?.confidence || 0.9,
                 sources: [...sourcesUsed, 'merge'],
@@ -309,6 +321,7 @@ Use null for any color that remains unknown.`;
         for (const entry of merged.characters) {
             try {
                 const char = entry.normalized;
+                const mergedSources = mergeSources(char.sources, sourceCitations);
                 const existing = await prisma.characterProfile.findUnique({
                     where: { projectId_name: { projectId, name: char.name } },
                 });
@@ -325,7 +338,7 @@ Use null for any color that remains unknown.`;
                             skinTone: char.skinTone,
                             outfits: char.outfits,
                             features: char.features || existing.features,
-                            sources: sourceCitations,
+                            sources: mergedSources,
                         },
                     });
                     created.push(updated);
@@ -342,7 +355,7 @@ Use null for any color that remains unknown.`;
                             skinTone: char.skinTone,
                             outfits: char.outfits,
                             features: char.features,
-                            sources: sourceCitations,
+                            sources: mergedSources,
                         },
                     });
                     created.push(profile);

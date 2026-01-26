@@ -17,12 +17,14 @@ type AnalysisStep = 'input' | 'analyzing' | 'results' | 'error';
 
 export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAnalysisModalProps) {
     const t = useTranslations('characters.ultraModal');
+    const tSearch = useTranslations('characters.search');
     const tUpload = useTranslations('projects.new.upload');
     const creditCost = ULTRA_ANALYSIS_CREDITS;
     const costLabel = t('costLabel', { count: creditCost });
     const [step, setStep] = useState<AnalysisStep>('input');
     const [mangaName, setMangaName] = useState('');
     const [textDescription, setTextDescription] = useState('');
+    const [mediaType, setMediaType] = useState<'auto' | 'anime' | 'manga'>('auto');
     const [profiles, setProfiles] = useState<CharacterProfileData[]>([]);
     const [artStyle, setArtStyle] = useState('');
     const [confidence, setConfidence] = useState(0);
@@ -62,6 +64,7 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                 body: JSON.stringify({
                     mangaName: mangaName.trim() || undefined,
                     textDescription: textDescription.trim() || undefined,
+                    mediaType,
                 }),
             });
 
@@ -137,6 +140,21 @@ export function UltraAnalysisModal({ projectId, onComplete, onCancel }: UltraAna
                                         onChange={(e) => setMangaName(e.target.value)}
                                         placeholder={t('mangaPlaceholder')}
                                     />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-muted-foreground">
+                                        {tSearch('mediaType.label')}
+                                    </label>
+                                    <select
+                                        value={mediaType}
+                                        onChange={(e) => setMediaType(e.target.value as 'auto' | 'anime' | 'manga')}
+                                        className="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    >
+                                        <option value="auto">{tSearch('mediaType.auto')}</option>
+                                        <option value="anime">{tSearch('mediaType.anime')}</option>
+                                        <option value="manga">{tSearch('mediaType.manga')}</option>
+                                    </select>
                                 </div>
 
                                 <div className="space-y-2">

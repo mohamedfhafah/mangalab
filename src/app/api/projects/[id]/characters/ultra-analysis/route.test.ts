@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import { POST } from './route';
 import { requireSession } from '@/lib/api/guards';
 import { prisma } from '@/lib/db/prisma';
+import { searchCharactersOnline } from '@/lib/characters/character-search';
 
 vi.mock('@/lib/security/rate-limit', () => ({
     withRateLimit: vi.fn().mockResolvedValue(null),
@@ -21,6 +22,15 @@ vi.mock('@/lib/db/prisma', () => ({
             updateMany: vi.fn(),
         },
     },
+}));
+
+vi.mock('@/lib/characters/character-search', () => ({
+    searchCharactersOnline: vi.fn().mockResolvedValue({
+        seriesName: 'Test',
+        artStyle: undefined,
+        characters: [],
+        sources: [],
+    }),
 }));
 
 const mockGenerateContent = vi.fn().mockResolvedValue({
@@ -49,6 +59,7 @@ vi.mock('@/lib/ai/gemini', () => ({
 
 const requireSessionMock = vi.mocked(requireSession);
 const prismaMock = vi.mocked(prisma, { deep: true });
+const searchCharactersOnlineMock = vi.mocked(searchCharactersOnline);
 
 describe('ultra-analysis route', () => {
     beforeEach(() => {
@@ -69,5 +80,9 @@ describe('ultra-analysis route', () => {
         const response = await POST(request, { params: Promise.resolve({ id: 'temp' }) });
         expect(response.status).toBe(200);
         expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(1);
+        expect(searchCharactersOnlineMock).toHaveBeenCalledWith('Test', 10, {
+            mediaType: 'auto',
+            useImageColors: true,
+        });
     });
 });
