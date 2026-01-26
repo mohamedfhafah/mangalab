@@ -1343,6 +1343,8 @@
             "failed": "Analysis Failed",
             "tryAgain": "Try Again",
             "errorInput": "Please provide a manga/anime name or description",
+            "saveErrorsTitle": "{count, plural, =1 {# character failed to save} other {# characters failed to save}}",
+            "saveErrorsHint": "You can still use the results, but these profiles need manual saving.",
             "steps": [
                 "Searching anime database...",
                 "Analyzing character colors...",

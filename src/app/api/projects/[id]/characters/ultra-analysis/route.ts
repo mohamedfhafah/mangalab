@@ -6,7 +6,12 @@ import { createLogger } from '@/lib/utils/logger';
 import { getTextGenAI, getVisionGenAI } from '@/lib/ai/gemini';
 import { withRateLimit } from '@/lib/security/rate-limit';
 import { getFileAsBase64 } from '@/lib/storage';
-import { CharacterInputSchema, normalizeProfileInput, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
+import {
+    CharacterInputSchema,
+    deriveColorMetaFromValues,
+    normalizeProfileInput,
+    type NormalizedCharacterProfile,
+} from '@/lib/characters/character-profile';
 import { detectMimeType, extractJsonObject, withRetry, withVisionSlot } from '@/lib/ai/character-detection/support';
 import { requireProject, requireSession } from '@/lib/api/guards';
 import { ULTRA_ANALYSIS_CREDITS } from '@/lib/billing/pricing';
@@ -121,6 +126,30 @@ const buildMergeCandidate = (profile: NormalizedCharacterProfile): Record<string
     referenceImageUrl: profile.referenceImageUrl || undefined,
     sources: profile.sources,
 });
+
+const mergeAliasList = (
+    existing: string[] | null | undefined,
+    incoming: string[] | null | undefined,
+    canonicalName: string
+): string[] | undefined => {
+    const list = new Map<string, string>();
+    const canonicalKey = canonicalName.toLowerCase();
+
+    const add = (alias?: string | null) => {
+        if (!alias) return;
+        const trimmed = alias.trim();
+        if (!trimmed) return;
+        const key = trimmed.toLowerCase();
+        if (key === canonicalKey || list.has(key)) return;
+        if (list.size >= 10) return;
+        list.set(key, trimmed);
+    };
+
+    (existing || []).forEach(add);
+    (incoming || []).forEach(add);
+
+    return list.size ? Array.from(list.values()) : undefined;
+};
 
 /**
  * POST /api/projects/[id]/characters/ultra-analysis
@@ -432,6 +461,8 @@ Use null for any color that remains unknown.`;
             logger.info('[ULTRA_ANALYSIS] Unlimited user temp analysis', { userId });
         }
 
+        const saveErrors: Array<{ name: string; error: string }> = [];
+
         // For temp project, return profiles without saving
         if (isTemp) {
             return NextResponse.json({
@@ -444,6 +475,7 @@ Use null for any color that remains unknown.`;
                 })),
                 confidence,
                 sources: sourcesForResponse,
+                saveErrors,
             });
         }
 
@@ -455,32 +487,54 @@ Use null for any color that remains unknown.`;
                 profiles: [],
                 confidence,
                 sources: sourcesForResponse,
+                saveErrors,
             });
         }
 
         // Step 6: Save profiles (only for real projects)
         const created = [];
         for (const entry of merged.characters) {
+            const char = entry.normalized;
             try {
-                const char = entry.normalized;
-                const mergedSources = mergeSources(char.sources, sourceCitations);
                 const existing = await prisma.characterProfile.findUnique({
                     where: { projectId_name: { projectId, name: char.name } },
                 });
 
                 if (existing) {
-                    const aliasUpdate = char.aliases.length ? { aliases: char.aliases } : {};
+                    const incomingSources = mergeSources(char.sources, sourceCitations) || [];
+                    const existingSources = Array.isArray(existing.sources)
+                        ? (existing.sources as NormalizedCharacterProfile['sources'])
+                        : undefined;
+                    const mergedSources = mergeSources(existingSources, incomingSources);
+                    const existingMeta = deriveColorMetaFromValues({
+                        hairColor: existing.hairColor,
+                        eyeColor: existing.eyeColor,
+                        skinTone: existing.skinTone,
+                        outfits: existing.outfits,
+                        colorMeta: existing.colorMeta,
+                    });
+                    const mergedAliases = mergeAliasList(existing.aliases, char.aliases, char.name);
+                    const mergedColorMeta = {
+                        hairColor: { explicit: existingMeta.hairColor.explicit || char.colorMeta.hairColor.explicit },
+                        eyeColor: { explicit: existingMeta.eyeColor.explicit || char.colorMeta.eyeColor.explicit },
+                        skinTone: { explicit: existingMeta.skinTone.explicit || char.colorMeta.skinTone.explicit },
+                        outfits: { explicit: existingMeta.outfits.explicit || char.colorMeta.outfits.explicit },
+                    };
+
                     // Update existing
                     const updated = await prisma.characterProfile.update({
                         where: { id: existing.id },
                         data: {
-                            ...aliasUpdate,
-                            hairColor: char.hairColor,
-                            eyeColor: char.eyeColor,
-                            skinTone: char.skinTone,
-                            outfits: char.outfits,
+                            aliases: mergedAliases ?? existing.aliases,
+                            description: char.description ?? existing.description,
+                            referenceImageUrl: char.referenceImageUrl ?? existing.referenceImageUrl,
+                            hairColor: char.colorMeta.hairColor.explicit ? char.hairColor : existing.hairColor,
+                            eyeColor: char.colorMeta.eyeColor.explicit ? char.eyeColor : existing.eyeColor,
+                            skinTone: char.colorMeta.skinTone.explicit ? char.skinTone : existing.skinTone,
+                            outfits: char.colorMeta.outfits.explicit ? char.outfits : existing.outfits,
                             features: char.features || existing.features,
                             sources: mergedSources,
+                            colorMeta: mergedColorMeta,
                         },
                     });
                     created.push(updated);
@@ -497,12 +551,16 @@ Use null for any color that remains unknown.`;
                             skinTone: char.skinTone,
                             outfits: char.outfits,
                             features: char.features,
-                            sources: mergedSources,
+                            referenceImageUrl: char.referenceImageUrl,
+                            sources: mergeSources(char.sources, sourceCitations),
+                            colorMeta: char.colorMeta,
                         },
                     });
                     created.push(profile);
                 }
             } catch (e) {
+                const message = e instanceof Error ? e.message : 'Failed to save profile';
+                saveErrors.push({ name: char.name, error: message });
                 logger.error('[ULTRA_SAVE_ERROR]', e);
             }
         }
@@ -514,6 +572,7 @@ Use null for any color that remains unknown.`;
             profiles: created,
             confidence,
             sources: sourcesForResponse,
+            saveErrors,
         });
     } catch (error) {
         logger.error('[ULTRA_ANALYSIS_ERROR]', error);

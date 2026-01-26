@@ -1341,6 +1341,8 @@
             "failed": "Échec de l'Analyse",
             "tryAgain": "Réessayer",
             "errorInput": "Veuillez fournir un nom de manga/anime ou une description",
+            "saveErrorsTitle": "{count, plural, =1 {# personnage n'a pas pu être enregistré} other {# personnages n'ont pas pu être enregistrés}}",
+            "saveErrorsHint": "Vous pouvez quand même utiliser les résultats, mais ces profils doivent être enregistrés manuellement.",
             "steps": [
                 "Recherche dans la base de données anime...",
                 "Analyse des couleurs des personnages...",
