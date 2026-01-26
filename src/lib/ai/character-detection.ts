@@ -45,10 +45,43 @@ export type ReferenceFallbackSource = {
     imageUrl: string;
     extractedCharacters?: ReferenceFallbackCharacter[] | null;
     extractedData?: unknown | null;
+    createdAt?: Date | string | null;
+    isPrimary?: boolean | null;
+    confidence?: number | null;
 };
+export type ReferenceFallbackEntry = {
+    imageUrl: string;
+    createdAtMs: number;
+    isPrimary: boolean;
+    confidence: number;
+};
+export type ReferenceFallbackMap = Map<string, ReferenceFallbackEntry>;
 
 function normalizeCharacterName(name: string): string {
     return name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function toTimestamp(value?: Date | string | number | null): number {
+    if (!value) return 0;
+    if (value instanceof Date) return value.getTime();
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string') {
+        const parsed = Date.parse(value);
+        return Number.isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
+}
+
+function normalizeConfidence(value?: number | null): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+    return Math.min(Math.max(value, 0), 1);
+}
+
+function compareReferenceEntries(a: ReferenceFallbackEntry, b: ReferenceFallbackEntry): number {
+    if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+    if (a.confidence !== b.confidence) return b.confidence - a.confidence;
+    if (a.createdAtMs !== b.createdAtMs) return b.createdAtMs - a.createdAtMs;
+    return a.imageUrl.localeCompare(b.imageUrl);
 }
 
 const UNKNOWN_NAMES = new Set([
@@ -281,19 +314,29 @@ export function filterActiveProfiles(
     return active;
 }
 
-export function buildReferenceFallbackMap(references: ReferenceFallbackSource[]): Map<string, string> {
-    const map = new Map<string, string>();
+export function buildReferenceFallbackMap(references: ReferenceFallbackSource[]): ReferenceFallbackMap {
+    const map: ReferenceFallbackMap = new Map();
 
     for (const reference of references) {
         if (!reference?.imageUrl) continue;
         const characters = getReferenceCharacters(reference);
         if (!characters.length) continue;
 
+        const entry: ReferenceFallbackEntry = {
+            imageUrl: reference.imageUrl,
+            createdAtMs: toTimestamp(reference.createdAt),
+            isPrimary: Boolean(reference.isPrimary),
+            confidence: normalizeConfidence(reference.confidence),
+        };
+
         for (const character of characters) {
             if (!character?.name) continue;
             const key = normalizeCharacterName(character.name);
-            if (!key || map.has(key)) continue;
-            map.set(key, reference.imageUrl);
+            if (!key) continue;
+            const existing = map.get(key);
+            if (!existing || compareReferenceEntries(entry, existing) < 0) {
+                map.set(key, entry);
+            }
         }
     }
 
@@ -314,26 +357,36 @@ function getReferenceCharacters(reference: ReferenceFallbackSource): ReferenceFa
 
 export function applyReferenceFallbacks(
     profiles: CharacterProfile[],
-    fallbackMap?: Map<string, string>
+    fallbackMap?: ReferenceFallbackMap
 ): CharacterProfile[] {
     if (!fallbackMap || fallbackMap.size === 0) return profiles;
 
     let changed = false;
+    const orderedEntries = Array.from(fallbackMap.entries())
+        .map(([name, entry]) => ({ name, entry }))
+        .sort((a, b) => {
+            const cmp = compareReferenceEntries(a.entry, b.entry);
+            if (cmp !== 0) return cmp;
+            return a.name.localeCompare(b.name);
+        });
     const updated = profiles.map(profile => {
         if (profile.referenceImageUrl) return profile;
         const normalizedName = normalizeCharacterName(profile.name);
-        let fallback = fallbackMap.get(normalizedName);
-        if (!fallback) {
-            for (const [name, url] of fallbackMap.entries()) {
-                if (nameMatches(profile.name, name, profile.aliases)) {
-                    fallback = url;
-                    break;
+        let fallbackEntry = fallbackMap.get(normalizedName);
+        if (!fallbackEntry) {
+            let bestScore = 0;
+            for (const candidate of orderedEntries) {
+                const score = getBestNameMatchScore(profile.name, candidate.name, profile.aliases);
+                if (score <= 0) continue;
+                if (score > bestScore) {
+                    bestScore = score;
+                    fallbackEntry = candidate.entry;
                 }
             }
         }
-        if (!fallback) return profile;
+        if (!fallbackEntry) return profile;
         changed = true;
-        return { ...profile, referenceImageUrl: fallback };
+        return { ...profile, referenceImageUrl: fallbackEntry.imageUrl };
     });
 
     return changed ? updated : profiles;

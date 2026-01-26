@@ -27,6 +27,7 @@ import {
     applyReferenceFallbacks,
     type ReferenceImageData,
     type ReferenceImageCache,
+    type ReferenceFallbackMap,
     type SceneContext,
     type DetectionResult,
 } from '@/lib/ai/character-detection';
@@ -206,7 +207,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
         const effectiveAiModel = project.aiModel === 'PRO' || project.resolution !== 'HD' ? 'PRO' : 'FLASH';
         const profilesSignature = buildProfilesSignature(allProfiles);
         const referenceCache: ReferenceImageCache = new Map();
-        let referenceFallbackMap = new Map<string, string>();
+        let referenceFallbackMap: ReferenceFallbackMap = new Map();
         try {
             const referenceSources = await prisma.projectReference.findMany({
                 where: { projectId: job.projectId },
@@ -214,6 +215,9 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     imageUrl: true,
                     extractedData: true,
                     extractedCharacters: { select: { name: true } },
+                    createdAt: true,
+                    isPrimary: true,
+                    confidence: true,
                 },
             });
             referenceFallbackMap = buildReferenceFallbackMap(referenceSources);
