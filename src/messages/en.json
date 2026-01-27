@@ -1417,6 +1417,106 @@
             "confidence": "{value}% confidence"
         }
     },
+    "series": {
+        "title": "Series Library",
+        "subtitle": "Manage series-level characters, variants, palettes, and references.",
+        "manageButton": "Manage series",
+        "newSeries": "Add series",
+        "newSeriesPlaceholder": "New series name",
+        "refresh": "Refresh",
+        "seriesList": "Series",
+        "projectCount": "{count, plural, =1 {# project} other {# projects}}",
+        "empty": "No series yet.",
+        "emptyHint": "Create a series to start building the character database.",
+        "selectHint": "Select a series to manage its characters and palettes.",
+        "charactersCount": "{count, plural, =1 {# character} other {# characters}}",
+        "actions": {
+            "cancel": "Cancel",
+            "save": "Save",
+            "update": "Update"
+        },
+        "form": {
+            "name": "Character Name",
+            "namePlaceholder": "e.g. Naruto Uzumaki",
+            "description": "Description",
+            "descriptionPlaceholder": "Brief physical description...",
+            "aliases": "Aliases",
+            "aliasesPlaceholder": "e.g. The Copy Ninja, Yellow Flash",
+            "aliasesHint": "Comma-separated nicknames or alternate spellings.",
+            "features": "Distinguishing Features",
+            "featuresPlaceholder": "Scar on left cheek, always wears headband",
+            "nameRequired": "Name is required"
+        },
+        "characters": {
+            "add": "Add character",
+            "empty": "No series characters yet.",
+            "manage": "Manage",
+            "collapse": "Collapse",
+            "aliases": "Aliases: {aliases}",
+            "features": "Features: {features}",
+            "addTitle": "Add series character",
+            "editTitle": "Edit series character"
+        },
+        "variants": {
+            "title": "Variants",
+            "add": "Add variant",
+            "empty": "No variants yet.",
+            "name": "Variant name",
+            "namePlaceholder": "e.g. Timeskip, Casual",
+            "notes": "Notes",
+            "notesPlaceholder": "Short notes about this variant",
+            "addTitle": "Add variant",
+            "editTitle": "Edit variant",
+            "nameRequired": "Variant name is required"
+        },
+        "palettes": {
+            "title": "Palettes",
+            "variantTitle": "Variant palettes",
+            "add": "Add palette",
+            "empty": "No palettes yet.",
+            "defaultLabel": "Palette",
+            "label": "Label",
+            "labelPlaceholder": "Default palette",
+            "hair": "Hair",
+            "eyes": "Eyes",
+            "skin": "Skin",
+            "outfitName": "Outfit name",
+            "outfitPrimary": "Outfit primary",
+            "outfitSecondary": "Outfit secondary",
+            "addTitle": "Add palette",
+            "editTitle": "Edit palette"
+        },
+        "references": {
+            "title": "References",
+            "variantTitle": "Variant references",
+            "upload": "Upload",
+            "empty": "No references yet.",
+            "unassigned": "Unassigned references"
+        },
+        "delete": {
+            "title": "Delete item",
+            "message": "Delete this item {name}?",
+            "confirm": "Delete"
+        },
+        "errors": {
+            "loadSeries": "Failed to load series",
+            "loadSeriesDetail": "Failed to load series detail",
+            "createSeries": "Failed to create series",
+            "saveCharacter": "Failed to save character",
+            "saveVariant": "Failed to save variant",
+            "savePalette": "Failed to save palette",
+            "uploadReference": "Failed to upload reference",
+            "deleteFailed": "Failed to delete item"
+        },
+        "notices": {
+            "seriesCreated": "Series created.",
+            "characterSaved": "Character saved.",
+            "variantSaved": "Variant saved.",
+            "paletteSaved": "Palette saved.",
+            "referenceUploaded": "Reference uploaded.",
+            "deleteSuccess": "Deleted successfully."
+        }
+    },
     "diagnostics": {
         "title": "Diagnostics",
         "subtitle": "Run a sample page through analysis and colorization to verify your setup.",
