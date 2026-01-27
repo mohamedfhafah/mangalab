@@ -38,13 +38,12 @@ import {
     selectCharacterStrategy,
     type GroundingSnapshot,
 } from '@/lib/characters/grounding';
-import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
-import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
-import { ensureAppearanceEmbeddingsForPage } from '@/lib/characters/embedding-extraction';
-import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
-import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
-import { associateBubblesToAppearances, ensurePageOcr } from '@/lib/characters/ocr';
-import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
+import {
+    buildGroundingCacheKey,
+    queueGroundingPipelineForPage,
+    runGroundingPipelineForPage,
+    type GroundingPipelineState,
+} from '@/lib/characters/grounding-pipeline';
 import { buildPaletteLockedPromptForPage } from '@/lib/characters/prompt-builder';
 
 const logger = createLogger('project-process');
@@ -53,6 +52,8 @@ const MAX_RETRIES = 3;
 const RETRY_DELAY_BASE = 5000; // 5 seconds base delay
 const PROCESSING_ASYNC_MODE = process.env.PROCESSING_ASYNC_MODE || 'after';
 const USE_AFTER = PROCESSING_ASYNC_MODE !== 'inline';
+const GROUNDING_ASYNC_MODE = process.env.GROUNDING_ASYNC_MODE || 'after';
+const USE_GROUNDING_AFTER = GROUNDING_ASYNC_MODE !== 'inline';
 
 // Force dynamic to prevent caching processing results
 export const dynamic = 'force-dynamic';
@@ -62,6 +63,7 @@ type AnalysisData = {
     detection?: DetectionResult;
     detectionMeta?: { profilesSignature?: string };
     grounding?: GroundingSnapshot;
+    groundingPipeline?: GroundingPipelineState;
     qa?: {
         colorValidation?: {
             valid: boolean;
@@ -135,6 +137,33 @@ const getSafeAnalysisData = (data: unknown): AnalysisData => {
         return data as AnalysisData;
     }
     return {};
+};
+
+const scheduleGroundingPipeline = async (
+    page: { id: string; originalUrl: string },
+    base64Image: string
+): Promise<'after' | 'inline' | 'skipped'> => {
+    const cacheKey = buildGroundingCacheKey(base64Image);
+    const queued = await queueGroundingPipelineForPage(page.id, {
+        cacheKey,
+        sourceUrl: page.originalUrl,
+    });
+
+    if (queued === 'skipped') return 'skipped';
+
+    if (USE_GROUNDING_AFTER) {
+        after(() => runGroundingPipelineForPage({ pageId: page.id }));
+        return 'after';
+    }
+
+    await runGroundingPipelineForPage({
+        pageId: page.id,
+        base64Image,
+        sourceUrl: page.originalUrl,
+        cacheKey,
+    });
+
+    return 'inline';
 };
 
 const runProcessingJob = async (jobId: string, userId: string) => {
@@ -268,16 +297,12 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 const base64Image = await getFileAsBase64(page.originalUrl);
                 if (isCharacterGroundingEnabled()) {
                     try {
-                        await ensurePanelsForPage(page.id, base64Image, page.originalUrl);
-                        await ensureAppearancesForPage(page.id);
-                        await ensureAppearanceEmbeddingsForPage(page.id);
-                        const bubbles = await ensurePageOcr(page.id, base64Image);
-                        await associateBubblesToAppearances(page.id, bubbles);
-                        await matchAppearancesForPage(page.id);
-                        await applyConsistencySmoothingForPage(page.id);
-                        await assignUnknownClustersForPage(page.id);
+                        const mode = await scheduleGroundingPipeline(page, base64Image);
+                        if (mode === 'after') {
+                            logger.debug('🧭 [GROUNDING] Pipeline queued for page', page.id);
+                        }
                     } catch (err) {
-                        logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
+                        logger.warn('🧭 [GROUNDING] Pipeline scheduling failed', err);
                     }
                 }
 
