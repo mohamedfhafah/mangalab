@@ -45,6 +45,7 @@ import {
     type GroundingPipelineState,
 } from '@/lib/characters/grounding-pipeline';
 import { buildPaletteLockedPromptForPage } from '@/lib/characters/prompt-builder';
+import { buildGroundingSnapshotForPage } from '@/lib/characters/grounding-snapshot';
 
 const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;
@@ -139,9 +140,30 @@ const getSafeAnalysisData = (data: unknown): AnalysisData => {
     return {};
 };
 
+const mergeAnalysisData = (current: AnalysisData, next: AnalysisData): AnalysisData => {
+    const merged: AnalysisData = { ...current, ...next };
+    if (current.groundingPipeline && !next.groundingPipeline) {
+        merged.groundingPipeline = current.groundingPipeline;
+    }
+    if (current.grounding && !next.grounding) {
+        merged.grounding = current.grounding;
+    }
+    return merged;
+};
+
+const mergeAnalysisDataForPage = async (pageId: string, next: AnalysisData): Promise<AnalysisData> => {
+    const latest = await prisma.page.findUnique({
+        where: { id: pageId },
+        select: { analysisData: true },
+    });
+    const current = getSafeAnalysisData(latest?.analysisData);
+    return mergeAnalysisData(current, next);
+};
+
 const scheduleGroundingPipeline = async (
     page: { id: string; originalUrl: string },
-    base64Image: string
+    base64Image: string,
+    options: { forceInline?: boolean } = {}
 ): Promise<'after' | 'inline' | 'skipped'> => {
     const cacheKey = buildGroundingCacheKey(base64Image);
     const queued = await queueGroundingPipelineForPage(page.id, {
@@ -151,7 +173,7 @@ const scheduleGroundingPipeline = async (
 
     if (queued === 'skipped') return 'skipped';
 
-    if (USE_GROUNDING_AFTER) {
+    if (USE_GROUNDING_AFTER && !options.forceInline) {
         after(() => runGroundingPipelineForPage({ pageId: page.id }));
         return 'after';
     }
@@ -295,14 +317,52 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 });
 
                 const base64Image = await getFileAsBase64(page.originalUrl);
-                if (isCharacterGroundingEnabled()) {
+                const groundingEnabled = isCharacterGroundingEnabled();
+                let groundingSnapshot = groundingEnabled
+                    ? parseGroundingSnapshot(baseAnalysisData?.grounding)
+                    : null;
+
+                if (groundingEnabled) {
+                    const hasSnapshot = Boolean(groundingSnapshot && groundingSnapshot.characterIds.length > 0);
+                    let forceInline = false;
+                    if (!hasSnapshot && project.doColorize) {
+                        const matchedCount = await prisma.characterAppearance.count({
+                            where: {
+                                panel: { pageId: page.id },
+                                status: 'MATCHED',
+                                seriesCharacterId: { not: null },
+                            },
+                        });
+                        forceInline = matchedCount === 0;
+                    }
+
                     try {
-                        const mode = await scheduleGroundingPipeline(page, base64Image);
+                        const mode = await scheduleGroundingPipeline(page, base64Image, { forceInline });
                         if (mode === 'after') {
-                            logger.debug('🧭 [GROUNDING] Pipeline queued for page', page.id);
+                            logger.debug('[GROUNDING] Pipeline queued for page', page.id);
+                        }
+                        if (forceInline) {
+                            logger.debug('[GROUNDING] Pipeline ran inline for page', page.id);
                         }
                     } catch (err) {
-                        logger.warn('🧭 [GROUNDING] Pipeline scheduling failed', err);
+                        logger.warn('[GROUNDING] Pipeline scheduling failed', err);
+                    }
+
+                    if (!hasSnapshot) {
+                        const snapshot = await buildGroundingSnapshotForPage(page.id, baseAnalysisData);
+                        if (snapshot) {
+                            groundingSnapshot = snapshot;
+                            if (!forceInline) {
+                                const merged = await mergeAnalysisDataForPage(page.id, {
+                                    ...sanitizedAnalysisData,
+                                    grounding: snapshot,
+                                });
+                                await prisma.page.update({
+                                    where: { id: page.id },
+                                    data: { analysisData: toInputJsonValue(merged) },
+                                });
+                            }
+                        }
                     }
                 }
 
@@ -327,10 +387,6 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 if (project.doColorize && allProfiles.length > 0) {
                     logger.debug(`🔍 [BATCH] Detecting characters for page ${page.pageNumber}...`);
 
-                    const groundingEnabled = isCharacterGroundingEnabled();
-                    const groundingSnapshot = groundingEnabled
-                        ? parseGroundingSnapshot(baseAnalysisData?.grounding)
-                        : null;
                     const strategy = selectCharacterStrategy(groundingEnabled, groundingSnapshot);
                     let usedGrounding = false;
 
@@ -374,14 +430,15 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                             const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
                             if (shouldCacheDetection) {
                                 try {
+                                    const mergedAnalysis = await mergeAnalysisDataForPage(page.id, {
+                                        ...sanitizedAnalysisData,
+                                        detection,
+                                        detectionMeta: { profilesSignature },
+                                    });
                                     await prisma.page.update({
                                         where: { id: page.id },
                                         data: {
-                                            analysisData: toInputJsonValue({
-                                                ...sanitizedAnalysisData,
-                                                detection,
-                                                detectionMeta: { profilesSignature },
-                                            }),
+                                            analysisData: toInputJsonValue(mergedAnalysis),
                                         },
                                     });
                                 } catch (err) {
@@ -415,6 +472,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
 
                     if (groundedPrompt) {
                         characterRef = groundedPrompt;
+                        logger.debug('[GROUNDING] Palette-locked prompt applied', { pageId: page.id });
                         referenceImages = [];
                     } else if (activeProfiles.length > 0) {
                         const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
@@ -652,6 +710,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     ? `Color validation failed: ${validationIssues.join('; ') || 'color mismatch'}`
                     : null;
 
+                const mergedAnalysisData = await mergeAnalysisDataForPage(page.id, nextAnalysisData);
                 await prisma.page.update({
                     where: { id: page.id },
                     data: {
@@ -661,7 +720,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         combinedUrl: revision.combinedUrl,
                         processedAt: new Date(),
                         errorMessage: validationMessage,
-                        analysisData: toInputJsonValue(nextAnalysisData),
+                        analysisData: toInputJsonValue(mergedAnalysisData),
                     },
                 });
 
@@ -714,6 +773,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     processingError: errorPayload,
                 };
 
+                const mergedErrorAnalysis = await mergeAnalysisDataForPage(page.id, errorAnalysisData);
                 await prisma.page.update({
                     where: { id: page.id },
                     data: {
@@ -721,7 +781,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         errorMessage: retryCount > 0
                             ? `Failed after ${retryCount} retries: ${errorMsg}`
                             : errorMsg,
-                        analysisData: toInputJsonValue(errorAnalysisData),
+                        analysisData: toInputJsonValue(mergedErrorAnalysis),
                     },
                 });
 
