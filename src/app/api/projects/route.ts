@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
 import { requireSession } from '@/lib/api/guards';
 import { isResolutionAllowedForPlan } from '@/lib/processing/resolution';
+import { isSeriesBootstrapEnabled, queueSeriesBootstrapJob, runSeriesBootstrapJob } from '@/lib/characters/series-bootstrap';
 
 const logger = createLogger('projects');
 import { checkRateLimit } from '@/lib/security';
@@ -192,6 +193,16 @@ export async function POST(request: NextRequest) {
                     skipDuplicates: true,
                 });
                 importedCharacters = created.count;
+            }
+        }
+
+        if (resolvedSeriesId && isSeriesBootstrapEnabled()) {
+            const job = await queueSeriesBootstrapJob({
+                seriesId: resolvedSeriesId,
+                projectId: project.id,
+            });
+            if (job) {
+                after(() => runSeriesBootstrapJob(job.id));
             }
         }
 
