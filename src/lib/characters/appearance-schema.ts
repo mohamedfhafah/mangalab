@@ -32,7 +32,16 @@ export const AppearanceEvidenceSchema = z.object({
     context: z.record(z.string(), z.unknown()).optional().nullable(),
 }).passthrough();
 
+export const CharacterAppearanceInputSchema = z.object({
+    bbox: BoundingBoxSchema,
+    mask: MaskSchema.optional().nullable(),
+    cropUrl: z.string().min(1).optional().nullable(),
+    confidence: z.number().min(0).max(1).optional().nullable(),
+    status: z.enum(['MATCHED', 'UNKNOWN', 'REVIEW']).optional(),
+});
+
 export type PanelGeometry = z.infer<typeof PanelGeometrySchema>;
 export type BoundingBox = z.infer<typeof BoundingBoxSchema>;
 export type MaskGeometry = z.infer<typeof MaskSchema>;
 export type AppearanceEvidencePayload = z.infer<typeof AppearanceEvidenceSchema>;
+export type CharacterAppearanceInput = z.infer<typeof CharacterAppearanceInputSchema>;

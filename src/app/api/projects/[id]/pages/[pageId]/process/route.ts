@@ -38,6 +38,7 @@ import {
     type GroundingSnapshot,
 } from '@/lib/characters/grounding';
 import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
+import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
@@ -306,6 +307,7 @@ export async function POST(
                 if (isCharacterGroundingEnabled()) {
                     try {
                         await ensurePanelsForPage(pageId, base64Image, sourceUrl);
+                        await ensureAppearancesForPage(pageId);
                     } catch (err) {
                         logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
                     }
