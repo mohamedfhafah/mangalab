@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
-import { CharacterAppearanceInputSchema, PanelGeometrySchema, type CharacterAppearanceInput, type PanelGeometry } from '@/lib/characters/appearance-schema';
+import { CharacterAppearanceInputSchema, PanelGeometrySchema, type CharacterAppearanceInput } from '@/lib/characters/appearance-schema';
 
 const logger = createLogger('instance-detection');
 
