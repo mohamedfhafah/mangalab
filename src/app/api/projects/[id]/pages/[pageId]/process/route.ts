@@ -44,6 +44,7 @@ import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
 import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
 import { associateBubblesToAppearances, ensurePageOcr } from '@/lib/characters/ocr';
 import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
+import { buildPaletteLockedPromptForPage } from '@/lib/characters/prompt-builder';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
@@ -480,16 +481,26 @@ export async function POST(
                     // Step 3: Build enhanced prompt with character colors AND reference images
                     logger.debug('🔍 [COLORIZE] Step 3: Building enhanced prompt...');
 
-                    const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
-                    const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
-                    const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
-                    if (afterRefs > beforeRefs) {
-                        logger.debug(`[REF_IMG] Applied ${afterRefs - beforeRefs} fallback reference images`);
-                    }
+                    let characterRef: string;
+                    const groundedPrompt = isCharacterGroundingEnabled()
+                        ? await buildPaletteLockedPromptForPage(pageId)
+                        : null;
 
-                    const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
-                    const characterRef = refData.prompt;
-                    referenceImages = refData.referenceImages;
+                    if (groundedPrompt) {
+                        characterRef = groundedPrompt;
+                        referenceImages = [];
+                    } else {
+                        const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
+                        const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
+                        const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
+                        if (afterRefs > beforeRefs) {
+                            logger.debug(`[REF_IMG] Applied ${afterRefs - beforeRefs} fallback reference images`);
+                        }
+
+                        const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
+                        characterRef = refData.prompt;
+                        referenceImages = refData.referenceImages;
+                    }
 
                     if (sceneContext) {
                         lightingInstructions = buildLightingInstructions(sceneContext);
