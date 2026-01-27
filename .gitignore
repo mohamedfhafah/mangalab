@@ -35,6 +35,7 @@ node_modules/
 # docs
 *.md
 !/README.md
+!docs/character-grounding.md
 
 # debug
 npm-debug.log*
