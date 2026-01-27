@@ -10,6 +10,8 @@ export type EmbeddingInput = {
     model: string;
     values: number[];
     meta?: Record<string, unknown> | null;
+    entityType?: string | null;
+    entityId?: string | null;
 };
 
 export type SimilarEmbedding = {
@@ -50,6 +52,8 @@ export async function storeEmbedding(
             dims: values.length,
             values,
             meta: input.meta ?? null,
+            entityType: input.entityType ?? null,
+            entityId: input.entityId ?? null,
         },
     });
 
