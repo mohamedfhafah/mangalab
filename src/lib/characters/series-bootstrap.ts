@@ -1,10 +1,17 @@
 import { JobStatus } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
+import { searchCharactersOnline, type SearchMediaType } from '@/lib/characters/character-search';
+import { normalizeProfileInput, type CharacterSource, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
+import { withRetry } from '@/lib/ai/character-detection/support';
 
 const logger = createLogger('series-bootstrap');
 
 export const SERIES_BOOTSTRAP_ENV = 'AUTO_SERIES_BOOTSTRAP';
+
+const BOOTSTRAP_MAX_CHARACTERS = 10;
+const BOOTSTRAP_MEDIA_TYPE: SearchMediaType = 'auto';
+const BOOTSTRAP_USE_IMAGE_COLORS = true;
 
 export function isSeriesBootstrapEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
     const flag = env[SERIES_BOOTSTRAP_ENV];
@@ -42,7 +49,7 @@ export async function queueSeriesBootstrapJob(params: {
             status: JobStatus.QUEUED,
             metadata: {
                 phase: 0,
-                note: 'Auto-bootstrap scaffold only',
+                note: 'Auto-bootstrap queued',
             },
         },
         select: { id: true },
@@ -51,15 +58,159 @@ export async function queueSeriesBootstrapJob(params: {
     return job;
 }
 
+function buildNameKey(value: string): string {
+    if (!value) return '';
+    const normalized = typeof value.normalize === 'function'
+        ? value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+        : value;
+    return normalized.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function mergeAliases(existing: string[], incoming: string[], canonical: string): string[] {
+    const canonicalKey = canonical.toLowerCase();
+    const merged = new Map<string, string>();
+
+    const add = (alias?: string) => {
+        if (!alias) return;
+        const trimmed = alias.trim();
+        if (!trimmed) return;
+        const key = trimmed.toLowerCase();
+        if (key === canonicalKey) return;
+        if (merged.has(key)) return;
+        if (merged.size >= 10) return;
+        merged.set(key, trimmed);
+    };
+
+    existing.forEach(add);
+    incoming.forEach(add);
+
+    return Array.from(merged.values());
+}
+
+function mergeSources(
+    existing?: CharacterSource[] | null,
+    incoming?: CharacterSource[] | null
+): CharacterSource[] | undefined {
+    const list = existing ? [...existing] : [];
+    const seen = new Set(list.map(source => `${source.source.toLowerCase()}|${source.url || ''}`));
+
+    for (const source of incoming || []) {
+        const key = `${source.source.toLowerCase()}|${source.url || ''}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push(source);
+    }
+
+    return list.length ? list : undefined;
+}
+
+function selectColorField(
+    existing: NormalizedCharacterProfile,
+    incoming: NormalizedCharacterProfile,
+    field: 'hairColor' | 'eyeColor' | 'skinTone' | 'outfits'
+): { value: NormalizedCharacterProfile[typeof field]; explicit: boolean } {
+    const existingExplicit = existing.colorMeta[field]?.explicit;
+    const incomingExplicit = incoming.colorMeta[field]?.explicit;
+
+    if (existingExplicit && !incomingExplicit) {
+        return { value: existing[field], explicit: true };
+    }
+    if (incomingExplicit && !existingExplicit) {
+        return { value: incoming[field], explicit: true };
+    }
+
+    return { value: existing[field], explicit: Boolean(existingExplicit || incomingExplicit) };
+}
+
+function mergeProfiles(
+    existing: NormalizedCharacterProfile,
+    incoming: NormalizedCharacterProfile
+): NormalizedCharacterProfile {
+    const description = (incoming.description && incoming.description.length > (existing.description || '').length)
+        ? incoming.description
+        : existing.description;
+    const features = (incoming.features && incoming.features.length > (existing.features || '').length)
+        ? incoming.features
+        : existing.features;
+    const aliases = mergeAliases(existing.aliases, incoming.aliases, existing.name);
+    const sources = mergeSources(existing.sources, incoming.sources);
+    const referenceImageUrl = existing.referenceImageUrl || incoming.referenceImageUrl || null;
+
+    const hair = selectColorField(existing, incoming, 'hairColor');
+    const eyes = selectColorField(existing, incoming, 'eyeColor');
+    const skin = selectColorField(existing, incoming, 'skinTone');
+    const outfits = selectColorField(existing, incoming, 'outfits');
+
+    return {
+        ...existing,
+        description,
+        features,
+        aliases,
+        sources,
+        referenceImageUrl,
+        hairColor: hair.value as string,
+        eyeColor: eyes.value as string,
+        skinTone: skin.value as string,
+        outfits: outfits.value as NormalizedCharacterProfile['outfits'],
+        colorMeta: {
+            hairColor: { explicit: hair.explicit },
+            eyeColor: { explicit: eyes.explicit },
+            skinTone: { explicit: skin.explicit },
+            outfits: { explicit: outfits.explicit },
+        },
+    };
+}
+
+function normalizeBootstrapProfiles(
+    profiles: NormalizedCharacterProfile[]
+): NormalizedCharacterProfile[] {
+    const output: NormalizedCharacterProfile[] = [];
+    const indexByKey = new Map<string, number>();
+
+    for (const profile of profiles) {
+        const normalized = normalizeProfileInput(profile);
+        if (!normalized) continue;
+        const key = buildNameKey(normalized.name);
+        if (!key) continue;
+
+        const existingIndex = indexByKey.get(key);
+        if (existingIndex === undefined) {
+            indexByKey.set(key, output.length);
+            output.push(normalized);
+            continue;
+        }
+
+        output[existingIndex] = mergeProfiles(output[existingIndex], normalized);
+    }
+
+    return output.slice(0, BOOTSTRAP_MAX_CHARACTERS);
+}
+
+function normalizeSearchError(error: unknown): Error {
+    if (error instanceof Error) {
+        const match = error.message.match(/\((\d{3})\)/);
+        if (match) {
+            (error as Error & { status?: number }).status = Number(match[1]);
+        }
+        return error;
+    }
+
+    return new Error(typeof error === 'string' ? error : 'Unknown error');
+}
+
 export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
     const job = await prisma.seriesBootstrapJob.findUnique({
         where: { id: jobId },
-        select: { id: true, status: true },
+        select: { id: true, status: true, seriesId: true, metadata: true },
     });
 
     if (!job || job.status !== JobStatus.QUEUED) {
         return;
     }
+
+    const baseMetadata = job.metadata && typeof job.metadata === 'object'
+        ? job.metadata as Record<string, unknown>
+        : {};
 
     await prisma.seriesBootstrapJob.update({
         where: { id: jobId },
@@ -70,11 +221,148 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
     });
 
     try {
+        const series = await prisma.series.findUnique({
+            where: { id: job.seriesId },
+            select: { id: true, name: true },
+        });
+
+        if (!series) {
+            await prisma.seriesBootstrapJob.update({
+                where: { id: jobId },
+                data: {
+                    status: JobStatus.FAILED,
+                    lastError: 'Series not found',
+                    completedAt: new Date(),
+                    metadata: {
+                        ...baseMetadata,
+                        phase1: {
+                            skipped: true,
+                            reason: 'series_missing',
+                            finishedAt: new Date().toISOString(),
+                        },
+                    },
+                },
+            });
+            return;
+        }
+
+        const existingCount = await prisma.seriesCharacter.count({ where: { seriesId: series.id } });
+        if (existingCount > 0) {
+            logger.info('Bootstrap skipped; series already has characters', { seriesId: series.id, existingCount });
+            await prisma.seriesBootstrapJob.update({
+                where: { id: jobId },
+                data: {
+                    status: JobStatus.COMPLETED,
+                    completedAt: new Date(),
+                    metadata: {
+                        ...baseMetadata,
+                        phase1: {
+                            skipped: true,
+                            reason: 'series_has_characters',
+                            existingCount,
+                            finishedAt: new Date().toISOString(),
+                        },
+                    },
+                },
+            });
+            return;
+        }
+
+        logger.info('Running bootstrap search', {
+            seriesId: series.id,
+            query: series.name,
+            maxCharacters: BOOTSTRAP_MAX_CHARACTERS,
+        });
+
+        const searchResult = await withRetry(
+            async () => {
+                try {
+                    return await searchCharactersOnline(series.name, BOOTSTRAP_MAX_CHARACTERS, {
+                        useImageColors: BOOTSTRAP_USE_IMAGE_COLORS,
+                        enableFallbacks: true,
+                        mediaType: BOOTSTRAP_MEDIA_TYPE,
+                    });
+                } catch (error) {
+                    throw normalizeSearchError(error);
+                }
+            },
+            `bootstrap search ${series.name}`,
+            logger
+        );
+
+        const normalized = normalizeBootstrapProfiles(searchResult.characters || []);
+
+        if (!normalized.length) {
+            await prisma.seriesBootstrapJob.update({
+                where: { id: jobId },
+                data: {
+                    status: JobStatus.FAILED,
+                    lastError: 'No characters found',
+                    completedAt: new Date(),
+                    metadata: {
+                        ...baseMetadata,
+                        phase1: {
+                            query: series.name,
+                            sources: searchResult.sources,
+                            artStyle: searchResult.artStyle || null,
+                            totalFound: searchResult.characters?.length || 0,
+                            normalizedCount: 0,
+                            finishedAt: new Date().toISOString(),
+                        },
+                    },
+                },
+            });
+            return;
+        }
+
+        const created = await prisma.seriesCharacter.createMany({
+            data: normalized.map(profile => ({
+                seriesId: series.id,
+                name: profile.name,
+                description: profile.description || null,
+                aliases: profile.aliases,
+                features: profile.features || null,
+            })),
+            skipDuplicates: true,
+        });
+
+        logger.info('Bootstrap search completed', {
+            seriesId: series.id,
+            normalizedCount: normalized.length,
+            persistedCount: created.count,
+        });
+
         await prisma.seriesBootstrapJob.update({
             where: { id: jobId },
             data: {
                 status: JobStatus.COMPLETED,
                 completedAt: new Date(),
+                metadata: {
+                    ...baseMetadata,
+                    phase1: {
+                        query: series.name,
+                        sources: searchResult.sources,
+                        artStyle: searchResult.artStyle || null,
+                        totalFound: searchResult.characters?.length || 0,
+                        normalizedCount: normalized.length,
+                        persistedCount: created.count,
+                        useImageColors: BOOTSTRAP_USE_IMAGE_COLORS,
+                        characters: normalized.map(profile => ({
+                            name: profile.name,
+                            aliases: profile.aliases,
+                            description: profile.description || null,
+                            features: profile.features || null,
+                            referenceImageUrl: profile.referenceImageUrl || null,
+                            sources: profile.sources,
+                            hairColor: profile.hairColor,
+                            eyeColor: profile.eyeColor,
+                            skinTone: profile.skinTone,
+                            outfits: profile.outfits,
+                            colorMeta: profile.colorMeta,
+                        })),
+                        finishedAt: new Date().toISOString(),
+                    },
+                },
             },
         });
     } catch (error) {
@@ -85,6 +373,13 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                 status: JobStatus.FAILED,
                 lastError: error instanceof Error ? error.message : 'Unknown error',
                 completedAt: new Date(),
+                metadata: {
+                    ...baseMetadata,
+                    phase1: {
+                        error: error instanceof Error ? error.message : 'Unknown error',
+                        finishedAt: new Date().toISOString(),
+                    },
+                },
             },
         });
     }
