@@ -177,7 +177,7 @@ export async function runGroundingPipelineForPage(input: GroundingPipelineInput)
     }
 
     let base64 = input.base64Image ?? '';
-    let sourceUrl = input.sourceUrl ?? existing?.sourceUrl ?? page.originalUrl;
+    const sourceUrl = input.sourceUrl ?? existing?.sourceUrl ?? page.originalUrl;
     if (!base64) {
         try {
             base64 = await getFileAsBase64(sourceUrl);
