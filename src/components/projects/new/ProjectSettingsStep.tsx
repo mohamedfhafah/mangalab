@@ -5,7 +5,7 @@ import { Button, Card, Input } from '@/components/ui';
 import { COLOR_STYLES, RESOLUTIONS, SUPPORTED_LANGUAGES } from '@/config';
 import { AlertCircle, ArrowLeft, ArrowRight, Clock, Crown, Globe, Maximize2, Palette, Sparkles, Wand2, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { ProjectSettings } from './types';
+import type { ProjectSettings, SeriesOption } from './types';
 import { useTranslations } from 'next-intl';
 
 interface ProjectSettingsStepProps {
@@ -13,6 +13,8 @@ interface ProjectSettingsStepProps {
     onProjectNameChange: (value: string) => void;
     settings: ProjectSettings;
     setSettings: Dispatch<SetStateAction<ProjectSettings>>;
+    seriesOptions: SeriesOption[];
+    isSeriesLoading: boolean;
     selectedPagesCount: number;
     estimatedCredits: number;
     estimatedMinutes: number;
@@ -27,6 +29,8 @@ export function ProjectSettingsStep({
     onProjectNameChange,
     settings,
     setSettings,
+    seriesOptions,
+    isSeriesLoading,
     selectedPagesCount,
     estimatedCredits,
     estimatedMinutes,
@@ -119,6 +123,28 @@ export function ProjectSettingsStep({
     };
 
     const isCustomLangMissing = settings.translate && settings.useCustomLang && !settings.customLang.trim();
+    const hasSeriesSelection = Boolean(settings.seriesId || settings.seriesName.trim());
+    const seriesSelectValue = settings.seriesId ?? 'new';
+    const isSeriesMissing = !hasSeriesSelection;
+
+    const handleSeriesSelect = (value: string) => {
+        if (value === 'new') {
+            setSettings(prev => ({
+                ...prev,
+                seriesId: null,
+                seriesName: prev.seriesId ? projectName : (prev.seriesName || projectName),
+            }));
+            return;
+        }
+
+        const selected = seriesOptions.find(option => option.id === value);
+        setSettings(prev => ({
+            ...prev,
+            seriesId: value,
+            seriesName: selected?.name || prev.seriesName,
+            importCharacters: true,
+        }));
+    };
 
     return (
         <Card variant="glass" className="p-8 space-y-8 animate-in fade-in slide-in-from-right-8 duration-500 bg-card/60 border-border">
@@ -139,6 +165,53 @@ export function ProjectSettingsStep({
                         onChange={(e) => onProjectNameChange(e.target.value)}
                         className="text-lg bg-input border-border text-foreground"
                     />
+                </div>
+
+                <div className="space-y-3">
+                    <label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                        <Palette size={14} /> {t('series.title')}
+                    </label>
+                    <div className="space-y-3">
+                        <select
+                            value={seriesSelectValue}
+                            onChange={(e) => handleSeriesSelect(e.target.value)}
+                            className="bg-input border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            disabled={isSeriesLoading}
+                        >
+                            <option value="new">{t('series.create')}</option>
+                            {seriesOptions.map((option) => (
+                                <option key={option.id} value={option.id}>
+                                    {option.name}
+                                </option>
+                            ))}
+                        </select>
+                        {seriesSelectValue === 'new' && (
+                            <Input
+                                label={t('series.name')}
+                                placeholder={t('series.placeholder')}
+                                value={settings.seriesName}
+                                onChange={(e) => setSettings(prev => ({ ...prev, seriesName: e.target.value }))}
+                                className="bg-input border-border text-foreground"
+                            />
+                        )}
+                        {seriesSelectValue !== 'new' && (
+                            <label className="flex items-start gap-3 text-xs text-muted-foreground">
+                                <input
+                                    type="checkbox"
+                                    checked={settings.importCharacters}
+                                    onChange={(e) => setSettings(prev => ({ ...prev, importCharacters: e.target.checked }))}
+                                    className="mt-0.5 h-4 w-4 rounded border-border bg-input text-primary focus:ring-primary"
+                                />
+                                <span>
+                                    <span className="font-medium text-foreground">{t('series.importLabel')}</span>
+                                    <span className="block text-[11px] text-muted-foreground">
+                                        {t('series.importHint')}
+                                    </span>
+                                </span>
+                            </label>
+                        )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t('series.help')}</p>
                 </div>
 
                 {/* Presets */}
@@ -472,7 +545,7 @@ export function ProjectSettingsStep({
                     variant="cosmic"
                     onClick={onContinue}
                     icon={ArrowRight}
-                    disabled={!projectName || (!settings.colorize && !settings.translate) || isCustomLangMissing}
+                    disabled={!projectName || (!settings.colorize && !settings.translate) || isCustomLangMissing || isSeriesMissing}
                 >
                     {t('next')}
                 </Button>

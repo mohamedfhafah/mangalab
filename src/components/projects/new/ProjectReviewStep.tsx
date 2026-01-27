@@ -47,6 +47,7 @@ export function ProjectReviewStep({
     );
     const creditsPerPage = resolution?.credits || 1;
     const isInsufficientCredits = isAuthenticated && !isUnlimited && (userCredits ?? 0) < creditsRequired;
+    const seriesLabel = settings.seriesName?.trim() || tReview('seriesUnknown');
 
     const formatEstimateTime = (minutes: number) => {
         if (minutes <= 0) return tSettings('estimate.none');
@@ -95,6 +96,10 @@ export function ProjectReviewStep({
                     <div>
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{tReview('projectName')}</h3>
                         <p className="text-lg font-medium text-foreground">{projectName}</p>
+                    </div>
+                    <div>
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{tReview('series')}</h3>
+                        <p className="text-sm font-medium text-foreground">{seriesLabel}</p>
                     </div>
                     <div>
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{tReview('operations')}</h3>

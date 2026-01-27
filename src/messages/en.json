@@ -771,6 +771,15 @@
                 "subtitle": "Configure how you want your manga to be processed.",
                 "projectName": "Project Name",
                 "projectPlaceholder": "e.g. My Awesome Manga Project",
+                "series": {
+                    "title": "Series",
+                    "help": "Group chapters under a shared series to reuse characters.",
+                    "create": "Create new series",
+                    "name": "Series Name",
+                    "placeholder": "e.g. One Piece",
+                    "importLabel": "Import characters from previous chapters",
+                    "importHint": "Copies the latest character profiles from this series."
+                },
                 "presets": {
                     "title": "Presets",
                     "subtitle": "Pick a starting point and fine-tune if needed.",
@@ -882,6 +891,8 @@
                 "getCredits": "Get More Credits",
                 "fewerPages": "Select Fewer Pages",
                 "projectName": "Project Name",
+                "series": "Series",
+                "seriesUnknown": "Unassigned",
                 "operations": "Operations",
                 "pagesSelected": "Pages Selected",
                 "pagesCount": "{count} pages",
@@ -897,6 +908,7 @@
                 "start": "Start Processing"
             },
             "errorPage": "Please select at least one page",
+            "errorSeries": "Please choose or create a series for this project.",
             "errorCredits": "Insufficient credits. You need {cost} but have {credits}.",
             "errorCreate": "Failed to create project",
             "errorUpload": "Failed to upload pages",
