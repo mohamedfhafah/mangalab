@@ -1385,6 +1385,20 @@
             "mergeLabel": "Fusionner dans {name}",
             "mergeButton": "Fusionner",
             "editTitle": "Modifier le personnage"
+        },
+        "grounding": {
+            "unknownTitle": "Groupes inconnus",
+            "unknownSubtitle": "Regroupez les apparitions récurrentes avant de les nommer.",
+            "unknownEmpty": "Aucun groupe inconnu pour le moment.",
+            "unknownHint": "Traitez des pages pour générer des groupes.",
+            "unknownLabel": "Inconnu",
+            "unknownCount": "{count, plural, =1 {# apparition} other {# apparitions}}",
+            "promote": "Promouvoir",
+            "promotePrompt": "Nommer ce personnage",
+            "promoteSuccess": "Groupe promu en {name}.",
+            "loadFailed": "Impossible de charger les groupes",
+            "promoteFailed": "Impossible de promouvoir le groupe",
+            "refresh": "Actualiser"
         }
     },
     "diagnostics": {

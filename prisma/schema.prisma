@@ -191,6 +191,7 @@ model Series {
   projects Project[]
   seriesCharacters SeriesCharacter[]
   referenceAssets  ReferenceAsset[]
+  unknownClusters  UnknownCluster[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -332,6 +333,12 @@ enum AppearanceStatus {
   REVIEW
 }
 
+enum UnknownClusterStatus {
+  ACTIVE
+  PROMOTED
+  MERGED
+}
+
 model Panel {
   id         String @id @default(cuid())
   pageId     String
@@ -361,6 +368,7 @@ model CharacterAppearance {
   seriesCharacterId String?
   variantId         String?
   embeddingId       String?
+  unknownClusterId  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -369,6 +377,8 @@ model CharacterAppearance {
   seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id], onDelete: SetNull)
   variant        CharacterVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   embedding      Embedding?        @relation(fields: [embeddingId], references: [id], onDelete: SetNull)
+  unknownCluster UnknownCluster?   @relation("UnknownClusterAppearances", fields: [unknownClusterId], references: [id], onDelete: SetNull)
+  sampleFor      UnknownCluster?   @relation("UnknownClusterSample")
   evidence       AppearanceEvidence?
 
   @@unique([panelId, appearanceIndex])
@@ -376,6 +386,7 @@ model CharacterAppearance {
   @@index([seriesCharacterId])
   @@index([variantId])
   @@index([embeddingId])
+  @@index([unknownClusterId])
 }
 
 model AppearanceEvidence {
@@ -392,6 +403,36 @@ model AppearanceEvidence {
   appearance CharacterAppearance @relation(fields: [appearanceId], references: [id], onDelete: Cascade)
 }
 
+model UnknownCluster {
+  id String @id @default(cuid())
+  seriesId String
+  label    String?
+  status   UnknownClusterStatus @default(ACTIVE)
+  embeddingId String?
+  appearanceCount Int @default(0)
+  promotedCharacterId String?
+  mergedIntoId String?
+  sampleAppearanceId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  series Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  embedding Embedding? @relation(fields: [embeddingId], references: [id], onDelete: SetNull)
+  promotedCharacter SeriesCharacter? @relation(fields: [promotedCharacterId], references: [id], onDelete: SetNull)
+  mergedInto UnknownCluster? @relation("UnknownClusterMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedClusters UnknownCluster[] @relation("UnknownClusterMerge")
+  sampleAppearance CharacterAppearance? @relation("UnknownClusterSample", fields: [sampleAppearanceId], references: [id], onDelete: SetNull)
+  appearances CharacterAppearance[] @relation("UnknownClusterAppearances")
+
+  @@index([seriesId])
+  @@index([status])
+  @@index([embeddingId])
+  @@index([promotedCharacterId])
+  @@index([mergedIntoId])
+  @@index([sampleAppearanceId])
+}
+
 model Embedding {
   id     String @id @default(cuid())
   model  String
@@ -404,6 +445,7 @@ model Embedding {
   createdAt DateTime @default(now())
 
   appearances CharacterAppearance[]
+  unknownClusters UnknownCluster[]
 
   @@index([model])
   @@index([entityType, entityId])
@@ -473,6 +515,7 @@ model SeriesCharacter {
   palettes CharacterPalette[]
   references ReferenceAsset[]
   appearances CharacterAppearance[]
+  promotedClusters UnknownCluster[]
 
   @@unique([seriesId, name])
   @@index([seriesId])

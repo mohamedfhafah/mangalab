@@ -1387,6 +1387,20 @@
             "mergeLabel": "Merge into {name}",
             "mergeButton": "Merge",
             "editTitle": "Edit Library Character"
+        },
+        "grounding": {
+            "unknownTitle": "Unknown clusters",
+            "unknownSubtitle": "Group recurring appearances before naming them.",
+            "unknownEmpty": "No unknown clusters yet.",
+            "unknownHint": "Process pages to generate clusters.",
+            "unknownLabel": "Unknown",
+            "unknownCount": "{count, plural, =1 {# appearance} other {# appearances}}",
+            "promote": "Promote",
+            "promotePrompt": "Name this character",
+            "promoteSuccess": "Cluster promoted to {name}.",
+            "loadFailed": "Failed to load unknown clusters",
+            "promoteFailed": "Failed to promote cluster",
+            "refresh": "Refresh"
         }
     },
     "diagnostics": {

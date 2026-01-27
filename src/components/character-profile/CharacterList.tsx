@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui';
-import { Plus, RefreshCw, Users, AlertCircle, BookOpen } from 'lucide-react';
+import { Plus, RefreshCw, Users, AlertCircle, BookOpen, Sparkles } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
 import { CharacterForm, CharacterFormData } from './CharacterForm';
 import { CharacterLibraryPicker } from './CharacterLibraryPicker';
@@ -14,8 +14,16 @@ interface CharacterListProps {
     hasColoredPages?: boolean;
 }
 
+type UnknownClusterSummary = {
+    id: string;
+    label: string | null;
+    appearanceCount: number;
+    sampleCropUrl: string | null;
+};
+
 export function CharacterList({ projectId, onRecolorize, hasColoredPages = false }: CharacterListProps) {
     const tLibrary = useTranslations('characters.library');
+    const tGrounding = useTranslations('characters.grounding');
     const [characters, setCharacters] = useState<CharacterProfileData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -26,6 +34,11 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     const [showLibraryPicker, setShowLibraryPicker] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
     const [importNotice, setImportNotice] = useState('');
+    const [clusters, setClusters] = useState<UnknownClusterSummary[]>([]);
+    const [clustersLoading, setClustersLoading] = useState(true);
+    const [clusterError, setClusterError] = useState('');
+    const [clusterNotice, setClusterNotice] = useState('');
+    const [promotingClusterId, setPromotingClusterId] = useState<string | null>(null);
 
     const fetchCharacters = useCallback(async () => {
         try {
@@ -46,6 +59,29 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     useEffect(() => {
         fetchCharacters();
     }, [fetchCharacters]);
+
+    const fetchClusters = useCallback(async () => {
+        try {
+            setClustersLoading(true);
+            setClusterError('');
+            const response = await fetch(`/api/projects/${projectId}/characters/unknown-clusters`);
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || tGrounding('loadFailed'));
+            }
+
+            setClusters(data.clusters || []);
+        } catch (err) {
+            setClusterError(err instanceof Error ? err.message : tGrounding('loadFailed'));
+        } finally {
+            setClustersLoading(false);
+        }
+    }, [projectId, tGrounding]);
+
+    useEffect(() => {
+        fetchClusters();
+    }, [fetchClusters]);
 
     const handleAdd = async (formData: CharacterFormData) => {
         setFormLoading(true);
@@ -148,6 +184,35 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
         }
     };
 
+    const handlePromoteCluster = async (clusterId: string) => {
+        const name = prompt(tGrounding('promotePrompt'));
+        if (!name || !name.trim()) return;
+
+        setPromotingClusterId(clusterId);
+        setClusterError('');
+        setClusterNotice('');
+
+        try {
+            const response = await fetch(`/api/projects/${projectId}/characters/unknown-clusters/${clusterId}/promote`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name.trim() }),
+            });
+
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || tGrounding('promoteFailed'));
+            }
+
+            setClusterNotice(tGrounding('promoteSuccess', { name: name.trim() }));
+            await fetchClusters();
+        } catch (err) {
+            setClusterError(err instanceof Error ? err.message : tGrounding('promoteFailed'));
+        } finally {
+            setPromotingClusterId(null);
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center py-12">
@@ -227,6 +292,79 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
                     ))}
                 </div>
             )}
+
+            <div className="pt-4 border-t border-border/60 space-y-2">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-primary" />
+                        <div className="text-sm font-semibold text-foreground">{tGrounding('unknownTitle')}</div>
+                    </div>
+                    <Button onClick={fetchClusters} variant="outline" size="sm">
+                        <RefreshCw className="w-4 h-4 mr-1" />
+                        {tGrounding('refresh')}
+                    </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{tGrounding('unknownSubtitle')}</p>
+
+                {clusterError && (
+                    <div className="p-2 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs">
+                        {clusterError}
+                    </div>
+                )}
+                {clusterNotice && (
+                    <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs">
+                        {clusterNotice}
+                    </div>
+                )}
+
+                {clustersLoading ? (
+                    <div className="flex items-center justify-center py-4">
+                        <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent" />
+                    </div>
+                ) : clusters.length === 0 ? (
+                    <div className="py-4 text-xs text-muted-foreground">
+                        {tGrounding('unknownEmpty')}
+                        <div>{tGrounding('unknownHint')}</div>
+                    </div>
+                ) : (
+                    <div className="space-y-2">
+                        {clusters.map(cluster => (
+                            <div
+                                key={cluster.id}
+                                className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2"
+                            >
+                                {cluster.sampleCropUrl ? (
+                                    <img
+                                        src={cluster.sampleCropUrl}
+                                        alt={cluster.label ?? tGrounding('unknownLabel')}
+                                        className="h-10 w-10 rounded-md object-cover border border-border/60"
+                                    />
+                                ) : (
+                                    <div className="h-10 w-10 rounded-md border border-border/60 bg-muted/40 flex items-center justify-center text-xs text-muted-foreground">
+                                        ?
+                                    </div>
+                                )}
+                                <div className="flex-1">
+                                    <div className="text-sm font-medium text-foreground">
+                                        {cluster.label ?? tGrounding('unknownLabel')}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                        {tGrounding('unknownCount', { count: cluster.appearanceCount })}
+                                    </div>
+                                </div>
+                                <Button
+                                    onClick={() => handlePromoteCluster(cluster.id)}
+                                    size="sm"
+                                    variant="outline"
+                                    isLoading={promotingClusterId === cluster.id}
+                                >
+                                    {tGrounding('promote')}
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
 
             {/* Add Form Modal */}
             {showForm && (

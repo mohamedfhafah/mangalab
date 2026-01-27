@@ -40,6 +40,7 @@ import {
 import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
 import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
 import { ensureAppearanceEmbeddingsForPage } from '@/lib/characters/embedding-extraction';
+import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
@@ -310,6 +311,7 @@ export async function POST(
                         await ensurePanelsForPage(pageId, base64Image, sourceUrl);
                         await ensureAppearancesForPage(pageId);
                         await ensureAppearanceEmbeddingsForPage(pageId);
+                        await assignUnknownClustersForPage(pageId);
                     } catch (err) {
                         logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
                     }
