@@ -45,6 +45,7 @@ import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
 import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
 import { associateBubblesToAppearances, ensurePageOcr } from '@/lib/characters/ocr';
 import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
+import { buildPaletteLockedPromptForPage } from '@/lib/characters/prompt-builder';
 
 const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;
@@ -383,7 +384,14 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     }
 
                     let characterRef: string | undefined;
-                    if (activeProfiles.length > 0) {
+                    const groundedPrompt = isCharacterGroundingEnabled()
+                        ? await buildPaletteLockedPromptForPage(page.id)
+                        : null;
+
+                    if (groundedPrompt) {
+                        characterRef = groundedPrompt;
+                        referenceImages = [];
+                    } else if (activeProfiles.length > 0) {
                         const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
                         const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
                         const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
