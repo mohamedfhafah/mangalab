@@ -389,6 +389,18 @@ model AppearanceEvidence {
   appearance CharacterAppearance @relation(fields: [appearanceId], references: [id], onDelete: Cascade)
 }
 
+model Embedding {
+  id     String @id @default(cuid())
+  model  String
+  dims   Int
+  values Json
+  meta   Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([model])
+}
+
 enum PageStatus {
   PENDING
   ANALYZING
