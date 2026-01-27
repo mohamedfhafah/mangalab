@@ -1429,7 +1429,8 @@
             "promoteSuccess": "Groupe promu en {name}.",
             "loadFailed": "Impossible de charger les groupes",
             "promoteFailed": "Impossible de promouvoir le groupe",
-            "refresh": "Actualiser"
+            "refresh": "Actualiser",
+            "seriesMissing": "Associez ce projet à une série pour gérer les groupes inconnus."
         },
         "review": {
             "button": "Revoir les correspondances",
@@ -1467,6 +1468,7 @@
             "empty": "Aucune suggestion de palette.",
             "emptyHint": "Lancez l'inférence après avoir ajouté des images de référence.",
             "loadFailed": "Impossible d'inférer les palettes",
+            "seriesMissing": "Associez ce projet à une série avant d'inférer les palettes.",
             "confirm": "Confirmer",
             "confirmFailed": "Impossible d'enregistrer la palette",
             "confirmSuccess": "Palette enregistrée pour {name}.",

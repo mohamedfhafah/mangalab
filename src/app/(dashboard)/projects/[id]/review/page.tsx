@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
+import { buttonVariants } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 
@@ -256,12 +257,16 @@ export default function CharacterReviewPage() {
         <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
             <div className="flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-center md:justify-between">
                 <div className="space-y-2">
-                    <Button asChild variant="ghost" className="gap-2 px-0 text-muted-foreground hover:text-foreground">
-                        <Link href={projectPath}>
-                            <ArrowLeft className="w-4 h-4" />
-                            {t('back')}
-                        </Link>
-                    </Button>
+                    <Link
+                        href={projectPath}
+                        className={buttonVariants({
+                            variant: 'ghost',
+                            className: 'gap-2 px-0 text-muted-foreground hover:text-foreground',
+                        })}
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                        {t('back')}
+                    </Link>
                     <h1 className="text-3xl font-bold text-foreground">{t('title')}</h1>
                     <p className="text-muted-foreground">{t('subtitle')}</p>
                 </div>

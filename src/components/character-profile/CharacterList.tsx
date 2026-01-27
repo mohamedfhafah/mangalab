@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 
 interface CharacterListProps {
     projectId: string;
+    seriesId?: string | null;
     onRecolorize?: () => void;
     hasColoredPages?: boolean;
 }
@@ -49,7 +50,7 @@ function PaletteChip({ color, label }: { color: string; label: string }) {
     );
 }
 
-export function CharacterList({ projectId, onRecolorize, hasColoredPages = false }: CharacterListProps) {
+export function CharacterList({ projectId, seriesId, onRecolorize, hasColoredPages = false }: CharacterListProps) {
     const tLibrary = useTranslations('characters.library');
     const tCard = useTranslations('characters.card');
     const tGrounding = useTranslations('characters.grounding');
@@ -76,6 +77,7 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     const [paletteError, setPaletteError] = useState('');
     const [paletteNotice, setPaletteNotice] = useState('');
     const [confirmingPaletteId, setConfirmingPaletteId] = useState<string | null>(null);
+    const hasSeries = Boolean(seriesId);
 
     const fetchCharacters = useCallback(async () => {
         try {
@@ -98,9 +100,17 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     }, [fetchCharacters]);
 
     const fetchClusters = useCallback(async () => {
+        if (!seriesId) {
+            setClusters([]);
+            setClusterError('');
+            setClusterNotice(tGrounding('seriesMissing'));
+            setClustersLoading(false);
+            return;
+        }
         try {
             setClustersLoading(true);
             setClusterError('');
+            setClusterNotice('');
             const response = await fetch(`/api/projects/${projectId}/characters/unknown-clusters`);
             const data = await response.json();
 
@@ -114,13 +124,20 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
         } finally {
             setClustersLoading(false);
         }
-    }, [projectId, tGrounding]);
+    }, [projectId, seriesId, tGrounding]);
 
     useEffect(() => {
         fetchClusters();
     }, [fetchClusters]);
 
     const handleInferPalettes = useCallback(async () => {
+        if (!seriesId) {
+            setPaletteError('');
+            setPaletteNotice(tPalettes('seriesMissing'));
+            setPaletteCandidates([]);
+            setPaletteHasRun(false);
+            return;
+        }
         setPaletteLoading(true);
         setPaletteError('');
         setPaletteNotice('');
@@ -140,7 +157,7 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
         } finally {
             setPaletteLoading(false);
         }
-    }, [projectId, tPalettes]);
+    }, [projectId, seriesId, tPalettes]);
 
     const handleConfirmPalette = async (candidate: PaletteCandidate) => {
         setConfirmingPaletteId(candidate.referenceAssetId);
@@ -400,7 +417,13 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
                         <Palette className="w-4 h-4 text-primary" />
                         <div className="text-sm font-semibold text-foreground">{tPalettes('title')}</div>
                     </div>
-                    <Button onClick={handleInferPalettes} variant="outline" size="sm" isLoading={paletteLoading}>
+                    <Button
+                        onClick={handleInferPalettes}
+                        variant="outline"
+                        size="sm"
+                        isLoading={paletteLoading}
+                        disabled={!hasSeries || paletteLoading}
+                    >
                         <RefreshCw className="w-4 h-4 mr-1" />
                         {paletteCandidates.length ? tPalettes('refresh') : tPalettes('run')}
                     </Button>
@@ -486,7 +509,7 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
                         <Sparkles className="w-4 h-4 text-primary" />
                         <div className="text-sm font-semibold text-foreground">{tGrounding('unknownTitle')}</div>
                     </div>
-                    <Button onClick={fetchClusters} variant="outline" size="sm">
+                    <Button onClick={fetchClusters} variant="outline" size="sm" disabled={!hasSeries || clustersLoading}>
                         <RefreshCw className="w-4 h-4 mr-1" />
                         {tGrounding('refresh')}
                     </Button>

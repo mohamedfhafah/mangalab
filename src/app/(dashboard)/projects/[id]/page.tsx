@@ -41,6 +41,7 @@ interface Project {
     createdAt: string;
     pages: Page[];
     aiModel: string;
+    seriesId?: string | null;
 }
 
 type ViewTab = 'original' | 'colorized' | 'translated' | 'combined';
@@ -589,6 +590,7 @@ export default function ProjectPage() {
                         <div className="overflow-y-auto custom-scrollbar p-3 flex-1">
                             <CharacterList
                                 projectId={project.id}
+                                seriesId={project.seriesId}
                                 hasColoredPages={project.pages.some(p => p.colorizedUrl)}
                                 onRecolorize={async () => {
                                     // Re-process all pages with updated character profiles
