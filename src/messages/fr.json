@@ -1510,7 +1510,11 @@
             "outfitPrimary": "Couleur principale",
             "outfitSecondary": "Couleur secondaire",
             "addTitle": "Ajouter une palette",
-            "editTitle": "Modifier la palette"
+            "editTitle": "Modifier la palette",
+            "warningMissing": "Palette manquante",
+            "warningLow": "Confiance faible",
+            "quickFix": "Correction rapide",
+            "suggestions": "Inférer les palettes"
         },
         "references": {
             "title": "Références",
@@ -1531,6 +1535,7 @@
             "saveCharacter": "Impossible d'enregistrer le personnage",
             "saveVariant": "Impossible d'enregistrer la variante",
             "savePalette": "Impossible d'enregistrer la palette",
+            "loadPaletteSuggestions": "Impossible d'inférer les palettes",
             "uploadReference": "Impossible de téléverser la référence",
             "deleteFailed": "Suppression impossible"
         },
@@ -1539,6 +1544,7 @@
             "characterSaved": "Personnage enregistré.",
             "variantSaved": "Variante enregistrée.",
             "paletteSaved": "Palette enregistrée.",
+            "paletteSuggestions": "Suggestions de palettes prêtes.",
             "referenceUploaded": "Référence téléversée.",
             "deleteSuccess": "Suppression réussie."
         }
