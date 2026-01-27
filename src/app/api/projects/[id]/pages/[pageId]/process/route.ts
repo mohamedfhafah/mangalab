@@ -37,6 +37,7 @@ import {
     selectCharacterStrategy,
     type GroundingSnapshot,
 } from '@/lib/characters/grounding';
+import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
@@ -302,6 +303,13 @@ export async function POST(
             try {
                 // F3 FIX: Use getFileAsBase64 which handles both local files and Vercel Blob URLs
                 const base64Image = await getFileAsBase64(sourceUrl);
+                if (isCharacterGroundingEnabled()) {
+                    try {
+                        await ensurePanelsForPage(pageId, base64Image, sourceUrl);
+                    } catch (err) {
+                        logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
+                    }
+                }
                 let outputBase64 = '';
 
                 let colorizedUrl = page.colorizedUrl;
