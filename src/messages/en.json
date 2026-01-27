@@ -1558,6 +1558,26 @@
             "empty": "No references yet.",
             "unassigned": "Unassigned references"
         },
+        "bootstrap": {
+            "title": "Series bootstrap",
+            "statusLabel": "Status",
+            "statusIdle": "Not run",
+            "statusQueued": "Queued",
+            "statusRunning": "Running",
+            "statusCompleted": "Completed",
+            "statusFailed": "Failed",
+            "statusSkipped": "Skipped",
+            "summaryEmpty": "No bootstrap data yet.",
+            "queryLabel": "Query: {query}",
+            "sourcesLabel": "Sources: {sources}",
+            "countsLabel": "Characters: {characters} | References: {references} | Palettes: {palettes} | Embeddings: {embeddings} | Profiles: {profiles}",
+            "lastError": "Last error: {error}",
+            "refresh": "Refresh",
+            "retry": "Retry",
+            "loading": "Loading status...",
+            "disabled": "Bootstrap is disabled.",
+            "queuedNotice": "Bootstrap queued."
+        },
         "delete": {
             "title": "Delete item",
             "message": "Delete this item {name}?",

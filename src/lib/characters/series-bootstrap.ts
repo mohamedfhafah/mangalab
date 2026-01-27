@@ -32,7 +32,7 @@ export function isSeriesBootstrapEnabled(env: NodeJS.ProcessEnv = process.env): 
     return flag === 'true';
 }
 
-export async function shouldQueueSeriesBootstrap(seriesId: string): Promise<boolean> {
+export async function shouldQueueSeriesBootstrap(seriesId: string, options?: { force?: boolean }): Promise<boolean> {
     const [characterCount, inProgress] = await Promise.all([
         prisma.seriesCharacter.count({ where: { seriesId } }),
         prisma.seriesBootstrapJob.findFirst({
@@ -44,15 +44,16 @@ export async function shouldQueueSeriesBootstrap(seriesId: string): Promise<bool
         }),
     ]);
 
-    if (characterCount > 0) return false;
+    if (characterCount > 0 && !options?.force) return false;
     return !inProgress;
 }
 
 export async function queueSeriesBootstrapJob(params: {
     seriesId: string;
     projectId?: string | null;
+    force?: boolean;
 }): Promise<{ id: string } | null> {
-    const shouldQueue = await shouldQueueSeriesBootstrap(params.seriesId);
+    const shouldQueue = await shouldQueueSeriesBootstrap(params.seriesId, { force: params.force });
     if (!shouldQueue) return null;
 
     const job = await prisma.seriesBootstrapJob.create({
@@ -62,7 +63,8 @@ export async function queueSeriesBootstrapJob(params: {
             status: JobStatus.QUEUED,
             metadata: {
                 phase: 0,
-                note: 'Auto-bootstrap queued',
+                note: params.force ? 'Manual bootstrap queued' : 'Auto-bootstrap queued',
+                force: Boolean(params.force),
             },
         },
         select: { id: true },
@@ -529,6 +531,7 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
     const baseMetadata = job.metadata && typeof job.metadata === 'object'
         ? job.metadata as Record<string, unknown>
         : {};
+    const force = Boolean(baseMetadata.force);
 
     await prisma.seriesBootstrapJob.update({
         where: { id: jobId },
@@ -567,7 +570,7 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
         }
 
         const existingCount = await prisma.seriesCharacter.count({ where: { seriesId: series.id } });
-        if (existingCount > 0) {
+        if (existingCount > 0 && !force) {
             logger.info('Bootstrap skipped; series already has characters', { seriesId: series.id, existingCount });
             await prisma.seriesBootstrapJob.update({
                 where: { id: jobId },
@@ -586,6 +589,9 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                 },
             });
             return;
+        }
+        if (existingCount > 0 && force) {
+            logger.info('Bootstrap forced with existing characters', { seriesId: series.id, existingCount });
         }
 
         logger.info('Running bootstrap search', {

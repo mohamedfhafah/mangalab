@@ -1556,6 +1556,26 @@
             "empty": "Aucune référence.",
             "unassigned": "Références non assignées"
         },
+        "bootstrap": {
+            "title": "Initialisation de la série",
+            "statusLabel": "Statut",
+            "statusIdle": "Non lancé",
+            "statusQueued": "En file",
+            "statusRunning": "En cours",
+            "statusCompleted": "Terminé",
+            "statusFailed": "Échoué",
+            "statusSkipped": "Ignoré",
+            "summaryEmpty": "Aucune donnée d'initialisation pour le moment.",
+            "queryLabel": "Requête : {query}",
+            "sourcesLabel": "Sources : {sources}",
+            "countsLabel": "Personnages : {characters} | Références : {references} | Palettes : {palettes} | Embeddings : {embeddings} | Profils : {profiles}",
+            "lastError": "Dernière erreur : {error}",
+            "refresh": "Actualiser",
+            "retry": "Relancer",
+            "loading": "Chargement du statut...",
+            "disabled": "Initialisation désactivée.",
+            "queuedNotice": "Initialisation mise en file."
+        },
         "delete": {
             "title": "Supprimer l'élément",
             "message": "Supprimer cet élément {name} ?",
