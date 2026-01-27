@@ -38,6 +38,7 @@ import {
     selectCharacterStrategy,
     type GroundingSnapshot,
 } from '@/lib/characters/grounding';
+import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
 
 const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;
@@ -258,6 +259,13 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 });
 
                 const base64Image = await getFileAsBase64(page.originalUrl);
+                if (isCharacterGroundingEnabled()) {
+                    try {
+                        await ensurePanelsForPage(page.id, base64Image, page.originalUrl);
+                    } catch (err) {
+                        logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
+                    }
+                }
 
                 let resultBase64 = '';
                 let validationFailed = false;
