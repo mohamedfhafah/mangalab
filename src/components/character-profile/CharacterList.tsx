@@ -56,6 +56,7 @@ export function CharacterList({ projectId, seriesId, onRecolorize, hasColoredPag
     const tGrounding = useTranslations('characters.grounding');
     const tPalettes = useTranslations('characters.palettes');
     const tReview = useTranslations('characters.review');
+    const paletteSeriesMissing = tPalettes('seriesMissing');
     const [characters, setCharacters] = useState<CharacterProfileData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -127,13 +128,30 @@ export function CharacterList({ projectId, seriesId, onRecolorize, hasColoredPag
     }, [projectId, seriesId, tGrounding]);
 
     useEffect(() => {
+        if (!seriesId) {
+            if (paletteNotice !== paletteSeriesMissing) {
+                setPaletteNotice(paletteSeriesMissing);
+            }
+            setPaletteError('');
+            setPaletteCandidates([]);
+            setPaletteHasRun(false);
+            setPaletteLoading(false);
+            return;
+        }
+
+        if (paletteNotice === paletteSeriesMissing) {
+            setPaletteNotice('');
+        }
+    }, [paletteNotice, paletteSeriesMissing, seriesId]);
+
+    useEffect(() => {
         fetchClusters();
     }, [fetchClusters]);
 
     const handleInferPalettes = useCallback(async () => {
         if (!seriesId) {
             setPaletteError('');
-            setPaletteNotice(tPalettes('seriesMissing'));
+            setPaletteNotice(paletteSeriesMissing);
             setPaletteCandidates([]);
             setPaletteHasRun(false);
             return;
