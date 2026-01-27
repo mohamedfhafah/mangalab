@@ -53,7 +53,9 @@ export interface ButtonProps
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ({ className, variant, size, asChild = false, isLoading, icon: Icon, children, ...props }, ref) => {
-        const Comp = asChild ? Slot : "button"
+        const childCount = React.Children.count(children);
+        const safeAsChild = asChild && childCount === 1;
+        const Comp = safeAsChild ? Slot : "button";
 
         const renderIcon = () => {
             if (!Icon) return null;
@@ -72,6 +74,10 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             if (size === 'icon' && !props['aria-label']) {
                 logger.warn('Accessibility: icon button missing aria-label');
             }
+        }
+
+        if (process.env.NODE_ENV === 'development' && asChild && !safeAsChild) {
+            logger.warn('Button asChild expects a single child element.');
         }
 
         return (
