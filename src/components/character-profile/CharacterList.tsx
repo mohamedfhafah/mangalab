@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui';
+import { buttonVariants } from '@/components/ui/Button';
 import { Plus, RefreshCw, Users, AlertCircle, BookOpen, Sparkles, Palette } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
 import { CharacterForm, CharacterFormData } from './CharacterForm';
@@ -325,12 +326,13 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
                     </h3>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={`/projects/${projectId}/review`}>
-                            <AlertCircle className="w-4 h-4 mr-1" />
-                            {tReview('button')}
-                        </Link>
-                    </Button>
+                    <Link
+                        href={`/projects/${projectId}/review`}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                    >
+                        <AlertCircle className="w-4 h-4 mr-1" />
+                        {tReview('button')}
+                    </Link>
                     <Button onClick={() => setShowLibraryPicker(true)} variant="outline" size="sm">
                         <BookOpen className="w-4 h-4 mr-1" />
                         {tLibrary('import')}
