@@ -1,4 +1,4 @@
-import { JobStatus } from '@prisma/client';
+import { JobStatus, type CharacterPalette } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { searchCharactersOnline, type SearchMediaType } from '@/lib/characters/character-search';
@@ -146,6 +146,162 @@ function buildReferenceLabel(profile: NormalizedCharacterProfile): string {
     const source = profile.sources?.[0]?.source?.trim();
     if (!source) return 'bootstrap:search';
     return `bootstrap:${source}`;
+}
+
+const selectBestPalette = (palettes: CharacterPalette[]): CharacterPalette | null => {
+    if (palettes.length === 0) return null;
+    const sorted = [...palettes].sort((a, b) => {
+        const confidenceDiff = (b.confidence ?? 0) - (a.confidence ?? 0);
+        if (confidenceDiff !== 0) return confidenceDiff;
+        return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+    return sorted[0];
+};
+
+async function syncProjectProfilesFromSeries(params: {
+    projectId: string;
+    seriesId: string;
+    normalizedProfiles: NormalizedCharacterProfile[];
+}): Promise<{
+    projectId: string;
+    created: number;
+    skippedExisting: number;
+    skippedNoPalette: number;
+    skippedProject: boolean;
+    reason?: string;
+    finishedAt: string;
+}> {
+    const project = await prisma.project.findFirst({
+        where: { id: params.projectId, seriesId: params.seriesId },
+        select: { id: true },
+    });
+
+    if (!project) {
+        return {
+            projectId: params.projectId,
+            created: 0,
+            skippedExisting: 0,
+            skippedNoPalette: 0,
+            skippedProject: true,
+            reason: 'project_missing_or_series_mismatch',
+            finishedAt: new Date().toISOString(),
+        };
+    }
+
+    const existingProfiles = await prisma.characterProfile.findMany({
+        where: { projectId: params.projectId },
+        select: { name: true },
+    });
+    const existingKeys = new Set(existingProfiles.map(profile => buildNameKey(profile.name)));
+
+    const seriesCharacters = await prisma.seriesCharacter.findMany({
+        where: { seriesId: params.seriesId },
+        select: { id: true, name: true, description: true, aliases: true, features: true },
+    });
+    const seriesCharacterIds = seriesCharacters.map(character => character.id);
+
+    const palettes = await prisma.characterPalette.findMany({
+        where: {
+            seriesCharacterId: { in: seriesCharacterIds },
+            variantId: null,
+        },
+    });
+    const palettesByCharacter = new Map<string, CharacterPalette[]>();
+    for (const palette of palettes) {
+        if (!palette.seriesCharacterId) continue;
+        const list = palettesByCharacter.get(palette.seriesCharacterId) ?? [];
+        list.push(palette);
+        palettesByCharacter.set(palette.seriesCharacterId, list);
+    }
+
+    const bestPaletteByCharacter = new Map<string, CharacterPalette>();
+    for (const [characterId, list] of palettesByCharacter.entries()) {
+        const best = selectBestPalette(list);
+        if (best) {
+            bestPaletteByCharacter.set(characterId, best);
+        }
+    }
+
+    const referenceAssets = await prisma.referenceAsset.findMany({
+        where: {
+            seriesId: params.seriesId,
+            seriesCharacterId: { in: seriesCharacterIds },
+        },
+        select: { seriesCharacterId: true, imageUrl: true, confidence: true },
+    });
+    const referenceByCharacter = new Map<string, { imageUrl: string; confidence: number }>();
+    for (const asset of referenceAssets) {
+        if (!asset.seriesCharacterId) continue;
+        const confidence = asset.confidence ?? 1;
+        const existing = referenceByCharacter.get(asset.seriesCharacterId);
+        if (!existing || confidence > existing.confidence) {
+            referenceByCharacter.set(asset.seriesCharacterId, {
+                imageUrl: asset.imageUrl,
+                confidence,
+            });
+        }
+    }
+
+    const normalizedByKey = new Map(
+        params.normalizedProfiles.map(profile => [buildNameKey(profile.name), profile])
+    );
+
+    let skippedExisting = 0;
+    let skippedNoPalette = 0;
+    const toCreate = [];
+
+    for (const character of seriesCharacters) {
+        const key = buildNameKey(character.name);
+        if (existingKeys.has(key)) {
+            skippedExisting += 1;
+            continue;
+        }
+
+        const palette = bestPaletteByCharacter.get(character.id);
+        if (!palette) {
+            skippedNoPalette += 1;
+            continue;
+        }
+
+        const normalized = normalizedByKey.get(key);
+        const referenceImageUrl = normalized?.referenceImageUrl
+            || referenceByCharacter.get(character.id)?.imageUrl
+            || null;
+        const sources = normalized?.sources ?? null;
+
+        toCreate.push({
+            projectId: params.projectId,
+            name: character.name,
+            description: character.description ?? null,
+            aliases: character.aliases ?? [],
+            hairColor: palette.hairColor,
+            eyeColor: palette.eyeColor,
+            skinTone: palette.skinTone,
+            outfits: palette.outfits,
+            features: character.features ?? null,
+            referenceImageUrl,
+            sources,
+            colorMeta: {
+                hairColor: { explicit: true },
+                eyeColor: { explicit: true },
+                skinTone: { explicit: true },
+                outfits: { explicit: true },
+            },
+        });
+    }
+
+    const created = toCreate.length
+        ? await prisma.characterProfile.createMany({ data: toCreate, skipDuplicates: true })
+        : { count: 0 };
+
+    return {
+        projectId: params.projectId,
+        created: created.count,
+        skippedExisting,
+        skippedNoPalette,
+        skippedProject: false,
+        finishedAt: new Date().toISOString(),
+    };
 }
 
 function mergeProfiles(
@@ -363,7 +519,7 @@ async function buildSeriesCharacterEmbeddings(params: {
 export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
     const job = await prisma.seriesBootstrapJob.findUnique({
         where: { id: jobId },
-        select: { id: true, status: true, seriesId: true, metadata: true },
+        select: { id: true, status: true, seriesId: true, projectId: true, metadata: true },
     });
 
     if (!job || job.status !== JobStatus.QUEUED) {
@@ -688,6 +844,31 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
             failedEmbeddings: phase3Meta.failedEmbeddings,
         });
 
+        const phase4Meta = job.projectId
+            ? await syncProjectProfilesFromSeries({
+                projectId: job.projectId,
+                seriesId: series.id,
+                normalizedProfiles: normalized,
+            })
+            : {
+                projectId: null,
+                created: 0,
+                skippedExisting: 0,
+                skippedNoPalette: 0,
+                skippedProject: true,
+                reason: 'no_project_id',
+                finishedAt: new Date().toISOString(),
+            };
+
+        logger.info('Bootstrap project profile sync completed', {
+            projectId: phase4Meta.projectId,
+            created: phase4Meta.created,
+            skippedExisting: phase4Meta.skippedExisting,
+            skippedNoPalette: phase4Meta.skippedNoPalette,
+            skippedProject: phase4Meta.skippedProject,
+            reason: phase4Meta.reason,
+        });
+
         const embeddingAvailable = phase3Meta.charactersWithReferences === 0
             || (phase3Meta.primaryEmbeddingsCreated + phase3Meta.primaryEmbeddingsExisting) > 0;
 
@@ -703,6 +884,7 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                         phase1: phase1Meta ?? {},
                         phase2: phase2Meta,
                         phase3: phase3Meta,
+                        phase4: phase4Meta,
                     },
                 },
             });
@@ -719,6 +901,7 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                     phase1: phase1Meta ?? {},
                     phase2: phase2Meta,
                     phase3: phase3Meta,
+                    phase4: phase4Meta,
                 },
             },
         });
@@ -742,6 +925,10 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                         finishedAt: new Date().toISOString(),
                     },
                     phase3: {
+                        error: errorMessage,
+                        finishedAt: new Date().toISOString(),
+                    },
+                    phase4: {
                         error: errorMessage,
                         finishedAt: new Date().toISOString(),
                     },
