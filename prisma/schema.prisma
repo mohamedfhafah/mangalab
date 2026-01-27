@@ -360,6 +360,7 @@ model CharacterAppearance {
   status         AppearanceStatus @default(UNKNOWN)
   seriesCharacterId String?
   variantId         String?
+  embeddingId       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -367,12 +368,14 @@ model CharacterAppearance {
   panel          Panel             @relation(fields: [panelId], references: [id], onDelete: Cascade)
   seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id], onDelete: SetNull)
   variant        CharacterVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  embedding      Embedding?        @relation(fields: [embeddingId], references: [id], onDelete: SetNull)
   evidence       AppearanceEvidence?
 
   @@unique([panelId, appearanceIndex])
   @@index([panelId])
   @@index([seriesCharacterId])
   @@index([variantId])
+  @@index([embeddingId])
 }
 
 model AppearanceEvidence {
@@ -395,10 +398,15 @@ model Embedding {
   dims   Int
   values Json
   meta   Json?
+  entityType String?
+  entityId   String?
 
   createdAt DateTime @default(now())
 
+  appearances CharacterAppearance[]
+
   @@index([model])
+  @@index([entityType, entityId])
 }
 
 enum PageStatus {

@@ -40,6 +40,8 @@ describe('embedding-store', () => {
                 dims: 3,
                 values: [0.1, 0.2, 0.3],
                 meta: null,
+                entityType: null,
+                entityId: null,
             },
         });
     });

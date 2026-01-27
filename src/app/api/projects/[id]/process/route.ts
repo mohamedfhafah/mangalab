@@ -40,6 +40,7 @@ import {
 } from '@/lib/characters/grounding';
 import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
 import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
+import { ensureAppearanceEmbeddingsForPage } from '@/lib/characters/embedding-extraction';
 
 const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;
@@ -264,6 +265,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     try {
                         await ensurePanelsForPage(page.id, base64Image, page.originalUrl);
                         await ensureAppearancesForPage(page.id);
+                        await ensureAppearanceEmbeddingsForPage(page.id);
                     } catch (err) {
                         logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
                     }
