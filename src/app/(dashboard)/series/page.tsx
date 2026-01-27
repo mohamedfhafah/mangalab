@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import { DEFAULT_COLOR, DEFAULT_SKIN_TONE, normalizeOutfits } from '@/lib/characters/character-profile';
 import {
     Plus,
+    Sparkles,
     Library,
     Users,
     Palette as PaletteIcon,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 const logger = createLogger('series-page');
+const PALETTE_REVIEW_THRESHOLD = 0.7;
 
 type SeriesSummary = {
     id: string;
@@ -42,6 +44,21 @@ type CharacterPalette = {
     outfits: unknown;
     confidence?: number | null;
     source?: string | null;
+};
+
+type PaletteCandidate = {
+    seriesCharacterId: string;
+    variantId: string | null;
+    characterName: string;
+    variantName: string | null;
+    hairColor: string;
+    eyeColor: string;
+    skinTone: string;
+    outfits: Array<{ name: string; primary: string; secondary?: string }>;
+    confidence: number;
+    source: string;
+    referenceAssetId: string;
+    referenceAssetUrl: string;
 };
 
 type ReferenceAsset = {
@@ -101,6 +118,29 @@ type PaletteDraft = {
     outfitPrimary: string;
     outfitSecondary: string;
 };
+
+type PaletteStatus = 'ok' | 'missing' | 'low';
+
+type PaletteContext = {
+    characterId: string;
+    variantId: string | null;
+    palette: CharacterPalette | null;
+    suggestion?: PaletteCandidate | null;
+};
+
+const getPaletteStatus = (palettes: CharacterPalette[]): PaletteStatus => {
+    if (!palettes || palettes.length === 0) return 'missing';
+    const confidences = palettes
+        .map(palette => palette.confidence)
+        .filter((value): value is number => typeof value === 'number');
+    if (confidences.length === 0) return 'ok';
+    const best = Math.max(...confidences);
+    return best < PALETTE_REVIEW_THRESHOLD ? 'low' : 'ok';
+};
+
+const makePaletteKey = (characterId: string, variantId: string | null) => (
+    `${characterId}:${variantId ?? 'base'}`
+);
 
 function ColorSwatch({ color, label }: { color: string; label: string }) {
     return (
@@ -367,12 +407,14 @@ function ColorField({
 function PaletteModal({
     open,
     initial,
+    prefill,
     onClose,
     onSave,
     isSaving,
 }: {
     open: boolean;
     initial: CharacterPalette | null;
+    prefill?: PaletteDraft | null;
     onClose: () => void;
     onSave: (data: PaletteDraft) => void;
     isSaving: boolean;
@@ -391,19 +433,35 @@ function PaletteModal({
     useEffect(() => {
         if (!open) return;
         queueMicrotask(() => {
-            const outfits = normalizeOutfits(initial?.outfits);
-            const outfit = outfits[0] || { name: 'Default', primary: DEFAULT_COLOR };
+            if (initial) {
+                const outfits = normalizeOutfits(initial.outfits);
+                const outfit = outfits[0] || { name: 'Default', primary: DEFAULT_COLOR };
+                setForm({
+                    label: initial.label ?? '',
+                    hairColor: initial.hairColor ?? DEFAULT_COLOR,
+                    eyeColor: initial.eyeColor ?? DEFAULT_COLOR,
+                    skinTone: initial.skinTone ?? DEFAULT_SKIN_TONE,
+                    outfitName: outfit.name || 'Default',
+                    outfitPrimary: outfit.primary || DEFAULT_COLOR,
+                    outfitSecondary: outfit.secondary || '',
+                });
+                return;
+            }
+            if (prefill) {
+                setForm(prefill);
+                return;
+            }
             setForm({
-                label: initial?.label ?? '',
-                hairColor: initial?.hairColor ?? DEFAULT_COLOR,
-                eyeColor: initial?.eyeColor ?? DEFAULT_COLOR,
-                skinTone: initial?.skinTone ?? DEFAULT_SKIN_TONE,
-                outfitName: outfit.name || 'Default',
-                outfitPrimary: outfit.primary || DEFAULT_COLOR,
-                outfitSecondary: outfit.secondary || '',
+                label: '',
+                hairColor: DEFAULT_COLOR,
+                eyeColor: DEFAULT_COLOR,
+                skinTone: DEFAULT_SKIN_TONE,
+                outfitName: 'Default',
+                outfitPrimary: DEFAULT_COLOR,
+                outfitSecondary: '',
             });
         });
-    }, [open, initial]);
+    }, [open, initial, prefill]);
 
     const handleSave = () => {
         onSave({
@@ -547,8 +605,10 @@ export default function SeriesPage() {
     const [variantSaving, setVariantSaving] = useState(false);
 
     const [paletteModalOpen, setPaletteModalOpen] = useState(false);
-    const [paletteContext, setPaletteContext] = useState<{ characterId: string; variantId: string | null; palette: CharacterPalette | null } | null>(null);
+    const [paletteContext, setPaletteContext] = useState<PaletteContext | null>(null);
     const [paletteSaving, setPaletteSaving] = useState(false);
+    const [paletteSuggestions, setPaletteSuggestions] = useState<PaletteCandidate[]>([]);
+    const [paletteSuggesting, setPaletteSuggesting] = useState(false);
 
     const [confirmTarget, setConfirmTarget] = useState<{
         type: 'character' | 'variant' | 'palette' | 'reference';
@@ -617,6 +677,7 @@ export default function SeriesPage() {
 
     useEffect(() => {
         if (selectedSeriesId) {
+            setPaletteSuggestions([]);
             fetchSeriesDetail(selectedSeriesId);
         } else {
             setSeriesDetail(null);
@@ -627,6 +688,33 @@ export default function SeriesPage() {
         setActionError('');
         setActionNotice('');
     };
+
+    const suggestionMap = useMemo(() => {
+        const map = new Map<string, PaletteCandidate>();
+        for (const candidate of paletteSuggestions) {
+            map.set(makePaletteKey(candidate.seriesCharacterId, candidate.variantId), candidate);
+        }
+        return map;
+    }, [paletteSuggestions]);
+
+    const buildDraftFromCandidate = useCallback((candidate: PaletteCandidate): PaletteDraft => {
+        const outfits = normalizeOutfits(candidate.outfits);
+        const outfit = outfits[0] || { name: 'Default', primary: candidate.hairColor };
+        return {
+            label: candidate.variantName ?? '',
+            hairColor: candidate.hairColor,
+            eyeColor: candidate.eyeColor,
+            skinTone: candidate.skinTone,
+            outfitName: outfit.name || 'Default',
+            outfitPrimary: outfit.primary || candidate.hairColor,
+            outfitSecondary: outfit.secondary || '',
+        };
+    }, []);
+
+    const palettePrefill = useMemo(() => {
+        if (!paletteContext || paletteContext.palette || !paletteContext.suggestion) return null;
+        return buildDraftFromCandidate(paletteContext.suggestion);
+    }, [paletteContext, buildDraftFromCandidate]);
 
     const handleCreateSeries = async () => {
         const name = newSeriesName.trim();
@@ -739,13 +827,21 @@ export default function SeriesPage() {
                 primary: data.outfitPrimary,
                 ...(data.outfitSecondary ? { secondary: data.outfitSecondary } : {}),
             };
-            const payload = {
+            const payload: Record<string, unknown> = {
                 label: data.label || null,
                 hairColor: data.hairColor,
                 eyeColor: data.eyeColor,
                 skinTone: data.skinTone,
                 outfits: [outfit],
             };
+            if (paletteContext.suggestion) {
+                payload.confidence = paletteContext.suggestion.confidence;
+                payload.source = paletteContext.suggestion.source;
+                payload.meta = {
+                    referenceAssetId: paletteContext.suggestion.referenceAssetId,
+                    referenceAssetUrl: paletteContext.suggestion.referenceAssetUrl,
+                };
+            }
 
             const response = await fetch(
                 paletteContext.palette
@@ -777,6 +873,27 @@ export default function SeriesPage() {
             setActionError(error instanceof Error ? error.message : t('errors.savePalette'));
         } finally {
             setPaletteSaving(false);
+        }
+    };
+
+    const handleLoadPaletteSuggestions = async () => {
+        if (!selectedSeriesId) return;
+        setPaletteSuggesting(true);
+        resetNotices();
+        try {
+            const response = await fetch(`/api/series/${selectedSeriesId}/palettes/infer`, {
+                method: 'POST',
+            });
+            const body = await response.json();
+            if (!response.ok) {
+                throw new Error(body.error || t('errors.loadPaletteSuggestions'));
+            }
+            setPaletteSuggestions(body.candidates || []);
+            setActionNotice(t('notices.paletteSuggestions'));
+        } catch (error) {
+            setActionError(error instanceof Error ? error.message : t('errors.loadPaletteSuggestions'));
+        } finally {
+            setPaletteSuggesting(false);
         }
     };
 
@@ -976,6 +1093,15 @@ export default function SeriesPage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
+                                            onClick={handleLoadPaletteSuggestions}
+                                            isLoading={paletteSuggesting}
+                                        >
+                                            <Sparkles size={14} className="mr-1" />
+                                            {t('palettes.suggestions')}
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
                                             onClick={() => {
                                                 setEditingCharacter(null);
                                                 setCharacterModalOpen(true);
@@ -1023,12 +1149,32 @@ export default function SeriesPage() {
                                             const aliasText = character.aliases?.length
                                                 ? character.aliases.join(', ')
                                                 : null;
+                                            const paletteStatus = getPaletteStatus(character.palettes);
+                                            const paletteSuggestion = suggestionMap.get(makePaletteKey(character.id, null));
+                                            const showPaletteWarning = paletteStatus !== 'ok';
 
                                             return (
                                                 <Card key={character.id} className="p-4 border-border/70 bg-card/60">
                                                     <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                                                         <div className="space-y-1">
-                                                            <div className="text-sm font-semibold text-foreground">{character.name}</div>
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="text-sm font-semibold text-foreground">{character.name}</div>
+                                                                {showPaletteWarning && (
+                                                                    <span
+                                                                        className={cn(
+                                                                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide",
+                                                                            paletteStatus === 'missing'
+                                                                                ? "border-amber-500/40 bg-amber-500/10 text-amber-600"
+                                                                                : "border-orange-500/40 bg-orange-500/10 text-orange-600"
+                                                                        )}
+                                                                    >
+                                                                        {paletteStatus === 'missing'
+                                                                            ? t('palettes.warningMissing')
+                                                                            : t('palettes.warningLow')}
+                                                                        {paletteSuggestion && <Sparkles size={10} />}
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                             {character.description && (
                                                                 <div className="text-xs text-muted-foreground">{character.description}</div>
                                                             )}
@@ -1085,21 +1231,42 @@ export default function SeriesPage() {
                                                                         <PaletteIcon size={14} className="text-primary" />
                                                                         {t('palettes.title')}
                                                                     </div>
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        onClick={() => {
-                                                                            setPaletteContext({
-                                                                                characterId: character.id,
-                                                                                variantId: null,
-                                                                                palette: null,
-                                                                            });
-                                                                            setPaletteModalOpen(true);
-                                                                        }}
-                                                                    >
-                                                                        <Plus size={14} className="mr-1" />
-                                                                        {t('palettes.add')}
-                                                                    </Button>
+                                                                    <div className="flex items-center gap-2">
+                                                                        {showPaletteWarning && (
+                                                                            <Button
+                                                                                variant="outline"
+                                                                                size="sm"
+                                                                                onClick={() => {
+                                                                                    setPaletteContext({
+                                                                                        characterId: character.id,
+                                                                                        variantId: null,
+                                                                                        palette: null,
+                                                                                        suggestion: paletteSuggestion ?? null,
+                                                                                    });
+                                                                                    setPaletteModalOpen(true);
+                                                                                }}
+                                                                            >
+                                                                                <Sparkles size={14} className="mr-1" />
+                                                                                {t('palettes.quickFix')}
+                                                                            </Button>
+                                                                        )}
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() => {
+                                                                                setPaletteContext({
+                                                                                    characterId: character.id,
+                                                                                    variantId: null,
+                                                                                    palette: null,
+                                                                                    suggestion: null,
+                                                                                });
+                                                                                setPaletteModalOpen(true);
+                                                                            }}
+                                                                        >
+                                                                            <Plus size={14} className="mr-1" />
+                                                                            {t('palettes.add')}
+                                                                        </Button>
+                                                                    </div>
                                                                 </div>
                                                                 {character.palettes.length === 0 ? (
                                                                     <div className="text-xs text-muted-foreground">
@@ -1131,14 +1298,15 @@ export default function SeriesPage() {
                                                                                         <Button
                                                                                             variant="ghost"
                                                                                             size="sm"
-                                                                                            onClick={() => {
-                                                                                                setPaletteContext({
-                                                                                                    characterId: character.id,
-                                                                                                    variantId: null,
-                                                                                                    palette,
-                                                                                                });
-                                                                                                setPaletteModalOpen(true);
-                                                                                            }}
+                                                                                        onClick={() => {
+                                                                                            setPaletteContext({
+                                                                                                characterId: character.id,
+                                                                                                variantId: null,
+                                                                                                palette,
+                                                                                                suggestion: null,
+                                                                                            });
+                                                                                            setPaletteModalOpen(true);
+                                                                                        }}
                                                                                         >
                                                                                             <Pencil size={14} />
                                                                                         </Button>
@@ -1221,14 +1389,36 @@ export default function SeriesPage() {
                                                                     </div>
                                                                 ) : (
                                                                     <div className="space-y-3">
-                                                                        {character.variants.map(variant => (
-                                                                            <div
-                                                                                key={variant.id}
-                                                                                className="rounded-lg border border-border/60 bg-muted/30 px-3 py-3 space-y-3"
-                                                                            >
+                                                                        {character.variants.map(variant => {
+                                                                            const variantPaletteStatus = getPaletteStatus(variant.palettes);
+                                                                            const variantSuggestion = suggestionMap.get(makePaletteKey(character.id, variant.id));
+                                                                            const showVariantWarning = variantPaletteStatus !== 'ok';
+
+                                                                            return (
+                                                                                <div
+                                                                                    key={variant.id}
+                                                                                    className="rounded-lg border border-border/60 bg-muted/30 px-3 py-3 space-y-3"
+                                                                                >
                                                                                 <div className="flex items-start justify-between gap-4">
                                                                                     <div>
-                                                                                        <div className="text-sm font-semibold text-foreground">{variant.name}</div>
+                                                                                        <div className="flex items-center gap-2">
+                                                                                            <div className="text-sm font-semibold text-foreground">{variant.name}</div>
+                                                                                            {showVariantWarning && (
+                                                                                                <span
+                                                                                                    className={cn(
+                                                                                                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide",
+                                                                                                        variantPaletteStatus === 'missing'
+                                                                                                            ? "border-amber-500/40 bg-amber-500/10 text-amber-600"
+                                                                                                            : "border-orange-500/40 bg-orange-500/10 text-orange-600"
+                                                                                                    )}
+                                                                                                >
+                                                                                                    {variantPaletteStatus === 'missing'
+                                                                                                        ? t('palettes.warningMissing')
+                                                                                                        : t('palettes.warningLow')}
+                                                                                                    {variantSuggestion && <Sparkles size={10} />}
+                                                                                                </span>
+                                                                                            )}
+                                                                                        </div>
                                                                                         {variant.notes && (
                                                                                             <div className="text-xs text-muted-foreground">
                                                                                                 {variant.notes}
@@ -1266,21 +1456,42 @@ export default function SeriesPage() {
                                                                                         <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                                                                                             {t('palettes.variantTitle')}
                                                                                         </div>
-                                                                                        <Button
-                                                                                            variant="outline"
-                                                                                            size="sm"
-                                                                                            onClick={() => {
-                                                                                                setPaletteContext({
-                                                                                                    characterId: character.id,
-                                                                                                    variantId: variant.id,
-                                                                                                    palette: null,
-                                                                                                });
-                                                                                                setPaletteModalOpen(true);
-                                                                                            }}
-                                                                                        >
-                                                                                            <Plus size={12} className="mr-1" />
-                                                                                            {t('palettes.add')}
-                                                                                        </Button>
+                                                                                        <div className="flex items-center gap-2">
+                                                                                            {showVariantWarning && (
+                                                                                                <Button
+                                                                                                    variant="outline"
+                                                                                                    size="sm"
+                                                                                                    onClick={() => {
+                                                                                                        setPaletteContext({
+                                                                                                            characterId: character.id,
+                                                                                                            variantId: variant.id,
+                                                                                                            palette: null,
+                                                                                                            suggestion: variantSuggestion ?? null,
+                                                                                                        });
+                                                                                                        setPaletteModalOpen(true);
+                                                                                                    }}
+                                                                                                >
+                                                                                                    <Sparkles size={12} className="mr-1" />
+                                                                                                    {t('palettes.quickFix')}
+                                                                                                </Button>
+                                                                                            )}
+                                                                                            <Button
+                                                                                                variant="outline"
+                                                                                                size="sm"
+                                                                                                onClick={() => {
+                                                                                                    setPaletteContext({
+                                                                                                        characterId: character.id,
+                                                                                                        variantId: variant.id,
+                                                                                                        palette: null,
+                                                                                                        suggestion: null,
+                                                                                                    });
+                                                                                                    setPaletteModalOpen(true);
+                                                                                                }}
+                                                                                            >
+                                                                                                <Plus size={12} className="mr-1" />
+                                                                                                {t('palettes.add')}
+                                                                                            </Button>
+                                                                                        </div>
                                                                                     </div>
                                                                                     {variant.palettes.length === 0 ? (
                                                                                         <div className="text-xs text-muted-foreground">
@@ -1312,14 +1523,15 @@ export default function SeriesPage() {
                                                                                                             <Button
                                                                                                                 variant="ghost"
                                                                                                                 size="sm"
-                                                                                                                onClick={() => {
-                                                                                                                    setPaletteContext({
-                                                                                                                        characterId: character.id,
-                                                                                                                        variantId: variant.id,
-                                                                                                                        palette,
-                                                                                                                    });
-                                                                                                                    setPaletteModalOpen(true);
-                                                                                                                }}
+                                                                                                            onClick={() => {
+                                                                                                                setPaletteContext({
+                                                                                                                    characterId: character.id,
+                                                                                                                    variantId: variant.id,
+                                                                                                                    palette,
+                                                                                                                    suggestion: null,
+                                                                                                                });
+                                                                                                                setPaletteModalOpen(true);
+                                                                                                            }}
                                                                                                             >
                                                                                                                 <Pencil size={14} />
                                                                                                             </Button>
@@ -1377,7 +1589,8 @@ export default function SeriesPage() {
                                                                                     )}
                                                                                 </div>
                                                                             </div>
-                                                                        ))}
+                                                                        );
+                                                                    })}
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1419,6 +1632,7 @@ export default function SeriesPage() {
             <PaletteModal
                 open={paletteModalOpen}
                 initial={paletteContext?.palette ?? null}
+                prefill={palettePrefill}
                 onClose={() => {
                     setPaletteModalOpen(false);
                     setPaletteContext(null);

@@ -1512,7 +1512,11 @@
             "outfitPrimary": "Outfit primary",
             "outfitSecondary": "Outfit secondary",
             "addTitle": "Add palette",
-            "editTitle": "Edit palette"
+            "editTitle": "Edit palette",
+            "warningMissing": "Missing palette",
+            "warningLow": "Low confidence",
+            "quickFix": "Quick fix",
+            "suggestions": "Infer palettes"
         },
         "references": {
             "title": "References",
@@ -1533,6 +1537,7 @@
             "saveCharacter": "Failed to save character",
             "saveVariant": "Failed to save variant",
             "savePalette": "Failed to save palette",
+            "loadPaletteSuggestions": "Failed to infer palettes",
             "uploadReference": "Failed to upload reference",
             "deleteFailed": "Failed to delete item"
         },
@@ -1541,6 +1546,7 @@
             "characterSaved": "Character saved.",
             "variantSaved": "Variant saved.",
             "paletteSaved": "Palette saved.",
+            "paletteSuggestions": "Palette suggestions ready.",
             "referenceUploaded": "Reference uploaded.",
             "deleteSuccess": "Deleted successfully."
         }
