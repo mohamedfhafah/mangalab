@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui';
 import { Plus, RefreshCw, Users, AlertCircle, BookOpen, Sparkles, Palette } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
@@ -52,6 +53,7 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     const tCard = useTranslations('characters.card');
     const tGrounding = useTranslations('characters.grounding');
     const tPalettes = useTranslations('characters.palettes');
+    const tReview = useTranslations('characters.review');
     const [characters, setCharacters] = useState<CharacterProfileData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -323,6 +325,12 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
                     </h3>
                 </div>
                 <div className="flex items-center gap-2">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={`/projects/${projectId}/review`}>
+                            <AlertCircle className="w-4 h-4 mr-1" />
+                            {tReview('button')}
+                        </Link>
+                    </Button>
                     <Button onClick={() => setShowLibraryPicker(true)} variant="outline" size="sm">
                         <BookOpen className="w-4 h-4 mr-1" />
                         {tLibrary('import')}

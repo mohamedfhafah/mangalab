@@ -1400,6 +1400,34 @@
             "promoteFailed": "Impossible de promouvoir le groupe",
             "refresh": "Actualiser"
         },
+        "review": {
+            "button": "Revoir les correspondances",
+            "title": "Revue d'ancrage",
+            "subtitle": "Confirmez quel personnage apparaît dans chaque case.",
+            "back": "Retour au projet",
+            "refresh": "Actualiser",
+            "loading": "Chargement des données de revue...",
+            "loadFailed": "Impossible de charger la revue",
+            "seriesMissing": "Associez ce projet à une série pour revoir les correspondances.",
+            "emptyTitle": "Aucune correspondance à revoir",
+            "emptyHint": "Traitez des pages pour générer des détections.",
+            "panelLabel": "Page {page} · Case {panel}",
+            "appearanceLabel": "Apparition {index}",
+            "appearanceCount": "{count, plural, =1 {# apparition} other {# apparitions}}",
+            "character": "Personnage",
+            "variant": "Variante",
+            "unknownOption": "Inconnu",
+            "noVariant": "Aucune variante",
+            "confidence": "{value}% de confiance",
+            "save": "Enregistrer",
+            "saveSuccess": "Attribution enregistrée.",
+            "saveFailed": "Impossible d'enregistrer l'attribution.",
+            "status": {
+                "MATCHED": "Confirmé",
+                "REVIEW": "À vérifier",
+                "UNKNOWN": "Inconnu"
+            }
+        },
         "palettes": {
             "title": "Suggestions de palette",
             "subtitle": "Inférez les couleurs depuis les images de référence et confirmez-les.",
