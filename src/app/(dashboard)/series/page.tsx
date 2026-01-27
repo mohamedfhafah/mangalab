@@ -97,6 +97,31 @@ type SeriesDetail = {
     unassignedReferences: ReferenceAsset[];
 };
 
+type BootstrapSummary = {
+    query: string | null;
+    sources: string[];
+    characters: number;
+    references: number;
+    palettes: number;
+    embeddings: number;
+    profiles: number;
+};
+
+type BootstrapStatus = {
+    enabled: boolean;
+    status: string;
+    summary: BootstrapSummary;
+    canRetry: boolean;
+    job: {
+        id: string;
+        status: string;
+        createdAt: string;
+        startedAt: string | null;
+        completedAt: string | null;
+        lastError: string | null;
+    } | null;
+};
+
 type CharacterDraft = {
     name: string;
     description: string;
@@ -592,6 +617,10 @@ export default function SeriesPage() {
     const [seriesDetail, setSeriesDetail] = useState<SeriesDetail | null>(null);
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState('');
+    const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus | null>(null);
+    const [bootstrapLoading, setBootstrapLoading] = useState(false);
+    const [bootstrapError, setBootstrapError] = useState('');
+    const [bootstrapRetrying, setBootstrapRetrying] = useState(false);
     const [newSeriesName, setNewSeriesName] = useState('');
     const [creatingSeries, setCreatingSeries] = useState(false);
     const [expandedCharacterId, setExpandedCharacterId] = useState<string | null>(null);
@@ -671,6 +700,25 @@ export default function SeriesPage() {
         }
     }, [t]);
 
+    const fetchBootstrapStatus = useCallback(async (seriesId: string) => {
+        setBootstrapLoading(true);
+        setBootstrapError('');
+        try {
+            const response = await fetch(`/api/series/${seriesId}/bootstrap`);
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || t('errors.loadSeriesDetail'));
+            }
+            setBootstrapStatus(data as BootstrapStatus);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : t('errors.loadSeriesDetail');
+            setBootstrapError(message);
+            logger.error(message, error);
+        } finally {
+            setBootstrapLoading(false);
+        }
+    }, [t]);
+
     useEffect(() => {
         fetchSeriesList();
     }, [fetchSeriesList]);
@@ -679,10 +727,12 @@ export default function SeriesPage() {
         if (selectedSeriesId) {
             setPaletteSuggestions([]);
             fetchSeriesDetail(selectedSeriesId);
+            fetchBootstrapStatus(selectedSeriesId);
         } else {
             setSeriesDetail(null);
+            setBootstrapStatus(null);
         }
-    }, [selectedSeriesId, fetchSeriesDetail]);
+    }, [selectedSeriesId, fetchSeriesDetail, fetchBootstrapStatus]);
 
     const resetNotices = () => {
         setActionError('');
@@ -739,6 +789,27 @@ export default function SeriesPage() {
             setActionError(error instanceof Error ? error.message : t('errors.createSeries'));
         } finally {
             setCreatingSeries(false);
+        }
+    };
+
+    const handleBootstrapRetry = async () => {
+        if (!selectedSeriesId) return;
+        setBootstrapRetrying(true);
+        resetNotices();
+        try {
+            const response = await fetch(`/api/series/${selectedSeriesId}/bootstrap`, {
+                method: 'POST',
+            });
+            const body = await response.json();
+            if (!response.ok) {
+                throw new Error(body.error || t('errors.loadSeriesDetail'));
+            }
+            setActionNotice(t('bootstrap.queuedNotice'));
+            await fetchBootstrapStatus(selectedSeriesId);
+        } catch (error) {
+            setActionError(error instanceof Error ? error.message : t('errors.loadSeriesDetail'));
+        } finally {
+            setBootstrapRetrying(false);
         }
     };
 
@@ -966,6 +1037,31 @@ export default function SeriesPage() {
 
     const isSeriesEmpty = !seriesList.length && !seriesLoading;
     const selectedSeries = useMemo(() => seriesList.find(item => item.id === selectedSeriesId) ?? null, [seriesList, selectedSeriesId]);
+    const bootstrapStatusLabel = useMemo<Record<string, string>>(() => ({
+        idle: t('bootstrap.statusIdle'),
+        queued: t('bootstrap.statusQueued'),
+        running: t('bootstrap.statusRunning'),
+        completed: t('bootstrap.statusCompleted'),
+        failed: t('bootstrap.statusFailed'),
+        skipped: t('bootstrap.statusSkipped'),
+    }), [t]);
+
+    const resolvedBootstrapStatus = bootstrapStatus?.status ?? 'idle';
+    const bootstrapBadgeClass = useMemo(() => {
+        if (resolvedBootstrapStatus === 'running' || resolvedBootstrapStatus === 'queued') {
+            return 'border-blue-500/40 bg-blue-500/10 text-blue-600';
+        }
+        if (resolvedBootstrapStatus === 'completed') {
+            return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600';
+        }
+        if (resolvedBootstrapStatus === 'failed') {
+            return 'border-destructive/40 bg-destructive/10 text-destructive';
+        }
+        if (resolvedBootstrapStatus === 'skipped') {
+            return 'border-amber-500/40 bg-amber-500/10 text-amber-600';
+        }
+        return 'border-border/60 bg-muted/40 text-muted-foreground';
+    }, [resolvedBootstrapStatus]);
 
     return (
         <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -1111,6 +1207,91 @@ export default function SeriesPage() {
                                             {t('characters.add')}
                                         </Button>
                                     </div>
+                                </div>
+
+                                <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                            {t('bootstrap.title')}
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => selectedSeriesId && fetchBootstrapStatus(selectedSeriesId)}
+                                                disabled={!selectedSeriesId || bootstrapLoading}
+                                            >
+                                                <RefreshCw size={14} className="mr-1" />
+                                                {t('bootstrap.refresh')}
+                                            </Button>
+                                            {bootstrapStatus?.canRetry && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={handleBootstrapRetry}
+                                                    isLoading={bootstrapRetrying}
+                                                    disabled={bootstrapLoading}
+                                                >
+                                                    <RefreshCw size={14} className="mr-1" />
+                                                    {t('bootstrap.retry')}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {bootstrapLoading ? (
+                                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                            <RefreshCw size={12} className="animate-spin" />
+                                            {t('bootstrap.loading')}
+                                        </div>
+                                    ) : bootstrapError ? (
+                                        <div className="text-xs text-destructive">{bootstrapError}</div>
+                                    ) : bootstrapStatus ? (
+                                        <div className="space-y-2 text-xs text-muted-foreground">
+                                            {!bootstrapStatus.enabled && (
+                                                <div className="text-xs text-amber-600">{t('bootstrap.disabled')}</div>
+                                            )}
+                                            <div className="flex items-center gap-2">
+                                                <span className="uppercase tracking-wide">{t('bootstrap.statusLabel')}</span>
+                                                <span
+                                                    className={cn(
+                                                        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide",
+                                                        bootstrapBadgeClass
+                                                    )}
+                                                >
+                                                    {bootstrapStatusLabel[resolvedBootstrapStatus] ?? t('bootstrap.statusIdle')}
+                                                </span>
+                                            </div>
+                                            {!bootstrapStatus.job ? (
+                                                <div>{t('bootstrap.summaryEmpty')}</div>
+                                            ) : (
+                                                <>
+                                                    {bootstrapStatus.summary.query && (
+                                                        <div>{t('bootstrap.queryLabel', { query: bootstrapStatus.summary.query })}</div>
+                                                    )}
+                                                    {bootstrapStatus.summary.sources.length > 0 && (
+                                                        <div>{t('bootstrap.sourcesLabel', { sources: bootstrapStatus.summary.sources.join(', ') })}</div>
+                                                    )}
+                                                    <div>
+                                                        {t('bootstrap.countsLabel', {
+                                                            characters: bootstrapStatus.summary.characters,
+                                                            references: bootstrapStatus.summary.references,
+                                                            palettes: bootstrapStatus.summary.palettes,
+                                                            embeddings: bootstrapStatus.summary.embeddings,
+                                                            profiles: bootstrapStatus.summary.profiles,
+                                                        })}
+                                                    </div>
+                                                    {bootstrapStatus.job?.lastError && (
+                                                        <div className="text-destructive">
+                                                            {t('bootstrap.lastError', { error: bootstrapStatus.job.lastError })}
+                                                        </div>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="text-xs text-muted-foreground">{t('bootstrap.summaryEmpty')}</div>
+                                    )}
                                 </div>
 
                                 {seriesDetail.unassignedReferences?.length > 0 && (

@@ -1,11 +1,38 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
 import { Button, Card } from '@/components/ui';
 import { COLOR_STYLES, RESOLUTIONS } from '@/config';
 import { AlertCircle, ArrowLeft, Check, Sparkles, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 import type { ProjectSettings } from './types';
+
+type BootstrapSummary = {
+    query: string | null;
+    sources: string[];
+    characters: number;
+    references: number;
+    palettes: number;
+    embeddings: number;
+    profiles: number;
+};
+
+type BootstrapStatus = {
+    enabled: boolean;
+    status: string;
+    summary: BootstrapSummary;
+    canRetry: boolean;
+    job: {
+        id: string;
+        status: string;
+        createdAt: string;
+        startedAt: string | null;
+        completedAt: string | null;
+        lastError: string | null;
+    } | null;
+};
 
 interface ProjectReviewStepProps {
     projectName: string;
@@ -41,6 +68,7 @@ export function ProjectReviewStep({
     const t = useTranslations('projects.new');
     const tSettings = useTranslations('projects.new.settings');
     const tReview = useTranslations('projects.new.review');
+    const tSeries = useTranslations('series');
 
     const resolution = RESOLUTIONS.find(
         (res) => `${res.value}_${res.model.toUpperCase()}` === `${settings.resolution}_${settings.aiModel}`
@@ -48,6 +76,84 @@ export function ProjectReviewStep({
     const creditsPerPage = resolution?.credits || 1;
     const isInsufficientCredits = isAuthenticated && !isUnlimited && (userCredits ?? 0) < creditsRequired;
     const seriesLabel = settings.seriesName?.trim() || tReview('seriesUnknown');
+    const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatus | null>(null);
+    const [bootstrapLoading, setBootstrapLoading] = useState(false);
+    const [bootstrapError, setBootstrapError] = useState('');
+    const [bootstrapRetrying, setBootstrapRetrying] = useState(false);
+
+    const bootstrapStatusLabel = useMemo<Record<string, string>>(() => ({
+        idle: tSeries('bootstrap.statusIdle'),
+        queued: tSeries('bootstrap.statusQueued'),
+        running: tSeries('bootstrap.statusRunning'),
+        completed: tSeries('bootstrap.statusCompleted'),
+        failed: tSeries('bootstrap.statusFailed'),
+        skipped: tSeries('bootstrap.statusSkipped'),
+    }), [tSeries]);
+
+    const resolvedBootstrapStatus = bootstrapStatus?.status ?? 'idle';
+    const bootstrapBadgeClass = useMemo(() => {
+        if (resolvedBootstrapStatus === 'running' || resolvedBootstrapStatus === 'queued') {
+            return 'border-blue-500/40 bg-blue-500/10 text-blue-600';
+        }
+        if (resolvedBootstrapStatus === 'completed') {
+            return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600';
+        }
+        if (resolvedBootstrapStatus === 'failed') {
+            return 'border-destructive/40 bg-destructive/10 text-destructive';
+        }
+        if (resolvedBootstrapStatus === 'skipped') {
+            return 'border-amber-500/40 bg-amber-500/10 text-amber-600';
+        }
+        return 'border-border/60 bg-muted/40 text-muted-foreground';
+    }, [resolvedBootstrapStatus]);
+
+    const fetchBootstrapStatus = useCallback(async () => {
+        if (!settings.seriesId || !isAuthenticated) return;
+        setBootstrapLoading(true);
+        setBootstrapError('');
+        try {
+            const response = await fetch(`/api/series/${settings.seriesId}/bootstrap`);
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || tSeries('errors.loadSeriesDetail'));
+            }
+            setBootstrapStatus(data as BootstrapStatus);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : tSeries('errors.loadSeriesDetail');
+            setBootstrapError(message);
+        } finally {
+            setBootstrapLoading(false);
+        }
+    }, [settings.seriesId, isAuthenticated, tSeries]);
+
+    const handleBootstrapRetry = useCallback(async () => {
+        if (!settings.seriesId || !isAuthenticated) return;
+        setBootstrapRetrying(true);
+        setBootstrapError('');
+        try {
+            const response = await fetch(`/api/series/${settings.seriesId}/bootstrap`, {
+                method: 'POST',
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || tSeries('errors.loadSeriesDetail'));
+            }
+            await fetchBootstrapStatus();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : tSeries('errors.loadSeriesDetail');
+            setBootstrapError(message);
+        } finally {
+            setBootstrapRetrying(false);
+        }
+    }, [settings.seriesId, isAuthenticated, fetchBootstrapStatus, tSeries]);
+
+    useEffect(() => {
+        if (!settings.seriesId || !isAuthenticated) {
+            setBootstrapStatus(null);
+            return;
+        }
+        fetchBootstrapStatus();
+    }, [settings.seriesId, isAuthenticated, fetchBootstrapStatus]);
 
     const formatEstimateTime = (minutes: number) => {
         if (minutes <= 0) return tSettings('estimate.none');
@@ -170,6 +276,87 @@ export function ProjectReviewStep({
                     </div>
                 </div>
             </div>
+
+            {settings.seriesId && isAuthenticated && (
+                <div className="rounded-2xl border border-border/50 bg-muted/30 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {tSeries('bootstrap.title')}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={fetchBootstrapStatus}
+                                disabled={bootstrapLoading}
+                            >
+                                {tSeries('bootstrap.refresh')}
+                            </Button>
+                            {bootstrapStatus?.canRetry && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleBootstrapRetry}
+                                    isLoading={bootstrapRetrying}
+                                    disabled={bootstrapLoading}
+                                >
+                                    {tSeries('bootstrap.retry')}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+
+                    {bootstrapLoading ? (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            {tSeries('bootstrap.loading')}
+                        </div>
+                    ) : bootstrapError ? (
+                        <div className="text-xs text-destructive">{bootstrapError}</div>
+                    ) : bootstrapStatus ? (
+                        <div className="space-y-2 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-2">
+                                <span className="uppercase tracking-wide">{tSeries('bootstrap.statusLabel')}</span>
+                                <span
+                                    className={cn(
+                                        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide",
+                                        bootstrapBadgeClass
+                                    )}
+                                >
+                                    {bootstrapStatusLabel[resolvedBootstrapStatus] ?? tSeries('bootstrap.statusIdle')}
+                                </span>
+                            </div>
+                            {!bootstrapStatus.job ? (
+                                <div>{tSeries('bootstrap.summaryEmpty')}</div>
+                            ) : (
+                                <>
+                                    {bootstrapStatus.summary.query && (
+                                        <div>{tSeries('bootstrap.queryLabel', { query: bootstrapStatus.summary.query })}</div>
+                                    )}
+                                    {bootstrapStatus.summary.sources.length > 0 && (
+                                        <div>{tSeries('bootstrap.sourcesLabel', { sources: bootstrapStatus.summary.sources.join(', ') })}</div>
+                                    )}
+                                    <div>
+                                        {tSeries('bootstrap.countsLabel', {
+                                            characters: bootstrapStatus.summary.characters,
+                                            references: bootstrapStatus.summary.references,
+                                            palettes: bootstrapStatus.summary.palettes,
+                                            embeddings: bootstrapStatus.summary.embeddings,
+                                            profiles: bootstrapStatus.summary.profiles,
+                                        })}
+                                    </div>
+                                    {bootstrapStatus.job?.lastError && (
+                                        <div className="text-destructive">
+                                            {tSeries('bootstrap.lastError', { error: bootstrapStatus.job.lastError })}
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="text-xs text-muted-foreground">{tSeries('bootstrap.summaryEmpty')}</div>
+                    )}
+                </div>
+            )}
 
             <div className="flex justify-between pt-6 border-t border-border/50">
                 <Button variant="ghost" onClick={onBack} icon={ArrowLeft}>{t('back')}</Button>
