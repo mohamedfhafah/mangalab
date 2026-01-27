@@ -189,6 +189,8 @@ model Series {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   projects Project[]
+  seriesCharacters SeriesCharacter[]
+  referenceAssets  ReferenceAsset[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -367,6 +369,88 @@ model CharacterProfile {
 
   @@unique([projectId, name])
   @@index([projectId])
+}
+
+// ============ SERIES CHARACTERS ============
+
+model SeriesCharacter {
+  id        String @id @default(cuid())
+  seriesId  String
+  name      String
+  description String?
+  aliases   String[] @default([])
+  features  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  series   Series            @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  variants CharacterVariant[]
+  palettes CharacterPalette[]
+  references ReferenceAsset[]
+
+  @@unique([seriesId, name])
+  @@index([seriesId])
+}
+
+model CharacterVariant {
+  id                 String @id @default(cuid())
+  seriesCharacterId  String
+  name               String
+  notes              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seriesCharacter SeriesCharacter @relation(fields: [seriesCharacterId], references: [id], onDelete: Cascade)
+  palettes         CharacterPalette[]
+  references       ReferenceAsset[]
+
+  @@unique([seriesCharacterId, name])
+  @@index([seriesCharacterId])
+}
+
+model CharacterPalette {
+  id                String @id @default(cuid())
+  seriesCharacterId String?
+  variantId         String?
+  label             String?
+  hairColor         String
+  eyeColor          String
+  skinTone          String
+  outfits           Json
+  confidence        Float?
+  source            String?
+  meta              Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id], onDelete: Cascade)
+  variant         CharacterVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([seriesCharacterId])
+  @@index([variantId])
+}
+
+model ReferenceAsset {
+  id                String @id @default(cuid())
+  seriesId          String
+  seriesCharacterId String?
+  variantId         String?
+  imageUrl          String
+  label             String?
+  confidence        Float?
+
+  createdAt DateTime @default(now())
+
+  series           Series            @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seriesCharacter  SeriesCharacter?  @relation(fields: [seriesCharacterId], references: [id], onDelete: Cascade)
+  variant          CharacterVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([seriesId])
+  @@index([seriesCharacterId])
+  @@index([variantId])
 }
 
 model CharacterLibraryEntry {
