@@ -5,6 +5,8 @@ import type { Plan } from '@prisma/client';
 // But usually type imports are fine.
 
 export const authConfig = {
+    // Ensure handlers respond on Next.js API route (default for client)
+    basePath: '/api/auth',
     pages: {
         signIn: '/login',
         error: '/login',
