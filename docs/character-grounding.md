@@ -42,6 +42,7 @@ This document defines the architecture, data model, pipeline, and rollout strate
 4) **Embedding layer**
 - Embeddings stored via a unified store; pgvector preferred, JSON fallback.
 - Similarity search returns candidates with scores.
+- Appearance embeddings default to `panel-appearance-v2` (override with `APPEARANCE_EMBEDDING_MODEL`).
 
 5) **Prompting layer**
 - Prompt builder v2 consumes grounded appearances and palette locks.
