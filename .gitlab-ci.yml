@@ -53,3 +53,12 @@ unit_tests:
   stage: test
   script:
     - npm run test
+
+grounding_eval:
+  stage: test
+  script:
+    - npm run eval:grounding -- docs/eval/character-grounding.sample.json --out grounding-eval.json --pretty
+  artifacts:
+    when: always
+    paths:
+      - grounding-eval.json
