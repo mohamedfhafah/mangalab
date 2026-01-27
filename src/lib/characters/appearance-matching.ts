@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { findSeriesCharacterCandidates } from '@/lib/characters/candidate-retrieval';
 import { scoreOcrMatch } from '@/lib/characters/ocr';
+import { DEFAULT_EMBEDDING_MODEL_V1, DEFAULT_EMBEDDING_MODEL_V2 } from '@/lib/characters/embedding-extraction';
 
 const logger = createLogger('appearance-matching');
 
@@ -105,15 +106,42 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
         const embedding = appearance.embedding;
         if (!embedding) continue;
 
-        const values = toVector(embedding.values);
+        let values = toVector(embedding.values);
         if (values.length === 0) continue;
 
-        const candidates = await findSeriesCharacterCandidates({
+        let model = embedding.model;
+        let candidates = await findSeriesCharacterCandidates({
             seriesId,
             values,
-            model: embedding.model,
+            model,
             limit,
         });
+        let usedFallback = false;
+
+        if (candidates.length === 0 && model === DEFAULT_EMBEDDING_MODEL_V2) {
+            const fallbackEmbedding = await prisma.embedding.findFirst({
+                where: {
+                    entityType: 'appearance',
+                    entityId: appearance.id,
+                    model: DEFAULT_EMBEDDING_MODEL_V1,
+                },
+                select: { model: true, values: true },
+            });
+            if (fallbackEmbedding) {
+                const fallbackValues = toVector(fallbackEmbedding.values);
+                if (fallbackValues.length > 0) {
+                    values = fallbackValues;
+                    model = fallbackEmbedding.model;
+                    candidates = await findSeriesCharacterCandidates({
+                        seriesId,
+                        values,
+                        model,
+                        limit,
+                    });
+                    usedFallback = true;
+                }
+            }
+        }
 
         if (candidates.length === 0) continue;
 
@@ -184,7 +212,8 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
                     },
                     context: {
                         ...existingContext,
-                        model: embedding.model,
+                        model,
+                        fallbackModel: usedFallback ? embedding.model : undefined,
                         appearanceId: appearance.id,
                     },
                 },
@@ -203,7 +232,8 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
                     },
                     context: {
                         ...existingContext,
-                        model: embedding.model,
+                        model,
+                        fallbackModel: usedFallback ? embedding.model : undefined,
                         appearanceId: appearance.id,
                     },
                 },

@@ -520,10 +520,22 @@
             "autoColorize": "Colorisation automatique",
             "autoColorizeDesc": "Coloriser automatiquement après l'import",
             "resolutionOptions": {
-                "sd": { "label": "SD (1x)", "desc": "Rapide" },
-                "hd": { "label": "HD (2x)", "desc": "Recommandé" },
-                "hdPlus": { "label": "HD+ (3x)", "desc": "Pro" },
-                "fourK": { "label": "4K (4x)", "desc": "Ultra" }
+                "sd": {
+                    "label": "SD (1x)",
+                    "desc": "Rapide"
+                },
+                "hd": {
+                    "label": "HD (2x)",
+                    "desc": "Recommandé"
+                },
+                "hdPlus": {
+                    "label": "HD+ (3x)",
+                    "desc": "Pro"
+                },
+                "fourK": {
+                    "label": "4K (4x)",
+                    "desc": "Ultra"
+                }
             },
             "notifications": "Notifications",
             "notificationSound": "Son de notification",
@@ -954,6 +966,25 @@
                 "downloadComplete": "Téléchargement terminé !",
                 "downloadFailed": "Le téléchargement a échoué. Veuillez réessayer.",
                 "recolorFailed": "Échec de la re-colorisation"
+            },
+            "grounding": {
+                "label": "Ancrage",
+                "status": {
+                    "queued": "En attente",
+                    "running": "En cours",
+                    "completed": "Terminé",
+                    "failed": "Échoué",
+                    "skipped": "Ignoré",
+                    "unknown": "Inconnu"
+                },
+                "lastRun": "Dernière exécution",
+                "lastError": "Dernière erreur",
+                "totalTime": "Durée totale",
+                "items": "Éléments",
+                "retry": "Relancer l'ancrage",
+                "retrying": "Relance en cours...",
+                "retryQueued": "Relance de l'ancrage mise en file",
+                "retryFailed": "Impossible de relancer l'ancrage"
             }
         },
         "editor": {

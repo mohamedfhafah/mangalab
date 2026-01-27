@@ -42,6 +42,7 @@ This document defines the architecture, data model, pipeline, and rollout strate
 4) **Embedding layer**
 - Embeddings stored via a unified store; pgvector preferred, JSON fallback.
 - Similarity search returns candidates with scores.
+- Appearance embeddings default to `panel-appearance-v2` (override with `APPEARANCE_EMBEDDING_MODEL`).
 
 5) **Prompting layer**
 - Prompt builder v2 consumes grounded appearances and palette locks.
@@ -173,7 +174,8 @@ This document defines the architecture, data model, pipeline, and rollout strate
 - Use a labeled benchmark set and compute top-1, top-3, miscolor rate.
 - Track manual correction rate and palette override frequency.
 - Run evaluation on a dataset: `npx tsx scripts/ai/evaluate-character-grounding.ts docs/eval/character-grounding.sample.json --pretty`.
-- Optional gates: `--min-top1 0.9 --min-top3 0.95 --max-miscolor 0.05`.
+- Benchmark dataset: `docs/eval/character-grounding.benchmark.json`.
+- Optional gates: `--min-top1 0.9 --min-top3 0.98 --max-miscolor 0.05`.
 
 ## Observability and Ops
 - Cache panel segmentation and embeddings.

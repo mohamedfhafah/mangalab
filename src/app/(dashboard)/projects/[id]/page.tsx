@@ -22,6 +22,9 @@ interface Page {
     translatedUrl?: string;
     combinedUrl?: string;
     status: string;
+    analysisData?: {
+        groundingPipeline?: GroundingPipelineState;
+    };
 }
 
 interface Project {
@@ -42,6 +45,23 @@ interface Project {
 
 type ViewTab = 'original' | 'colorized' | 'translated' | 'combined';
 
+type GroundingPipelineStatus = 'queued' | 'running' | 'completed' | 'failed' | 'skipped';
+
+type GroundingPipelineState = {
+    status: GroundingPipelineStatus;
+    attempts?: number;
+    lastError?: { message?: string } | null;
+    lastRunAt?: string;
+    metrics?: {
+        panelsTotal?: number;
+        appearancesTotal?: number;
+        embeddingsTotal?: number;
+    };
+    timingsMs?: {
+        total?: number;
+    };
+};
+
 export default function ProjectPage() {
     const t = useTranslations('projects.detail');
     const tGlobal = useTranslations('projects.new.settings');
@@ -61,6 +81,7 @@ export default function ProjectPage() {
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
     const [loadedThumbnails, setLoadedThumbnails] = useState<Set<string>>(new Set());
     const [sidebarView, setSidebarView] = useState<'pages' | 'characters'>('pages');
+    const [isGroundingRetrying, setIsGroundingRetrying] = useState(false);
 
     // Update ref when selectedPage changes
     useEffect(() => {
@@ -134,6 +155,41 @@ export default function ProjectPage() {
         return pendingPages * creditsPerPage;
     }, [project]);
 
+    const getGroundingMeta = useCallback((status?: string) => {
+        const key = (status ?? 'unknown') as GroundingPipelineStatus | 'unknown';
+        const labels: Record<GroundingPipelineStatus | 'unknown', string> = {
+            queued: t('grounding.status.queued'),
+            running: t('grounding.status.running'),
+            completed: t('grounding.status.completed'),
+            failed: t('grounding.status.failed'),
+            skipped: t('grounding.status.skipped'),
+            unknown: t('grounding.status.unknown'),
+        };
+        const classes: Record<GroundingPipelineStatus | 'unknown', string> = {
+            queued: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
+            running: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+            completed: 'bg-green-500/20 text-green-300 border-green-500/30',
+            failed: 'bg-red-500/20 text-red-300 border-red-500/30',
+            skipped: 'bg-zinc-500/20 text-zinc-300 border-zinc-500/30',
+            unknown: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20',
+        };
+        return { key, label: labels[key], className: classes[key] };
+    }, [t]);
+
+    const formatTimestamp = (value?: string) => {
+        if (!value) return '—';
+        return new Date(value).toLocaleString();
+    };
+
+    const formatDuration = (ms?: number) => {
+        if (!ms && ms !== 0) return '—';
+        if (ms < 1000) return `${Math.round(ms)} ms`;
+        return `${(ms / 1000).toFixed(1)} s`;
+    };
+
+    const selectedGrounding = selectedPage?.analysisData?.groundingPipeline;
+    const selectedGroundingMeta = selectedGrounding ? getGroundingMeta(selectedGrounding.status) : null;
+
     const startProcessing = async () => {
         if (!project) return;
 
@@ -178,6 +234,25 @@ export default function ProjectPage() {
         // Start polling immediately (don't wait for response)
         // Give server 500ms to mark project as PROCESSING
         setTimeout(fetchProject, 500);
+    };
+
+    const retryGrounding = async () => {
+        if (!project || !selectedPage) return;
+        setIsGroundingRetrying(true);
+        try {
+            const res = await fetch(`/api/projects/${project.id}/pages/${selectedPage.id}/grounding`, {
+                method: 'POST',
+            });
+            if (!res.ok) {
+                throw new Error('Failed to retry grounding');
+            }
+            setToast({ message: t('grounding.retryQueued'), type: 'info' });
+            await fetchProject();
+        } catch {
+            setToast({ message: t('grounding.retryFailed'), type: 'error' });
+        } finally {
+            setIsGroundingRetrying(false);
+        }
     };
 
     const getCurrentImageUrl = (): string => {
@@ -436,59 +511,77 @@ export default function ProjectPage() {
 
                     {sidebarView === 'pages' && (
                         <div className="overflow-y-auto custom-scrollbar p-3 space-y-3 flex-1">
-                            {project.pages.map((page) => (
-                                <div
-                                    key={page.id}
-                                    className={cn(
-                                        "group relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transition-all duration-200 border-2",
-                                        selectedPage?.id === page.id
-                                            ? "border-primary ring-2 ring-primary/20 bg-zinc-800 shadow-lg shadow-primary/10"
-                                            : "border-transparent hover:border-border/50 bg-card"
-                                    )}
-                                    onClick={() => {
-                                        setSelectedPage(page);
-                                        if (page.colorizedUrl) setActiveTab('colorized');
-                                        else if (page.combinedUrl) setActiveTab('combined');
-                                        else setActiveTab('original');
-                                    }}
-                                >
-                                    {/* Skeleton loader - only show until THIS specific image URL loads */}
-                                    {!loadedThumbnails.has(page.colorizedUrl || page.originalUrl) && (
-                                        <div className="absolute inset-0 bg-muted animate-pulse" />
-                                    )}
-                                    {/* Optimized thumbnail - key changes when URL changes to force reload */}
-                                    <img
-                                        key={`${page.id}-${page.colorizedUrl || 'original'}`}
-                                        src={page.colorizedUrl || page.originalUrl}
-                                        alt={`Page ${page.pageNumber}`}
-                                        loading="lazy"
-                                        decoding="async"
-                                        onLoad={() => setLoadedThumbnails(prev => new Set([...prev, page.colorizedUrl || page.originalUrl]))}
+                            {project.pages.map((page) => {
+                                const groundingState = page.analysisData?.groundingPipeline;
+                                const groundingMeta = groundingState ? getGroundingMeta(groundingState.status) : null;
+
+                                return (
+                                    <div
+                                        key={page.id}
                                         className={cn(
-                                            "w-full h-full object-cover transition-all duration-300",
-                                            loadedThumbnails.has(page.colorizedUrl || page.originalUrl)
-                                                ? "opacity-100 group-hover:scale-105"
-                                                : "opacity-0"
+                                            "group relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transition-all duration-200 border-2",
+                                            selectedPage?.id === page.id
+                                                ? "border-primary ring-2 ring-primary/20 bg-zinc-800 shadow-lg shadow-primary/10"
+                                                : "border-transparent hover:border-border/50 bg-card"
                                         )}
-                                        // CSS will resize, browser loads at display size
-                                        sizes="150px"
-                                    />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60" />
-                                    <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end">
-                                        <span className="font-mono text-xs font-bold text-white bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-sm">
-                                            {page.pageNumber}
-                                        </span>
-                                        <span className="text-[10px]">
-                                            {page.status === 'PENDING' ? '⏳' :
-                                                page.status === 'COMPLETED' ? '✅' :
-                                                    page.status === 'PROCESSING' ? '⚡' : '❌'}
-                                        </span>
+                                        onClick={() => {
+                                            setSelectedPage(page);
+                                            if (page.colorizedUrl) setActiveTab('colorized');
+                                            else if (page.combinedUrl) setActiveTab('combined');
+                                            else setActiveTab('original');
+                                        }}
+                                    >
+                                        {/* Skeleton loader - only show until THIS specific image URL loads */}
+                                        {!loadedThumbnails.has(page.colorizedUrl || page.originalUrl) && (
+                                            <div className="absolute inset-0 bg-muted animate-pulse" />
+                                        )}
+                                        {/* Optimized thumbnail - key changes when URL changes to force reload */}
+                                        <img
+                                            key={`${page.id}-${page.colorizedUrl || 'original'}`}
+                                            src={page.colorizedUrl || page.originalUrl}
+                                            alt={`Page ${page.pageNumber}`}
+                                            loading="lazy"
+                                            decoding="async"
+                                            onLoad={() => setLoadedThumbnails(prev => new Set([...prev, page.colorizedUrl || page.originalUrl]))}
+                                            className={cn(
+                                                "w-full h-full object-cover transition-all duration-300",
+                                                loadedThumbnails.has(page.colorizedUrl || page.originalUrl)
+                                                    ? "opacity-100 group-hover:scale-105"
+                                                    : "opacity-0"
+                                            )}
+                                            // CSS will resize, browser loads at display size
+                                            sizes="150px"
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60" />
+                                        <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end gap-2">
+                                            <span className="font-mono text-xs font-bold text-white bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-sm">
+                                                {page.pageNumber}
+                                            </span>
+                                            <div className="flex items-center gap-1.5">
+                                                {groundingMeta && (
+                                                    <span
+                                                        className={cn(
+                                                            "text-[9px] px-1.5 py-0.5 rounded-full border font-semibold",
+                                                            groundingMeta.className
+                                                        )}
+                                                        title={`${t('grounding.label')}: ${groundingMeta.label}`}
+                                                    >
+                                                        G
+                                                    </span>
+                                                )}
+                                                <span className="text-[10px]">
+                                                    {page.status === 'PENDING' ? '⏳' :
+                                                        page.status === 'COMPLETED' ? '✅' :
+                                                            page.status === 'PROCESSING' ? '⚡' : '❌'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {selectedPage?.id === page.id && (
+                                            <div className="absolute inset-0 border-2 border-primary rounded-lg pointer-events-none" />
+                                        )}
                                     </div>
-                                    {selectedPage?.id === page.id && (
-                                        <div className="absolute inset-0 border-2 border-primary rounded-lg pointer-events-none" />
-                                    )}
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
 
@@ -591,6 +684,50 @@ export default function ProjectPage() {
                                     <Download size={14} />
                                 </button>
                             </div>
+
+                            {selectedGrounding && selectedGroundingMeta && (
+                                <div className="absolute top-6 left-6 z-10 bg-background/80 backdrop-blur-md rounded-2xl px-4 py-3 border border-border shadow-xl min-w-[220px]">
+                                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <span>{t('grounding.label')}</span>
+                                        <span className={cn("text-[10px] px-2 py-0.5 rounded-full border font-semibold", selectedGroundingMeta.className)}>
+                                            {selectedGroundingMeta.label}
+                                        </span>
+                                    </div>
+                                    <div className="mt-2 text-xs text-muted-foreground space-y-1">
+                                        <div className="flex justify-between gap-3">
+                                            <span>{t('grounding.lastRun')}</span>
+                                            <span className="text-foreground/80">{formatTimestamp(selectedGrounding.lastRunAt)}</span>
+                                        </div>
+                                        <div className="flex justify-between gap-3">
+                                            <span>{t('grounding.totalTime')}</span>
+                                            <span className="text-foreground/80">{formatDuration(selectedGrounding.timingsMs?.total)}</span>
+                                        </div>
+                                        <div className="flex justify-between gap-3">
+                                            <span>{t('grounding.items')}</span>
+                                            <span className="text-foreground/80">
+                                                {selectedGrounding.metrics?.panelsTotal ?? 0}P / {selectedGrounding.metrics?.appearancesTotal ?? 0}A
+                                            </span>
+                                        </div>
+                                        {selectedGrounding.lastError?.message && (
+                                            <div className="pt-1 text-red-400">
+                                                {t('grounding.lastError')}: {selectedGrounding.lastError.message}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {selectedGrounding.status === 'failed' && (
+                                        <div className="mt-2">
+                                            <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                onClick={retryGrounding}
+                                                disabled={isGroundingRetrying}
+                                            >
+                                                {isGroundingRetrying ? t('grounding.retrying') : t('grounding.retry')}
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="flex-1 flex items-center justify-center p-8 h-full overflow-hidden bg-[url(/grid.svg)] bg-center bg-repeat opacity-100">
                                 <div className="relative max-h-full max-w-full shadow-2xl shadow-black/50 rounded-lg overflow-hidden ring-1 ring-white/10 transition-transform duration-300">

@@ -74,7 +74,7 @@
     },
     "credits": {
         "lastUsage": "Last Credit Usage",
-        "viewHistory": "Click to see full history →",
+        "viewHistory": "Click to see full history \u2192",
         "viewHistoryTap": "Tap again to open history",
         "actions": {
             "colorize": "Colorization",
@@ -198,7 +198,7 @@
             "placeholder": "Search projects, characters...",
             "noResults": "No results found",
             "hint": "Type at least 2 characters to search",
-            "navigateHint": "↑↓ to navigate",
+            "navigateHint": "\u2191\u2193 to navigate",
             "selectHint": "to select"
         }
     },
@@ -260,10 +260,22 @@
             "autoColorize": "Auto-colorize",
             "autoColorizeDesc": "Automatically colorize after upload",
             "resolutionOptions": {
-                "sd": { "label": "SD (1x)", "desc": "Fast" },
-                "hd": { "label": "HD (2x)", "desc": "Recommended" },
-                "hdPlus": { "label": "HD+ (3x)", "desc": "Pro" },
-                "fourK": { "label": "4K (4x)", "desc": "Ultra" }
+                "sd": {
+                    "label": "SD (1x)",
+                    "desc": "Fast"
+                },
+                "hd": {
+                    "label": "HD (2x)",
+                    "desc": "Recommended"
+                },
+                "hdPlus": {
+                    "label": "HD+ (3x)",
+                    "desc": "Pro"
+                },
+                "fourK": {
+                    "label": "4K (4x)",
+                    "desc": "Ultra"
+                }
             },
             "notifications": "Notifications",
             "notificationSound": "Notification Sound",
@@ -401,7 +413,7 @@
         "verifyEmail": {
             "title": "Verifying your email...",
             "subtitle": "Please wait a moment",
-            "successTitle": "Email Verified! 🎉",
+            "successTitle": "Email Verified! \ud83c\udf89",
             "creditsAdded": "+3 Free Credits Added",
             "continue": "Continue to Login",
             "failedTitle": "Verification Failed",
@@ -468,7 +480,7 @@
             "subtitle": "See the magic in action. Hover to reveal the original.",
             "original": "Original B&W",
             "colored": "AI Colored",
-            "hover": "👆 Hover to see original"
+            "hover": "\ud83d\udc46 Hover to see original"
         },
         "testimonials": {
             "badge": "Testimonials",
@@ -740,7 +752,7 @@
             },
             "guide": {
                 "title": "First project guide",
-                "subtitle": "Character profiles → Preview → Process",
+                "subtitle": "Character profiles \u2192 Preview \u2192 Process",
                 "steps": {
                     "profiles": {
                         "title": "Character profiles",
@@ -813,7 +825,7 @@
                 "targetLang": "Target Language",
                 "customLangTitle": "Pro+ Custom Language",
                 "useCustomLang": "Use Custom Language",
-                "usingCustom": "✓ Using Custom",
+                "usingCustom": "\u2713 Using Custom",
                 "customLangPlaceholder": "e.g. Vietnamese, Thai, Korean...",
                 "outputResolution": "Output Resolution",
                 "proModelTitle": "Pro Model Selected",
@@ -825,7 +837,7 @@
                     "creditsLabel": "Estimated credits",
                     "timeLabel": "Estimated time",
                     "caption": "Based on {count} selected pages.",
-                    "none": "—",
+                    "none": "\u2014",
                     "minutes": "~{count} min",
                     "hours": "~{count}h",
                     "hoursMinutes": "~{hours}h {minutes}m"
@@ -956,6 +968,25 @@
                 "downloadComplete": "Download complete!",
                 "downloadFailed": "Download failed. Please try again.",
                 "recolorFailed": "Failed to re-colorize"
+            },
+            "grounding": {
+                "label": "Grounding",
+                "status": {
+                    "queued": "Queued",
+                    "running": "Running",
+                    "completed": "Completed",
+                    "failed": "Failed",
+                    "skipped": "Skipped",
+                    "unknown": "Unknown"
+                },
+                "lastRun": "Last run",
+                "lastError": "Last error",
+                "totalTime": "Total time",
+                "items": "Items",
+                "retry": "Retry grounding",
+                "retrying": "Retrying...",
+                "retryQueued": "Grounding retry queued",
+                "retryFailed": "Failed to retry grounding"
             }
         },
         "editor": {
@@ -1331,7 +1362,7 @@
         },
         "ultraModal": {
             "title": "Ultra Analysis",
-            "premium": "Premium AI character detection • {cost}",
+            "premium": "Premium AI character detection \u2022 {cost}",
             "whatYouGet": "What you get:",
             "costLabel": "{count, plural, =1 {# credit} other {# credits}}",
             "features": [
@@ -1349,7 +1380,7 @@
             "start": "Start Analysis",
             "analyzing": "Analyzing...",
             "complete": "Analysis Complete!",
-            "completeSubtitle": "{count} characters • {confidence}% confidence",
+            "completeSubtitle": "{count} characters \u2022 {confidence}% confidence",
             "reanalyze": "Re-analyze",
             "confirm": "Use These Characters",
             "failed": "Analysis Failed",
@@ -1413,7 +1444,7 @@
             "seriesMissing": "Assign this project to a series to review matches.",
             "emptyTitle": "No matches to review",
             "emptyHint": "Process pages to generate detections.",
-            "panelLabel": "Page {page} · Panel {panel}",
+            "panelLabel": "Page {page} \u00b7 Panel {panel}",
             "appearanceLabel": "Appearance {index}",
             "appearanceCount": "{count, plural, =1 {# appearance} other {# appearances}}",
             "character": "Character",
@@ -1441,7 +1472,7 @@
             "confirm": "Confirm",
             "confirmFailed": "Failed to save palette",
             "confirmSuccess": "Palette saved for {name}.",
-            "variantLabel": "{name} · {variant}",
+            "variantLabel": "{name} \u00b7 {variant}",
             "confidence": "{value}% confidence"
         }
     },
@@ -1596,10 +1627,10 @@
         }
     },
     "resolutions": {
-        "SD": "SD (1x) — Fast",
-        "HD": "HD (2x) — Recommended",
-        "HD_PLUS": "HD+ (3x) — Pro",
-        "FOUR_K": "4K (4x) — Ultra"
+        "SD": "SD (1x) \u2014 Fast",
+        "HD": "HD (2x) \u2014 Recommended",
+        "HD_PLUS": "HD+ (3x) \u2014 Pro",
+        "FOUR_K": "4K (4x) \u2014 Ultra"
     },
     "footer": {
         "tagline": "Transform black & white manga into vibrant color masterpieces with the power of AI.",
