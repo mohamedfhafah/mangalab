@@ -1401,6 +1401,20 @@
             "loadFailed": "Failed to load unknown clusters",
             "promoteFailed": "Failed to promote cluster",
             "refresh": "Refresh"
+        },
+        "palettes": {
+            "title": "Palette suggestions",
+            "subtitle": "Infer character colors from reference images and confirm them.",
+            "run": "Infer",
+            "refresh": "Refresh",
+            "empty": "No palette suggestions found.",
+            "emptyHint": "Run inference after adding reference images.",
+            "loadFailed": "Failed to infer palettes",
+            "confirm": "Confirm",
+            "confirmFailed": "Failed to save palette",
+            "confirmSuccess": "Palette saved for {name}.",
+            "variantLabel": "{name} · {variant}",
+            "confidence": "{value}% confidence"
         }
     },
     "diagnostics": {

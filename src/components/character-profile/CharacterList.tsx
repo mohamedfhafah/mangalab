@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui';
-import { Plus, RefreshCw, Users, AlertCircle, BookOpen, Sparkles } from 'lucide-react';
+import { Plus, RefreshCw, Users, AlertCircle, BookOpen, Sparkles, Palette } from 'lucide-react';
 import { CharacterCard, CharacterProfileData } from './CharacterCard';
 import { CharacterForm, CharacterFormData } from './CharacterForm';
 import { CharacterLibraryPicker } from './CharacterLibraryPicker';
@@ -21,9 +21,37 @@ type UnknownClusterSummary = {
     sampleCropUrl: string | null;
 };
 
+type PaletteCandidate = {
+    seriesCharacterId: string;
+    variantId: string | null;
+    characterName: string;
+    variantName: string | null;
+    hairColor: string;
+    eyeColor: string;
+    skinTone: string;
+    outfits: Array<{ name: string; primary: string; secondary?: string }>;
+    confidence: number;
+    referenceAssetId: string;
+    referenceAssetUrl: string;
+};
+
+function PaletteChip({ color, label }: { color: string; label: string }) {
+    return (
+        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+            <span
+                className="h-3 w-3 rounded-full border border-border/60"
+                style={{ backgroundColor: color }}
+            />
+            <span>{label}</span>
+        </div>
+    );
+}
+
 export function CharacterList({ projectId, onRecolorize, hasColoredPages = false }: CharacterListProps) {
     const tLibrary = useTranslations('characters.library');
+    const tCard = useTranslations('characters.card');
     const tGrounding = useTranslations('characters.grounding');
+    const tPalettes = useTranslations('characters.palettes');
     const [characters, setCharacters] = useState<CharacterProfileData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -39,6 +67,12 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     const [clusterError, setClusterError] = useState('');
     const [clusterNotice, setClusterNotice] = useState('');
     const [promotingClusterId, setPromotingClusterId] = useState<string | null>(null);
+    const [paletteCandidates, setPaletteCandidates] = useState<PaletteCandidate[]>([]);
+    const [paletteLoading, setPaletteLoading] = useState(false);
+    const [paletteHasRun, setPaletteHasRun] = useState(false);
+    const [paletteError, setPaletteError] = useState('');
+    const [paletteNotice, setPaletteNotice] = useState('');
+    const [confirmingPaletteId, setConfirmingPaletteId] = useState<string | null>(null);
 
     const fetchCharacters = useCallback(async () => {
         try {
@@ -82,6 +116,63 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
     useEffect(() => {
         fetchClusters();
     }, [fetchClusters]);
+
+    const handleInferPalettes = useCallback(async () => {
+        setPaletteLoading(true);
+        setPaletteError('');
+        setPaletteNotice('');
+        try {
+            const response = await fetch(`/api/projects/${projectId}/characters/palettes/infer`, {
+                method: 'POST',
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || tPalettes('loadFailed'));
+            }
+
+            setPaletteCandidates(data.candidates || []);
+            setPaletteHasRun(true);
+        } catch (err) {
+            setPaletteError(err instanceof Error ? err.message : tPalettes('loadFailed'));
+        } finally {
+            setPaletteLoading(false);
+        }
+    }, [projectId, tPalettes]);
+
+    const handleConfirmPalette = async (candidate: PaletteCandidate) => {
+        setConfirmingPaletteId(candidate.referenceAssetId);
+        setPaletteError('');
+        setPaletteNotice('');
+
+        try {
+            const response = await fetch(`/api/projects/${projectId}/characters/palettes/confirm`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    seriesCharacterId: candidate.seriesCharacterId,
+                    variantId: candidate.variantId,
+                    hairColor: candidate.hairColor,
+                    eyeColor: candidate.eyeColor,
+                    skinTone: candidate.skinTone,
+                    outfits: candidate.outfits,
+                    confidence: candidate.confidence,
+                    referenceAssetId: candidate.referenceAssetId,
+                }),
+            });
+
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || tPalettes('confirmFailed'));
+            }
+
+            setPaletteCandidates(prev => prev.filter(item => item.referenceAssetId !== candidate.referenceAssetId));
+            setPaletteNotice(tPalettes('confirmSuccess', { name: candidate.characterName }));
+        } catch (err) {
+            setPaletteError(err instanceof Error ? err.message : tPalettes('confirmFailed'));
+        } finally {
+            setConfirmingPaletteId(null);
+        }
+    };
 
     const handleAdd = async (formData: CharacterFormData) => {
         setFormLoading(true);
@@ -292,6 +383,92 @@ export function CharacterList({ projectId, onRecolorize, hasColoredPages = false
                     ))}
                 </div>
             )}
+
+            <div className="pt-4 border-t border-border/60 space-y-2">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <Palette className="w-4 h-4 text-primary" />
+                        <div className="text-sm font-semibold text-foreground">{tPalettes('title')}</div>
+                    </div>
+                    <Button onClick={handleInferPalettes} variant="outline" size="sm" isLoading={paletteLoading}>
+                        <RefreshCw className="w-4 h-4 mr-1" />
+                        {paletteCandidates.length ? tPalettes('refresh') : tPalettes('run')}
+                    </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{tPalettes('subtitle')}</p>
+
+                {paletteError && (
+                    <div className="p-2 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs">
+                        {paletteError}
+                    </div>
+                )}
+                {paletteNotice && (
+                    <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs">
+                        {paletteNotice}
+                    </div>
+                )}
+
+                {paletteLoading ? (
+                    <div className="flex items-center justify-center py-4">
+                        <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent" />
+                    </div>
+                ) : paletteCandidates.length === 0 ? (
+                    <div className="py-4 text-xs text-muted-foreground">
+                        {paletteHasRun ? tPalettes('empty') : tPalettes('emptyHint')}
+                    </div>
+                ) : (
+                    <div className="space-y-2">
+                        {paletteCandidates.map(candidate => {
+                            const outfit = candidate.outfits?.[0];
+                            const label = candidate.variantName
+                                ? tPalettes('variantLabel', { name: candidate.characterName, variant: candidate.variantName })
+                                : candidate.characterName;
+                            return (
+                                <div
+                                    key={candidate.referenceAssetId}
+                                    className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2"
+                                >
+                                    {candidate.referenceAssetUrl ? (
+                                        <img
+                                            src={candidate.referenceAssetUrl}
+                                            alt={candidate.characterName}
+                                            className="h-10 w-10 rounded-md object-cover border border-border/60"
+                                        />
+                                    ) : (
+                                        <div className="h-10 w-10 rounded-md border border-border/60 bg-muted/40 flex items-center justify-center text-xs text-muted-foreground">
+                                            ?
+                                        </div>
+                                    )}
+                                    <div className="flex-1">
+                                        <div className="text-sm font-medium text-foreground">
+                                            {label}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3 mt-1">
+                                            <PaletteChip color={candidate.hairColor} label={tCard('hair')} />
+                                            <PaletteChip color={candidate.eyeColor} label={tCard('eyes')} />
+                                            <PaletteChip color={candidate.skinTone} label={tCard('skin')} />
+                                            {outfit?.primary && (
+                                                <PaletteChip color={outfit.primary} label={tCard('outfit')} />
+                                            )}
+                                        </div>
+                                        <div className="text-[10px] text-muted-foreground mt-1">
+                                            {tPalettes('confidence', { value: Math.round(candidate.confidence * 100) })}
+                                        </div>
+                                    </div>
+                                    <Button
+                                        onClick={() => handleConfirmPalette(candidate)}
+                                        size="sm"
+                                        variant="outline"
+                                        isLoading={confirmingPaletteId === candidate.referenceAssetId}
+                                    >
+                                        {tPalettes('confirm')}
+                                    </Button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
 
             <div className="pt-4 border-t border-border/60 space-y-2">
                 <div className="flex items-center justify-between">
