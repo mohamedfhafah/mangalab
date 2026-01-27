@@ -37,19 +37,20 @@ import {
     selectCharacterStrategy,
     type GroundingSnapshot,
 } from '@/lib/characters/grounding';
-import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
-import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
-import { ensureAppearanceEmbeddingsForPage } from '@/lib/characters/embedding-extraction';
-import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
-import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
-import { associateBubblesToAppearances, ensurePageOcr } from '@/lib/characters/ocr';
-import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
+import {
+    buildGroundingCacheKey,
+    queueGroundingPipelineForPage,
+    runGroundingPipelineForPage,
+    type GroundingPipelineState,
+} from '@/lib/characters/grounding-pipeline';
 import { buildPaletteLockedPromptForPage } from '@/lib/characters/prompt-builder';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
 const PROCESSING_ASYNC_MODE = process.env.PROCESSING_ASYNC_MODE || 'after';
 const USE_AFTER = PROCESSING_ASYNC_MODE !== 'inline';
+const GROUNDING_ASYNC_MODE = process.env.GROUNDING_ASYNC_MODE || 'after';
+const USE_GROUNDING_AFTER = GROUNDING_ASYNC_MODE !== 'inline';
 // ============ ZOD SCHEMA: Input validation ============
 
 const ProcessSchema = z.object({
@@ -68,6 +69,7 @@ type AnalysisData = {
     detection?: DetectionResult;
     detectionMeta?: { profilesSignature?: string };
     grounding?: GroundingSnapshot;
+    groundingPipeline?: GroundingPipelineState;
     qa?: {
         colorValidation?: {
             valid: boolean;
@@ -296,6 +298,19 @@ export async function POST(
             sourceUrl = page.translatedUrl;
         }
 
+        const scheduleGroundingPipeline = async (base64Image: string): Promise<'after' | 'inline'> => {
+            const cacheKey = buildGroundingCacheKey(base64Image);
+            await queueGroundingPipelineForPage(pageId, { cacheKey, sourceUrl });
+
+            if (USE_GROUNDING_AFTER) {
+                after(() => runGroundingPipelineForPage({ pageId }));
+                return 'after';
+            }
+
+            await runGroundingPipelineForPage({ pageId, base64Image, sourceUrl, cacheKey });
+            return 'inline';
+        };
+
         const runProcessing = async () => {
             const baseAnalysisData: AnalysisData = (page.analysisData && typeof page.analysisData === 'object' && !Array.isArray(page.analysisData))
                 ? (page.analysisData as AnalysisData)
@@ -312,16 +327,9 @@ export async function POST(
                 const base64Image = await getFileAsBase64(sourceUrl);
                 if (isCharacterGroundingEnabled()) {
                     try {
-                        await ensurePanelsForPage(pageId, base64Image, sourceUrl);
-                        await ensureAppearancesForPage(pageId);
-                        await ensureAppearanceEmbeddingsForPage(pageId);
-                        const bubbles = await ensurePageOcr(pageId, base64Image);
-                        await associateBubblesToAppearances(pageId, bubbles);
-                        await matchAppearancesForPage(pageId);
-                        await applyConsistencySmoothingForPage(pageId);
-                        await assignUnknownClustersForPage(pageId);
+                        await scheduleGroundingPipeline(base64Image);
                     } catch (err) {
-                        logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
+                        logger.warn('🧭 [GROUNDING] Pipeline scheduling failed', err);
                     }
                 }
                 let outputBase64 = '';
