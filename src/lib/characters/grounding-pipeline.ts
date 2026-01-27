@@ -10,6 +10,7 @@ import { ensurePageOcr, associateBubblesToAppearances } from '@/lib/characters/o
 import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
 import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
 import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
+import { buildGroundingSnapshotForPage } from '@/lib/characters/grounding-snapshot';
 
 const logger = createLogger('grounding-pipeline');
 const CACHE_VERSION = 1;
@@ -99,7 +100,11 @@ export const buildGroundingCacheKey = (base64: string, embeddingModel: string = 
     return `v${CACHE_VERSION}:${embeddingModel}:${hash}`;
 };
 
-const updatePipelineState = async (pageId: string, nextState: GroundingPipelineState): Promise<void> => {
+const updatePipelineState = async (
+    pageId: string,
+    nextState: GroundingPipelineState,
+    extras: { grounding?: unknown } = {}
+): Promise<void> => {
     const page = await prisma.page.findUnique({
         where: { id: pageId },
         select: { analysisData: true },
@@ -112,6 +117,7 @@ const updatePipelineState = async (pageId: string, nextState: GroundingPipelineS
             analysisData: toInputJsonValue({
                 ...baseAnalysis,
                 groundingPipeline: nextState,
+                ...(extras.grounding ? { grounding: extras.grounding } : {}),
             }),
         },
     });
@@ -260,6 +266,7 @@ export async function runGroundingPipelineForPage(input: GroundingPipelineInput)
 
         timings.total = Date.now() - startedAt;
 
+        const groundingSnapshot = await buildGroundingSnapshotForPage(input.pageId, page.analysisData);
         await updatePipelineState(input.pageId, {
             status: 'completed',
             attempts,
@@ -271,7 +278,7 @@ export async function runGroundingPipelineForPage(input: GroundingPipelineInput)
             timingsMs: timings,
             lastError: null,
             lastRunAt: new Date().toISOString(),
-        });
+        }, groundingSnapshot ? { grounding: groundingSnapshot } : {});
 
         logger.debug('🧭 [GROUNDING] Pipeline completed', {
             pageId: input.pageId,
