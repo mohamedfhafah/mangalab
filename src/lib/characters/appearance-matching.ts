@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { createLogger } from '@/lib/utils/logger';
 import { findSeriesCharacterCandidates } from '@/lib/characters/candidate-retrieval';
+import { scoreOcrMatch } from '@/lib/characters/ocr';
 
 const logger = createLogger('appearance-matching');
 
@@ -92,7 +93,7 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
             embeddingId: { not: null },
             status: { in: ['UNKNOWN', 'REVIEW'] },
         },
-        include: { embedding: true },
+        include: { embedding: true, evidence: true },
     });
 
     if (appearances.length === 0) return 0;
@@ -121,9 +122,22 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
         const visualScore = clamp(top.score, 0, 1);
         const margin = clamp(visualScore - (second?.score ?? 0), 0, 1);
 
+        const candidateIds = candidates.map(candidate => candidate.seriesCharacterId);
+        const candidateDetails = await prisma.seriesCharacter.findMany({
+            where: { id: { in: candidateIds } },
+            select: { id: true, name: true, aliases: true },
+        });
+        const detailMap = new Map(candidateDetails.map(detail => [detail.id, detail]));
+
+        const ocrText = appearance.evidence?.ocrText ?? null;
+        const ocrScore = ocrText && detailMap.has(top.seriesCharacterId)
+            ? scoreOcrMatch(ocrText, detailMap.get(top.seriesCharacterId)!)
+            : undefined;
+
         const signals: MatchSignals = {
             visual: visualScore,
             context: margin,
+            ...(ocrScore === undefined ? {} : { ocr: ocrScore }),
         };
 
         const confidence = computeMatchConfidence(signals, weights);
@@ -135,6 +149,13 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
         }
 
         const seriesCharacterId = status === 'UNKNOWN' ? null : top.seriesCharacterId;
+
+        const existingCues = (appearance.evidence?.cues && typeof appearance.evidence.cues === 'object')
+            ? appearance.evidence.cues
+            : {};
+        const existingContext = (appearance.evidence?.context && typeof appearance.evidence.context === 'object')
+            ? appearance.evidence.context
+            : {};
 
         await prisma.$transaction([
             prisma.characterAppearance.update({
@@ -149,8 +170,9 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
                 where: { appearanceId: appearance.id },
                 create: {
                     appearanceId: appearance.id,
-                    ocrText: null,
+                    ocrText,
                     cues: {
+                        ...existingCues,
                         weights,
                         signals,
                     },
@@ -161,13 +183,15 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
                         candidates,
                     },
                     context: {
+                        ...existingContext,
                         model: embedding.model,
                         appearanceId: appearance.id,
                     },
                 },
                 update: {
-                    ocrText: null,
+                    ocrText,
                     cues: {
+                        ...existingCues,
                         weights,
                         signals,
                     },
@@ -178,6 +202,7 @@ export async function matchAppearancesForPage(pageId: string, limit = 5): Promis
                         candidates,
                     },
                     context: {
+                        ...existingContext,
                         model: embedding.model,
                         appearanceId: appearance.id,
                     },

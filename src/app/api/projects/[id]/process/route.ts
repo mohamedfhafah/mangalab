@@ -43,6 +43,7 @@ import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
 import { ensureAppearanceEmbeddingsForPage } from '@/lib/characters/embedding-extraction';
 import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
 import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
+import { associateBubblesToAppearances, ensurePageOcr } from '@/lib/characters/ocr';
 import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
 
 const logger = createLogger('project-process');
@@ -269,6 +270,8 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         await ensurePanelsForPage(page.id, base64Image, page.originalUrl);
                         await ensureAppearancesForPage(page.id);
                         await ensureAppearanceEmbeddingsForPage(page.id);
+                        const bubbles = await ensurePageOcr(page.id, base64Image);
+                        await associateBubblesToAppearances(page.id, bubbles);
                         await matchAppearancesForPage(page.id);
                         await applyConsistencySmoothingForPage(page.id);
                         await assignUnknownClustersForPage(page.id);
