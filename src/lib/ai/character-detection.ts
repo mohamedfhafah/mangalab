@@ -5,7 +5,7 @@
  */
 
 import { createHash } from 'crypto';
-import { getVisionGenAI } from '@/lib/ai/gemini';
+import { getTextGenAI, getVisionGenAI } from '@/lib/ai/gemini';
 import { getFileAsBase64 } from '@/lib/storage';
 import { CharacterProfile } from '@prisma/client';
 import { createLogger } from '@/lib/utils/logger';
@@ -647,19 +647,41 @@ Rules:
 - Hair should still be recognizably the same color family
 - Wrong color = different hue entirely (blonde->gray is wrong, blonde->slightly darker blonde is OK)`;
 
-        const result = await withVisionSlot(() =>
-            withRetry(
-                () => getVisionGenAI().models.generateContent({
-                    model: DETECTION_MODEL,
-                    contents: [
-                        { text: prompt },
-                        { inlineData: { data: base64, mimeType: detectMimeType(base64) } },
-                    ],
-                }),
-                'Color validation',
-                logger
+        const mimeType = detectMimeType(base64);
+        const runValidation = async (client: ReturnType<typeof getVisionGenAI>) => (
+            withVisionSlot(() =>
+                withRetry(
+                    () => client.models.generateContent({
+                        model: DETECTION_MODEL,
+                        contents: [
+                            { text: prompt },
+                            { inlineData: { data: base64, mimeType } },
+                        ],
+                    }),
+                    'Color validation',
+                    logger
+                )
             )
         );
+
+        let result;
+        try {
+            result = await runValidation(getVisionGenAI());
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn('[VALIDATION] Primary vision request failed', { message });
+            if (process.env.GEMINI_API_KEY) {
+                try {
+                    result = await runValidation(getTextGenAI());
+                    logger.debug('[VALIDATION] Retried with API key client');
+                } catch (fallbackError) {
+                    logger.error('[VALIDATION] Fallback request failed', fallbackError);
+                    throw fallbackError;
+                }
+            } else {
+                throw error;
+            }
+        }
 
         const rawText = result.text || '';
         const jsonStr = extractJsonObject(rawText);
