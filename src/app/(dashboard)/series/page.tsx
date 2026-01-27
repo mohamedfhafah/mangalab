@@ -178,13 +178,15 @@ function SeriesCharacterModal({
 
     useEffect(() => {
         if (!open) return;
-        setForm({
-            name: initial?.name ?? '',
-            description: initial?.description ?? '',
-            aliases: initial?.aliases?.join(', ') ?? '',
-            features: initial?.features ?? '',
+        queueMicrotask(() => {
+            setForm({
+                name: initial?.name ?? '',
+                description: initial?.description ?? '',
+                aliases: initial?.aliases?.join(', ') ?? '',
+                features: initial?.features ?? '',
+            });
+            setError('');
         });
-        setError('');
     }, [open, initial]);
 
     const handleSave = () => {
@@ -275,11 +277,13 @@ function VariantModal({
 
     useEffect(() => {
         if (!open) return;
-        setForm({
-            name: initial?.name ?? '',
-            notes: initial?.notes ?? '',
+        queueMicrotask(() => {
+            setForm({
+                name: initial?.name ?? '',
+                notes: initial?.notes ?? '',
+            });
+            setError('');
         });
-        setError('');
     }, [open, initial]);
 
     const handleSave = () => {
@@ -386,16 +390,18 @@ function PaletteModal({
 
     useEffect(() => {
         if (!open) return;
-        const outfits = normalizeOutfits(initial?.outfits);
-        const outfit = outfits[0] || { name: 'Default', primary: DEFAULT_COLOR };
-        setForm({
-            label: initial?.label ?? '',
-            hairColor: initial?.hairColor ?? DEFAULT_COLOR,
-            eyeColor: initial?.eyeColor ?? DEFAULT_COLOR,
-            skinTone: initial?.skinTone ?? DEFAULT_SKIN_TONE,
-            outfitName: outfit.name || 'Default',
-            outfitPrimary: outfit.primary || DEFAULT_COLOR,
-            outfitSecondary: outfit.secondary || '',
+        queueMicrotask(() => {
+            const outfits = normalizeOutfits(initial?.outfits);
+            const outfit = outfits[0] || { name: 'Default', primary: DEFAULT_COLOR };
+            setForm({
+                label: initial?.label ?? '',
+                hairColor: initial?.hairColor ?? DEFAULT_COLOR,
+                eyeColor: initial?.eyeColor ?? DEFAULT_COLOR,
+                skinTone: initial?.skinTone ?? DEFAULT_SKIN_TONE,
+                outfitName: outfit.name || 'Default',
+                outfitPrimary: outfit.primary || DEFAULT_COLOR,
+                outfitSecondary: outfit.secondary || '',
+            });
         });
     }, [open, initial]);
 
