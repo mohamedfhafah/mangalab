@@ -1399,6 +1399,20 @@
             "loadFailed": "Impossible de charger les groupes",
             "promoteFailed": "Impossible de promouvoir le groupe",
             "refresh": "Actualiser"
+        },
+        "palettes": {
+            "title": "Suggestions de palette",
+            "subtitle": "Inférez les couleurs depuis les images de référence et confirmez-les.",
+            "run": "Inférer",
+            "refresh": "Actualiser",
+            "empty": "Aucune suggestion de palette.",
+            "emptyHint": "Lancez l'inférence après avoir ajouté des images de référence.",
+            "loadFailed": "Impossible d'inférer les palettes",
+            "confirm": "Confirmer",
+            "confirmFailed": "Impossible d'enregistrer la palette",
+            "confirmSuccess": "Palette enregistrée pour {name}.",
+            "variantLabel": "{name} · {variant}",
+            "confidence": "{value}% de confiance"
         }
     },
     "diagnostics": {
