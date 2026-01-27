@@ -192,6 +192,7 @@ model Series {
   seriesCharacters SeriesCharacter[]
   referenceAssets  ReferenceAsset[]
   unknownClusters  UnknownCluster[]
+  bootstrapJobs    SeriesBootstrapJob[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -232,6 +233,7 @@ model Project {
   references        ProjectReference[]
   processingJobs    ProcessingJob[]
   usageLogs         UsageLog[]
+  bootstrapJobs     SeriesBootstrapJob[]
 
   @@index([userId])
   @@index([userId, createdAt])
@@ -292,6 +294,26 @@ model ProcessingJob {
 
   @@index([projectId])
   @@index([projectId, status, createdAt])
+}
+
+model SeriesBootstrapJob {
+  id          String    @id @default(cuid())
+  seriesId    String
+  projectId   String?
+  status      JobStatus @default(QUEUED)
+  metadata    Json?
+  lastError   String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  series  Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([seriesId])
+  @@index([seriesId, status, createdAt])
+  @@index([projectId])
 }
 
 model Page {

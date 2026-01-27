@@ -140,6 +140,11 @@ Open [http://localhost:3000](http://localhost:3000)
 - Use production Stripe keys (`sk_live_...`)
 - Set `REQUIRE_EMAIL_VERIFICATION=true` when you have a domain
 
+### Feature Flags
+
+- `AUTO_SERIES_BOOTSTRAP` (default: true when unset) triggers a background bootstrap job when a series is created or when a project is created for a series with no characters yet.
+- `FEATURE_CHARACTER_GROUNDING` enables the grounding pipeline for character matching.
+
 ## Database Migrations
 
 Use migrations for schema changes (avoid `db push` except for quick local prototyping).

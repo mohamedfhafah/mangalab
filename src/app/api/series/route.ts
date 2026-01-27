@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { requireSession } from '@/lib/api/guards';
 import { z } from 'zod';
 import { createLogger } from '@/lib/utils/logger';
+import { isSeriesBootstrapEnabled, queueSeriesBootstrapJob, runSeriesBootstrapJob } from '@/lib/characters/series-bootstrap';
 
 const logger = createLogger('series');
 
@@ -64,29 +65,32 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        if (existing) {
-            return NextResponse.json({
-                series: {
-                    id: existing.id,
-                    name: existing.name,
+        let series = existing;
+        let created = false;
+
+        if (!series) {
+            series = await prisma.series.create({
+                data: {
+                    userId,
+                    name,
                 },
-                created: false,
             });
+            created = true;
         }
 
-        const series = await prisma.series.create({
-            data: {
-                userId,
-                name,
-            },
-        });
+        if (isSeriesBootstrapEnabled()) {
+            const job = await queueSeriesBootstrapJob({ seriesId: series.id });
+            if (job) {
+                after(() => runSeriesBootstrapJob(job.id));
+            }
+        }
 
         return NextResponse.json({
             series: {
                 id: series.id,
                 name: series.name,
             },
-            created: true,
+            created,
         });
     } catch (error) {
         logger.error('Failed to create series', error);
