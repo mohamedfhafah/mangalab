@@ -1360,8 +1360,7 @@ export default function SeriesPage() {
                                                                                     <Trash2 size={12} className="mx-auto" />
                                                                                 </button>
                                                                             </div>
-                                                                        );
-                                                                    })}
+                                                                        ))}
                                                                     </div>
                                                                 )}
                                                             </div>
