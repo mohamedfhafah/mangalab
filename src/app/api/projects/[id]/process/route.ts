@@ -42,6 +42,7 @@ import { ensurePanelsForPage } from '@/lib/characters/panel-segmentation';
 import { ensureAppearancesForPage } from '@/lib/characters/instance-detection';
 import { ensureAppearanceEmbeddingsForPage } from '@/lib/characters/embedding-extraction';
 import { matchAppearancesForPage } from '@/lib/characters/appearance-matching';
+import { applyConsistencySmoothingForPage } from '@/lib/characters/consistency-smoothing';
 import { assignUnknownClustersForPage } from '@/lib/characters/unknown-clusters';
 
 const logger = createLogger('project-process');
@@ -269,6 +270,7 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                         await ensureAppearancesForPage(page.id);
                         await ensureAppearanceEmbeddingsForPage(page.id);
                         await matchAppearancesForPage(page.id);
+                        await applyConsistencySmoothingForPage(page.id);
                         await assignUnknownClustersForPage(page.id);
                     } catch (err) {
                         logger.warn('🧭 [GROUNDING] Panel segmentation failed', err);
