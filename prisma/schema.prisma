@@ -319,10 +319,74 @@ model Page {
 
   // Relations
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  panels  Panel[]
 
   @@unique([projectId, pageNumber])
   @@index([projectId])
   @@index([projectId, status, pageNumber])
+}
+
+enum AppearanceStatus {
+  MATCHED
+  UNKNOWN
+  REVIEW
+}
+
+model Panel {
+  id         String @id @default(cuid())
+  pageId     String
+  panelIndex Int
+  geometry   Json
+  cropUrl    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  page        Page                @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  appearances CharacterAppearance[]
+
+  @@unique([pageId, panelIndex])
+  @@index([pageId])
+}
+
+model CharacterAppearance {
+  id             String @id @default(cuid())
+  panelId        String
+  appearanceIndex Int
+  bbox           Json
+  mask           Json?
+  cropUrl        String?
+  confidence     Float?
+  status         AppearanceStatus @default(UNKNOWN)
+  seriesCharacterId String?
+  variantId         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  panel          Panel             @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id], onDelete: SetNull)
+  variant        CharacterVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  evidence       AppearanceEvidence?
+
+  @@unique([panelId, appearanceIndex])
+  @@index([panelId])
+  @@index([seriesCharacterId])
+  @@index([variantId])
+}
+
+model AppearanceEvidence {
+  id           String @id @default(cuid())
+  appearanceId String @unique
+  ocrText      String?
+  cues         Json?
+  similarity   Json?
+  context      Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  appearance CharacterAppearance @relation(fields: [appearanceId], references: [id], onDelete: Cascade)
 }
 
 enum PageStatus {
@@ -388,6 +452,7 @@ model SeriesCharacter {
   variants CharacterVariant[]
   palettes CharacterPalette[]
   references ReferenceAsset[]
+  appearances CharacterAppearance[]
 
   @@unique([seriesId, name])
   @@index([seriesId])
@@ -405,6 +470,7 @@ model CharacterVariant {
   seriesCharacter SeriesCharacter @relation(fields: [seriesCharacterId], references: [id], onDelete: Cascade)
   palettes         CharacterPalette[]
   references       ReferenceAsset[]
+  appearances      CharacterAppearance[]
 
   @@unique([seriesCharacterId, name])
   @@index([seriesCharacterId])
