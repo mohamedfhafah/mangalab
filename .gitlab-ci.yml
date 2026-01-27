@@ -57,7 +57,7 @@ unit_tests:
 grounding_eval:
   stage: test
   script:
-    - npm run eval:grounding -- docs/eval/character-grounding.sample.json --out grounding-eval.json --pretty
+    - npm run eval:grounding -- docs/eval/character-grounding.benchmark.json --out grounding-eval.json --pretty --min-top1 0.9 --min-top3 0.98 --max-miscolor 0.05
   artifacts:
     when: always
     paths:

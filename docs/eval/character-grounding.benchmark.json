@@ -1,0 +1,252 @@
+{
+  "meta": {
+    "name": "benchmark-character-grounding",
+    "version": 1,
+    "weights": {
+      "visual": 0.7,
+      "ocr": 0.2,
+      "context": 0.1
+    },
+    "thresholds": {
+      "match": 0.75,
+      "review": 0.55
+    }
+  },
+  "characters": [
+    {
+      "id": "ch_akira",
+      "name": "Akira",
+      "aliases": ["Aki", "Akira Sato"]
+    },
+    {
+      "id": "ch_mika",
+      "name": "Mika",
+      "aliases": ["Miku"]
+    },
+    {
+      "id": "ch_ren",
+      "name": "Ren",
+      "aliases": ["R"]
+    },
+    {
+      "id": "ch_kai",
+      "name": "Kai",
+      "aliases": ["K"]
+    },
+    {
+      "id": "ch_noa",
+      "name": "Noa",
+      "aliases": ["Noah"]
+    }
+  ],
+  "appearances": [
+    {
+      "id": "ap_001",
+      "trueCharacterId": "ch_akira",
+      "group": "main",
+      "ocrText": "AKIRA: Stay close.",
+      "candidates": [
+        {"id": "ch_akira", "score": 0.92},
+        {"id": "ch_mika", "score": 0.4},
+        {"id": "ch_ren", "score": 0.3}
+      ]
+    },
+    {
+      "id": "ap_002",
+      "trueCharacterId": "ch_mika",
+      "group": "main",
+      "ocrText": "Mika: We should move now.",
+      "candidates": [
+        {"id": "ch_mika", "score": 0.88},
+        {"id": "ch_akira", "score": 0.5},
+        {"id": "ch_noa", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_003",
+      "trueCharacterId": "ch_ren",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_ren", "score": 0.85},
+        {"id": "ch_akira", "score": 0.42},
+        {"id": "ch_kai", "score": 0.25}
+      ]
+    },
+    {
+      "id": "ap_004",
+      "trueCharacterId": "ch_kai",
+      "group": "support",
+      "candidates": [
+        {"id": "ch_kai", "score": 0.9},
+        {"id": "ch_noa", "score": 0.35},
+        {"id": "ch_ren", "score": 0.22}
+      ]
+    },
+    {
+      "id": "ap_005",
+      "trueCharacterId": "ch_noa",
+      "group": "support",
+      "candidates": [
+        {"id": "ch_noa", "score": 0.86},
+        {"id": "ch_kai", "score": 0.3},
+        {"id": "ch_mika", "score": 0.15}
+      ]
+    },
+    {
+      "id": "ap_006",
+      "trueCharacterId": "ch_akira",
+      "group": "main",
+      "ocrText": "Aki: Stay alert.",
+      "candidates": [
+        {"id": "ch_akira", "score": 0.8},
+        {"id": "ch_ren", "score": 0.6},
+        {"id": "ch_mika", "score": 0.4}
+      ]
+    },
+    {
+      "id": "ap_007",
+      "trueCharacterId": "ch_mika",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_mika", "score": 0.78},
+        {"id": "ch_akira", "score": 0.6},
+        {"id": "ch_noa", "score": 0.25}
+      ]
+    },
+    {
+      "id": "ap_008",
+      "trueCharacterId": "ch_ren",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_ren", "score": 0.82},
+        {"id": "ch_akira", "score": 0.3},
+        {"id": "ch_kai", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_009",
+      "trueCharacterId": "ch_kai",
+      "group": "support",
+      "ocrText": "K: Hold position.",
+      "candidates": [
+        {"id": "ch_kai", "score": 0.9},
+        {"id": "ch_noa", "score": 0.4},
+        {"id": "ch_mika", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_010",
+      "trueCharacterId": "ch_noa",
+      "group": "support",
+      "candidates": [
+        {"id": "ch_noa", "score": 0.8},
+        {"id": "ch_kai", "score": 0.78},
+        {"id": "ch_akira", "score": 0.4}
+      ]
+    },
+    {
+      "id": "ap_011",
+      "trueCharacterId": "ch_akira",
+      "group": "main",
+      "ocrText": "Akira: Focus.",
+      "candidates": [
+        {"id": "ch_akira", "score": 0.75},
+        {"id": "ch_mika", "score": 0.7},
+        {"id": "ch_ren", "score": 0.3}
+      ]
+    },
+    {
+      "id": "ap_012",
+      "trueCharacterId": "ch_mika",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_mika", "score": 0.83},
+        {"id": "ch_akira", "score": 0.2},
+        {"id": "ch_kai", "score": 0.1}
+      ]
+    },
+    {
+      "id": "ap_013",
+      "trueCharacterId": "ch_ren",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_ren", "score": 0.88},
+        {"id": "ch_akira", "score": 0.4},
+        {"id": "ch_noa", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_014",
+      "trueCharacterId": "ch_kai",
+      "group": "support",
+      "candidates": [
+        {"id": "ch_kai", "score": 0.79},
+        {"id": "ch_noa", "score": 0.5},
+        {"id": "ch_mika", "score": 0.25}
+      ]
+    },
+    {
+      "id": "ap_015",
+      "trueCharacterId": "ch_noa",
+      "group": "support",
+      "candidates": [
+        {"id": "ch_noa", "score": 0.86},
+        {"id": "ch_kai", "score": 0.3},
+        {"id": "ch_ren", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_016",
+      "trueCharacterId": "ch_akira",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_mika", "score": 0.62},
+        {"id": "ch_akira", "score": 0.6},
+        {"id": "ch_ren", "score": 0.4}
+      ]
+    },
+    {
+      "id": "ap_017",
+      "trueCharacterId": "ch_mika",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_ren", "score": 0.63},
+        {"id": "ch_mika", "score": 0.61},
+        {"id": "ch_noa", "score": 0.3}
+      ]
+    },
+    {
+      "id": "ap_018",
+      "trueCharacterId": "ch_ren",
+      "group": "main",
+      "ocrText": "Ren: Stay behind me.",
+      "candidates": [
+        {"id": "ch_ren", "score": 0.8},
+        {"id": "ch_akira", "score": 0.5},
+        {"id": "ch_kai", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_019",
+      "trueCharacterId": "ch_kai",
+      "group": "support",
+      "ocrText": "Kai: Hold on.",
+      "candidates": [
+        {"id": "ch_kai", "score": 0.82},
+        {"id": "ch_noa", "score": 0.4},
+        {"id": "ch_akira", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_020",
+      "trueCharacterId": "ch_noa",
+      "group": "support",
+      "ocrText": "Noa: I'm here.",
+      "candidates": [
+        {"id": "ch_noa", "score": 0.77},
+        {"id": "ch_kai", "score": 0.7},
+        {"id": "ch_ren", "score": 0.3}
+      ]
+    }
+  ]
+}
