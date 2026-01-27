@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
+    "eval:grounding": "npx tsx scripts/ai/evaluate-character-grounding.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

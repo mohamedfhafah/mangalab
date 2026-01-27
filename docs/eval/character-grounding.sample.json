@@ -1,0 +1,85 @@
+{
+  "meta": {
+    "name": "sample-character-grounding",
+    "version": 1,
+    "weights": {
+      "visual": 0.7,
+      "ocr": 0.2,
+      "context": 0.1
+    },
+    "thresholds": {
+      "match": 0.75,
+      "review": 0.55
+    }
+  },
+  "characters": [
+    {
+      "id": "ch_light",
+      "name": "Light",
+      "aliases": ["Kira"]
+    },
+    {
+      "id": "ch_l",
+      "name": "L",
+      "aliases": ["Lawliet"]
+    },
+    {
+      "id": "ch_misa",
+      "name": "Misa"
+    }
+  ],
+  "appearances": [
+    {
+      "id": "ap_1",
+      "trueCharacterId": "ch_light",
+      "group": "main",
+      "ocrText": "LIGHT: We need to move now.",
+      "candidates": [
+        {"id": "ch_light", "score": 0.92},
+        {"id": "ch_l", "score": 0.4},
+        {"id": "ch_misa", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_2",
+      "trueCharacterId": "ch_l",
+      "group": "main",
+      "ocrText": "L: Understood.",
+      "candidates": [
+        {"id": "ch_l", "score": 0.83},
+        {"id": "ch_light", "score": 0.81},
+        {"id": "ch_misa", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_3",
+      "trueCharacterId": "ch_misa",
+      "group": "support",
+      "candidates": [
+        {"id": "ch_light", "score": 0.6},
+        {"id": "ch_misa", "score": 0.58},
+        {"id": "ch_l", "score": 0.3}
+      ]
+    },
+    {
+      "id": "ap_4",
+      "trueCharacterId": "ch_light",
+      "group": "main",
+      "ocrText": "Kira: The plan is ready.",
+      "candidates": [
+        {"id": "ch_light", "score": 0.76},
+        {"id": "ch_l", "score": 0.2}
+      ]
+    },
+    {
+      "id": "ap_5",
+      "trueCharacterId": "ch_l",
+      "group": "main",
+      "candidates": [
+        {"id": "ch_light", "score": 0.85},
+        {"id": "ch_l", "score": 0.75},
+        {"id": "ch_misa", "score": 0.2}
+      ]
+    }
+  ]
+}
