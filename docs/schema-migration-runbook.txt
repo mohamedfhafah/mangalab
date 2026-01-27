@@ -27,3 +27,11 @@ Scope: Prisma schema changes, migrations, and data backfills.
 - Apply migrations: `npx prisma migrate deploy`.
 - Run required backfill scripts.
 - Validate core flows (auth, billing, processing) after deploy.
+
+6) Series backfill rollback
+- Preferred: restore the database snapshot taken before running the backfill.
+- Manual rollback: set `project.seriesId` to null for affected projects, delete
+  `CharacterPalette` rows with source = "backfill" and label = "Backfilled palette",
+  delete `ReferenceAsset` rows with label = "Backfilled reference", then delete
+  `SeriesCharacter` rows no longer referenced by palettes, and finally delete
+  `Series` rows that have no linked projects.
