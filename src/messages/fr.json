@@ -769,6 +769,15 @@
                 "subtitle": "Configurez la manière dont vous souhaitez que votre manga soit traité.",
                 "projectName": "Nom du Projet",
                 "projectPlaceholder": "ex: Mon Super Projet Manga",
+                "series": {
+                    "title": "Série",
+                    "help": "Regroupez les chapitres sous une série pour réutiliser les personnages.",
+                    "create": "Créer une nouvelle série",
+                    "name": "Nom de la série",
+                    "placeholder": "ex: One Piece",
+                    "importLabel": "Importer les personnages des chapitres précédents",
+                    "importHint": "Copie les derniers profils de personnages de cette série."
+                },
                 "presets": {
                     "title": "Préréglages",
                     "subtitle": "Choisissez un point de départ puis ajustez si besoin.",
@@ -880,6 +889,8 @@
                 "getCredits": "Obtenir plus de crédits",
                 "fewerPages": "Sélectionner moins de pages",
                 "projectName": "Nom du Projet",
+                "series": "Série",
+                "seriesUnknown": "Non attribuée",
                 "operations": "Opérations",
                 "pagesSelected": "Pages Sélectionnées",
                 "pagesCount": "{count} pages",
@@ -895,6 +906,7 @@
                 "start": "Lancer le Traitement"
             },
             "errorPage": "S'il vous plaît sélectionnez au moins une page",
+            "errorSeries": "Veuillez choisir ou créer une série pour ce projet.",
             "errorCredits": "Crédits insuffisants. Vous avez besoin de {cost} mais vous avez {credits}.",
             "errorCreate": "Échec de la création du projet",
             "errorUpload": "Échec du téléchargement des pages",

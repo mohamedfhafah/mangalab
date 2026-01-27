@@ -12,7 +12,7 @@ import { ProjectQuickGuide } from '@/components/projects/new/ProjectQuickGuide';
 import { ProjectUploadStep } from '@/components/projects/new/ProjectUploadStep';
 import { ProjectSettingsStep } from '@/components/projects/new/ProjectSettingsStep';
 import { ProjectReviewStep } from '@/components/projects/new/ProjectReviewStep';
-import type { ExtractedPage, ProjectSettings } from '@/components/projects/new/types';
+import type { ExtractedPage, ProjectSettings, SeriesOption } from '@/components/projects/new/types';
 import { extractPagesFromPDF } from '@/lib/storage/pdf';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { createLogger } from '@/lib/utils/logger';
@@ -36,6 +36,8 @@ export default function NewProjectPage() {
     const [projectName, setProjectName] = useState('');
     const [characters, setCharacters] = useState<CharacterProfileData[]>([]);
     const [tempProjectId, _setTempProjectId] = useState<string | null>(null);
+    const [seriesOptions, setSeriesOptions] = useState<SeriesOption[]>([]);
+    const [isSeriesLoading, setIsSeriesLoading] = useState(false);
 
     const [settings, setSettings] = useState<ProjectSettings>({
         colorize: true,
@@ -47,6 +49,9 @@ export default function NewProjectPage() {
         useCustomLang: false,
         resolution: 'HD',
         aiModel: 'FLASH' as 'FLASH' | 'PRO',
+        seriesId: null,
+        seriesName: '',
+        importCharacters: true,
     });
 
     const userPlan = session?.user?.plan || 'FREE';
@@ -69,6 +74,35 @@ export default function NewProjectPage() {
             aiModel: defaults.aiModel,
         }));
     }, []);
+
+    useEffect(() => {
+        if (status !== 'authenticated') return;
+        let isMounted = true;
+        const loadSeries = async () => {
+            setIsSeriesLoading(true);
+            try {
+                const response = await fetch('/api/series');
+                if (!response.ok) return;
+                const data = await response.json();
+                if (!isMounted) return;
+                setSeriesOptions(Array.isArray(data.series) ? data.series : []);
+            } catch (err) {
+                logger.warn('Failed to load series', err);
+            } finally {
+                if (isMounted) setIsSeriesLoading(false);
+            }
+        };
+
+        loadSeries();
+        return () => {
+            isMounted = false;
+        };
+    }, [status]);
+
+    useEffect(() => {
+        if (settings.seriesId || settings.seriesName.trim() || !projectName.trim()) return;
+        setSettings(prev => ({ ...prev, seriesName: projectName.trim() }));
+    }, [projectName, settings.seriesId, settings.seriesName]);
 
     const getCreditsPerPageForSettings = () =>
         getCreditsPerPageForResolution(settings.resolution, settings.aiModel);
@@ -200,10 +234,17 @@ export default function NewProjectPage() {
         setError('');
 
         try {
+            if (!settings.seriesId && !settings.seriesName.trim()) {
+                setError(t('errorSeries'));
+                setIsLoading(false);
+                return;
+            }
+
             const trimmedCustomLang = settings.customLang.trim();
             const resolvedTargetLang = settings.useCustomLang && trimmedCustomLang
                 ? trimmedCustomLang
                 : settings.targetLang;
+            const resolvedSeriesName = settings.seriesName.trim();
             const projectRes = await fetch('/api/projects', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -216,6 +257,9 @@ export default function NewProjectPage() {
                     targetLang: resolvedTargetLang,
                     resolution: settings.resolution,
                     aiModel: settings.aiModel,
+                    seriesId: settings.seriesId || undefined,
+                    seriesName: settings.seriesId ? undefined : resolvedSeriesName || undefined,
+                    importCharacters: settings.seriesId ? settings.importCharacters : false,
                 }),
             });
 
@@ -342,6 +386,8 @@ export default function NewProjectPage() {
                         onProjectNameChange={setProjectName}
                         settings={settings}
                         setSettings={setSettings}
+                        seriesOptions={seriesOptions}
+                        isSeriesLoading={isSeriesLoading}
                         selectedPagesCount={selectedPages.length}
                         estimatedCredits={estimatedCost}
                         estimatedMinutes={estimatedMinutes}

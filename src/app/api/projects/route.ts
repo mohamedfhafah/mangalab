@@ -17,6 +17,9 @@ const CreateProjectSchema = z.object({
     targetLang: z.string().trim().min(2).max(40).optional(),
     resolution: z.enum(['HD', 'HD_PLUS', 'FOUR_K']),
     aiModel: z.enum(['FLASH', 'PRO']).optional().default('FLASH'),
+    seriesId: z.string().cuid().optional(),
+    seriesName: z.string().trim().min(1).max(100).optional(),
+    importCharacters: z.boolean().optional(),
 });
 
 // Create a new project
@@ -51,9 +54,22 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const { name, colorize, translate, colorStyle, customStylePrompt, targetLang, resolution, aiModel } = result.data;
+        const {
+            name,
+            colorize,
+            translate,
+            colorStyle,
+            customStylePrompt,
+            targetLang,
+            resolution,
+            aiModel,
+            seriesId,
+            seriesName,
+            importCharacters,
+        } = result.data;
         const normalizedTargetLang = targetLang?.trim();
         const normalizedCustomStylePrompt = customStylePrompt?.trim();
+        const normalizedSeriesName = seriesName?.trim();
 
         // Check user credits
         const user = await prisma.user.findUnique({
@@ -92,11 +108,47 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        let resolvedSeriesId: string | null = null;
+
+        if (seriesId) {
+            const series = await prisma.series.findFirst({
+                where: { id: seriesId, userId },
+                select: { id: true },
+            });
+            if (!series) {
+                return NextResponse.json(
+                    { error: 'Series not found' },
+                    { status: 404 }
+                );
+            }
+            resolvedSeriesId = series.id;
+        } else {
+            const fallbackName = normalizedSeriesName || name.trim();
+            const existingSeries = await prisma.series.findFirst({
+                where: {
+                    userId,
+                    name: { equals: fallbackName, mode: 'insensitive' },
+                },
+                select: { id: true },
+            });
+
+            if (existingSeries) {
+                resolvedSeriesId = existingSeries.id;
+            } else if (fallbackName) {
+                const createdSeries = await prisma.series.create({
+                    data: { userId, name: fallbackName },
+                    select: { id: true },
+                });
+                resolvedSeriesId = createdSeries.id;
+            }
+        }
+
         // Create the project with operation flags
         const project = await prisma.project.create({
             data: {
                 name,
                 userId,
+                seriesId: resolvedSeriesId,
                 doColorize: colorize,
                 doTranslate: translate,
                 colorStyle,
@@ -107,6 +159,42 @@ export async function POST(request: NextRequest) {
             },
         });
 
+        let importedCharacters = 0;
+        if (resolvedSeriesId && importCharacters) {
+            const sourceProject = await prisma.project.findFirst({
+                where: {
+                    userId,
+                    seriesId: resolvedSeriesId,
+                    id: { not: project.id },
+                },
+                orderBy: { updatedAt: 'desc' },
+                include: { characterProfiles: true },
+            });
+
+            if (sourceProject?.characterProfiles?.length) {
+                const data = sourceProject.characterProfiles.map(profile => ({
+                    projectId: project.id,
+                    name: profile.name,
+                    description: profile.description,
+                    aliases: profile.aliases,
+                    hairColor: profile.hairColor,
+                    eyeColor: profile.eyeColor,
+                    skinTone: profile.skinTone,
+                    outfits: profile.outfits,
+                    features: profile.features,
+                    referenceImageUrl: profile.referenceImageUrl,
+                    sources: profile.sources,
+                    colorMeta: profile.colorMeta,
+                }));
+
+                const created = await prisma.characterProfile.createMany({
+                    data,
+                    skipDuplicates: true,
+                });
+                importedCharacters = created.count;
+            }
+        }
+
         return NextResponse.json({
             success: true,
             project: {
@@ -116,6 +204,8 @@ export async function POST(request: NextRequest) {
                 createdAt: project.createdAt,
                 colorize,
                 translate,
+                seriesId: resolvedSeriesId,
+                importedCharacters,
             },
         });
     } catch (error) {

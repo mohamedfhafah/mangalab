@@ -8,6 +8,15 @@ export type ProjectSettings = {
     useCustomLang: boolean;
     resolution: string;
     aiModel: 'FLASH' | 'PRO';
+    seriesId: string | null;
+    seriesName: string;
+    importCharacters: boolean;
+};
+
+export type SeriesOption = {
+    id: string;
+    name: string;
+    projectCount?: number;
 };
 
 export interface ExtractedPage {

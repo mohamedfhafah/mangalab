@@ -50,6 +50,7 @@ model User {
   sessions          Session[]
   userSessions      UserSession[]
   projects          Project[]
+  series            Series[]
   characterLibrary  CharacterLibraryEntry[]
   usageLogs         UsageLog[]
   notifications     Notification[]
@@ -178,11 +179,28 @@ enum StripeEventStatus {
 
 // ============ PROJECTS ============
 
+model Series {
+  id     String @id @default(cuid())
+  userId String
+  name   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projects Project[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
 model Project {
   id     String        @id @default(cuid())
   userId String
   name   String
   status ProjectStatus @default(DRAFT)
+
+  seriesId String?
 
   // Operations
   doColorize  Boolean @default(true)
@@ -205,6 +223,7 @@ model Project {
 
   // Relations
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  series            Series?            @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   pages             Page[]
   characterProfiles CharacterProfile[]
   references        ProjectReference[]
@@ -214,6 +233,7 @@ model Project {
   @@index([userId])
   @@index([userId, createdAt])
   @@index([userId, updatedAt])
+  @@index([seriesId])
 }
 
 enum JobStatus {
