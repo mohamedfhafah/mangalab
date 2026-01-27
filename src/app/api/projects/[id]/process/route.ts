@@ -31,6 +31,13 @@ import {
     type SceneContext,
     type DetectionResult,
 } from '@/lib/ai/character-detection';
+import {
+    isCharacterGroundingEnabled,
+    parseGroundingSnapshot,
+    resolveGroundedProfiles,
+    selectCharacterStrategy,
+    type GroundingSnapshot,
+} from '@/lib/characters/grounding';
 
 const logger = createLogger('project-process');
 const MAX_REVISIONS = 20;
@@ -46,6 +53,7 @@ export const maxDuration = 300; // 5 minutes timeout for pro/hobby plans
 type AnalysisData = {
     detection?: DetectionResult;
     detectionMeta?: { profilesSignature?: string };
+    grounding?: GroundingSnapshot;
     qa?: {
         colorValidation?: {
             valid: boolean;
@@ -272,57 +280,81 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                 if (project.doColorize && allProfiles.length > 0) {
                     logger.debug(`🔍 [BATCH] Detecting characters for page ${page.pageNumber}...`);
 
-                    let detection: DetectionResult = {
-                        characters: [],
-                        sceneContext: { lighting: 'day', environment: 'outdoor', mood: 'normal' },
-                        confidence: 0,
-                    };
-                    const cachedSignature = baseAnalysisData?.detectionMeta?.profilesSignature;
-                    const canUseCache = Boolean(
-                        baseAnalysisData?.detection?.characters?.length &&
-                        cachedSignature &&
-                        cachedSignature === profilesSignature
-                    );
+                    const groundingEnabled = isCharacterGroundingEnabled();
+                    const groundingSnapshot = groundingEnabled
+                        ? parseGroundingSnapshot(baseAnalysisData?.grounding)
+                        : null;
+                    const strategy = selectCharacterStrategy(groundingEnabled, groundingSnapshot);
+                    let usedGrounding = false;
 
-                    if (canUseCache) {
-                        logger.debug('⚡ [CACHE] Using cached character detection');
-                        detection = baseAnalysisData.detection!;
-                    } else {
-                        if (baseAnalysisData?.detection?.characters?.length && cachedSignature && cachedSignature !== profilesSignature) {
-                            logger.debug('⚡ [CACHE] Detection cache invalidated (profile changes)');
-                        }
-                        detection = await detectActiveCharactersFromBase64(base64Image, allProfiles);
-
-                        const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
-                        if (shouldCacheDetection) {
-                            try {
-                                await prisma.page.update({
-                                    where: { id: page.id },
-                                    data: {
-                                        analysisData: toInputJsonValue({
-                                            ...sanitizedAnalysisData,
-                                            detection,
-                                            detectionMeta: { profilesSignature },
-                                        }),
-                                    },
-                                });
-                            } catch (err) {
-                                logger.warn('⚠️ [CACHE] Failed to save detection cache:', err);
-                            }
+                    if (strategy === 'grounding') {
+                        const grounded = resolveGroundedProfiles(allProfiles, groundingSnapshot);
+                        if (grounded.profiles.length > 0) {
+                            usedGrounding = true;
+                            activeProfiles = grounded.profiles;
+                            sceneContext = grounded.sceneContext;
+                            detectionConfidence = grounded.confidence;
+                            logger.debug(`🧭 [GROUNDING] Using grounded profiles (${activeProfiles.length})`);
                         } else {
-                            logger.warn('⚠️ [CACHE] Skipping detection cache (low confidence)');
+                            logger.debug('🧭 [GROUNDING] No grounded profiles; falling back to legacy detection.');
                         }
+                    } else if (groundingEnabled) {
+                        logger.debug('🧭 [GROUNDING] No grounding snapshot available; falling back to legacy detection.');
                     }
 
-                    detectionConfidence = detection.confidence ?? 0;
-                    detectionResult = detection;
-                    sceneContext = detection.sceneContext;
-                    const useDetection = shouldUseDetection(detection);
+                    if (!usedGrounding) {
+                        let detection: DetectionResult = {
+                            characters: [],
+                            sceneContext: { lighting: 'day', environment: 'outdoor', mood: 'normal' },
+                            confidence: 0,
+                        };
+                        const cachedSignature = baseAnalysisData?.detectionMeta?.profilesSignature;
+                        const canUseCache = Boolean(
+                            baseAnalysisData?.detection?.characters?.length &&
+                            cachedSignature &&
+                            cachedSignature === profilesSignature
+                        );
 
-                    if (useDetection) {
-                        activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
-                    } else {
-                        logger.debug(`⚠️ [BATCH] Skipping character profiles (confidence ${detectionConfidence})`);
+                        if (canUseCache) {
+                            logger.debug('⚡ [CACHE] Using cached character detection');
+                            detection = baseAnalysisData.detection!;
+                        } else {
+                            if (baseAnalysisData?.detection?.characters?.length && cachedSignature && cachedSignature !== profilesSignature) {
+                                logger.debug('⚡ [CACHE] Detection cache invalidated (profile changes)');
+                            }
+                            detection = await detectActiveCharactersFromBase64(base64Image, allProfiles);
+
+                            const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
+                            if (shouldCacheDetection) {
+                                try {
+                                    await prisma.page.update({
+                                        where: { id: page.id },
+                                        data: {
+                                            analysisData: toInputJsonValue({
+                                                ...sanitizedAnalysisData,
+                                                detection,
+                                                detectionMeta: { profilesSignature },
+                                            }),
+                                        },
+                                    });
+                                } catch (err) {
+                                    logger.warn('⚠️ [CACHE] Failed to save detection cache:', err);
+                                }
+                            } else {
+                                logger.warn('⚠️ [CACHE] Skipping detection cache (low confidence)');
+                            }
+                        }
+
+                        detectionConfidence = detection.confidence ?? 0;
+                        detectionResult = detection;
+                        sceneContext = detection.sceneContext;
+                        const useDetection = shouldUseDetection(detection);
+
+                        if (useDetection) {
+                            activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
+                        } else {
+                            logger.debug(`⚠️ [BATCH] Skipping character profiles (confidence ${detectionConfidence})`);
+                        }
                     }
 
                     if (sceneContext) {

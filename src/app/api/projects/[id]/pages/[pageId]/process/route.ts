@@ -30,6 +30,13 @@ import {
     type SceneContext,
     type DetectionResult,
 } from '@/lib/ai/character-detection';
+import {
+    isCharacterGroundingEnabled,
+    parseGroundingSnapshot,
+    resolveGroundedProfiles,
+    selectCharacterStrategy,
+    type GroundingSnapshot,
+} from '@/lib/characters/grounding';
 
 const logger = createLogger('page-process');
 const MAX_REVISIONS = 20;
@@ -52,6 +59,7 @@ const ProcessSchema = z.object({
 type AnalysisData = {
     detection?: DetectionResult;
     detectionMeta?: { profilesSignature?: string };
+    grounding?: GroundingSnapshot;
     qa?: {
         colorValidation?: {
             valid: boolean;
@@ -359,70 +367,93 @@ export async function POST(
 
                 if (allProfiles.length > 0 && shouldColorize) {
                     // C FIX: Check cache first to avoid redundant detection
-                    let detection: DetectionResult = {
-                        characters: [],
-                        sceneContext: { lighting: 'day', environment: 'outdoor', mood: 'normal' },
-                        confidence: 0,
-                    };
                     const cachedData = sanitizedAnalysisData;
+                    const groundingEnabled = isCharacterGroundingEnabled();
+                    const groundingSnapshot = groundingEnabled
+                        ? parseGroundingSnapshot(cachedData?.grounding)
+                        : null;
+                    const strategy = selectCharacterStrategy(groundingEnabled, groundingSnapshot);
+                    let usedGrounding = false;
 
-                    const cachedSignature = cachedData?.detectionMeta?.profilesSignature;
-                    const canUseCache = Boolean(
-                        cachedData?.detection?.characters?.length &&
-                        cachedSignature &&
-                        cachedSignature === profilesSignature
-                    );
-
-                    if (canUseCache) {
-                        logger.debug('⚡ [CACHE] Using cached character detection');
-                        detection = cachedData!.detection!;
-                    } else {
-                        if (cachedData?.detection?.characters?.length && cachedSignature && cachedSignature !== profilesSignature) {
-                            logger.debug('⚡ [CACHE] Detection cache invalidated (profile changes)');
-                        }
-                        // Step 1: Detect active characters on this page (using base64 we already have)
-                        logger.debug('🔍 [COLORIZE] Step 1: Detecting characters in image...');
-                        detection = await detectActiveCharactersFromBase64(base64Image, allProfiles);
-
-                        const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
-                        if (shouldCacheDetection) {
-                            try {
-                                await prisma.page.update({
-                                    where: { id: pageId },
-                                    data: {
-                                        analysisData: {
-                                            ...(cachedData || {}),
-                                            detection: detection as unknown as Prisma.InputJsonValue,
-                                            detectionMeta: { profilesSignature }
-                                        } as Prisma.InputJsonValue
-                                    }
-                                });
-                                logger.debug('💾 [CACHE] Saved detection result to database');
-                            } catch (err) {
-                                logger.warn('⚠️ [CACHE] Failed to save detection cache:', err);
-                            }
+                    if (strategy === 'grounding') {
+                        const grounded = resolveGroundedProfiles(allProfiles, groundingSnapshot);
+                        if (grounded.profiles.length > 0) {
+                            usedGrounding = true;
+                            activeProfiles = grounded.profiles;
+                            sceneContext = grounded.sceneContext;
+                            detectionConfidence = grounded.confidence;
+                            logger.debug(`🧭 [GROUNDING] Using grounded profiles (${activeProfiles.length})`);
                         } else {
-                            logger.warn('⚠️ [CACHE] Skipping detection cache (low confidence)');
+                            logger.debug('🧭 [GROUNDING] No grounded profiles; falling back to legacy detection.');
                         }
+                    } else if (groundingEnabled) {
+                        logger.debug('🧭 [GROUNDING] No grounding snapshot available; falling back to legacy detection.');
                     }
 
-                    logger.debug('🔍 [COLORIZE] Detection result:', JSON.stringify(detection, null, 2));
-                    logger.debug(`🔍 [COLORIZE] Characters detected: ${detection.characters.join(', ') || 'NONE'}`);
-                    logger.debug(`🔍 [COLORIZE] Scene: ${detection.sceneContext.lighting} / ${detection.sceneContext.mood}`);
-                    logger.debug(`🔍 [COLORIZE] Confidence: ${detection.confidence}`);
-                    detectionConfidence = detection.confidence ?? 0;
-                    detectionResult = detection;
-                    sceneContext = detection.sceneContext;
+                    if (!usedGrounding) {
+                        let detection: DetectionResult = {
+                            characters: [],
+                            sceneContext: { lighting: 'day', environment: 'outdoor', mood: 'normal' },
+                            confidence: 0,
+                        };
+                        const cachedSignature = cachedData?.detectionMeta?.profilesSignature;
+                        const canUseCache = Boolean(
+                            cachedData?.detection?.characters?.length &&
+                            cachedSignature &&
+                            cachedSignature === profilesSignature
+                        );
 
-                    // Step 2: Filter to only relevant profiles (max 4)
-                    logger.debug('🔍 [COLORIZE] Step 2: Filtering to active profiles...');
-                    const useDetection = shouldUseDetection(detection);
-                    if (useDetection) {
-                        activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
-                        logger.debug(`🔍 [COLORIZE] Active profiles: ${activeProfiles.length} / ${allProfiles.length}`);
-                        logger.debug('🔍 [COLORIZE] Active names:', activeProfiles.map(p => p.name));
-                    } else {
-                        logger.debug(`⚠️ [COLORIZE] Skipping character profiles (confidence ${detectionConfidence})`);
+                        if (canUseCache) {
+                            logger.debug('⚡ [CACHE] Using cached character detection');
+                            detection = cachedData!.detection!;
+                        } else {
+                            if (cachedData?.detection?.characters?.length && cachedSignature && cachedSignature !== profilesSignature) {
+                                logger.debug('⚡ [CACHE] Detection cache invalidated (profile changes)');
+                            }
+                            // Step 1: Detect active characters on this page (using base64 we already have)
+                            logger.debug('🔍 [COLORIZE] Step 1: Detecting characters in image...');
+                            detection = await detectActiveCharactersFromBase64(base64Image, allProfiles);
+
+                            const shouldCacheDetection = (detection.confidence ?? 0) >= 0.4;
+                            if (shouldCacheDetection) {
+                                try {
+                                    await prisma.page.update({
+                                        where: { id: pageId },
+                                        data: {
+                                            analysisData: {
+                                                ...(cachedData || {}),
+                                                detection: detection as unknown as Prisma.InputJsonValue,
+                                                detectionMeta: { profilesSignature }
+                                            } as Prisma.InputJsonValue
+                                        }
+                                    });
+                                    logger.debug('💾 [CACHE] Saved detection result to database');
+                                } catch (err) {
+                                    logger.warn('⚠️ [CACHE] Failed to save detection cache:', err);
+                                }
+                            } else {
+                                logger.warn('⚠️ [CACHE] Skipping detection cache (low confidence)');
+                            }
+                        }
+
+                        logger.debug('🔍 [COLORIZE] Detection result:', JSON.stringify(detection, null, 2));
+                        logger.debug(`🔍 [COLORIZE] Characters detected: ${detection.characters.join(', ') || 'NONE'}`);
+                        logger.debug(`🔍 [COLORIZE] Scene: ${detection.sceneContext.lighting} / ${detection.sceneContext.mood}`);
+                        logger.debug(`🔍 [COLORIZE] Confidence: ${detection.confidence}`);
+                        detectionConfidence = detection.confidence ?? 0;
+                        detectionResult = detection;
+                        sceneContext = detection.sceneContext;
+
+                        // Step 2: Filter to only relevant profiles (max 4)
+                        logger.debug('🔍 [COLORIZE] Step 2: Filtering to active profiles...');
+                        const useDetection = shouldUseDetection(detection);
+                        if (useDetection) {
+                            activeProfiles = filterActiveProfiles(allProfiles, detection.characters);
+                            logger.debug(`🔍 [COLORIZE] Active profiles: ${activeProfiles.length} / ${allProfiles.length}`);
+                            logger.debug('🔍 [COLORIZE] Active names:', activeProfiles.map(p => p.name));
+                        } else {
+                            logger.debug(`⚠️ [COLORIZE] Skipping character profiles (confidence ${detectionConfidence})`);
+                        }
                     }
 
                     // Step 3: Build enhanced prompt with character colors AND reference images
