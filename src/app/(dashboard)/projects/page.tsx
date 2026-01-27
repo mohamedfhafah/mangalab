@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Card } from '@/components/ui';
 import ProjectActions from '@/components/dashboard/ProjectActions';
-import { Search, FolderPlus, Folder, Filter, FileText, BookOpen, Monitor, Languages, Check, Loader2 } from 'lucide-react';
+import { Search, FolderPlus, Folder, Filter, FileText, BookOpen, Monitor, Languages, Check, Loader2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createLogger } from '@/lib/utils/logger';
 import { useTranslations, useLocale } from 'next-intl';
@@ -45,6 +45,7 @@ interface Project {
 
 export default function ProjectsPage() {
     const t = useTranslations('projects');
+    const tSeries = useTranslations('series');
     const locale = useLocale();
     const { status: authStatus } = useSession();
     const router = useRouter();
@@ -123,11 +124,18 @@ export default function ProjectsPage() {
                         {t('subtitle')}
                     </p>
                 </div>
-                <Link href="/projects/new">
-                    <Button variant="cosmic" size="lg" icon={FolderPlus}>
-                        {t('createNew')}
-                    </Button>
-                </Link>
+                <div className="flex items-center gap-3">
+                    <Link href="/series">
+                        <Button variant="outline" size="lg" icon={Users}>
+                            {tSeries('manageButton')}
+                        </Button>
+                    </Link>
+                    <Link href="/projects/new">
+                        <Button variant="cosmic" size="lg" icon={FolderPlus}>
+                            {t('createNew')}
+                        </Button>
+                    </Link>
+                </div>
             </div>
 
             {/* Filters and Search */}

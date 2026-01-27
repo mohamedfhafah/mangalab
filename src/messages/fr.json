@@ -1415,6 +1415,106 @@
             "confidence": "{value}% de confiance"
         }
     },
+    "series": {
+        "title": "Bibliothèque des séries",
+        "subtitle": "Gérez les personnages, variantes, palettes et références d'une série.",
+        "manageButton": "Gérer les séries",
+        "newSeries": "Ajouter une série",
+        "newSeriesPlaceholder": "Nom de la série",
+        "refresh": "Actualiser",
+        "seriesList": "Séries",
+        "projectCount": "{count, plural, =1 {# projet} other {# projets}}",
+        "empty": "Aucune série pour le moment.",
+        "emptyHint": "Créez une série pour commencer la base de personnages.",
+        "selectHint": "Sélectionnez une série pour gérer ses personnages et palettes.",
+        "charactersCount": "{count, plural, =1 {# personnage} other {# personnages}}",
+        "actions": {
+            "cancel": "Annuler",
+            "save": "Enregistrer",
+            "update": "Mettre à jour"
+        },
+        "form": {
+            "name": "Nom du personnage",
+            "namePlaceholder": "ex. Naruto Uzumaki",
+            "description": "Description",
+            "descriptionPlaceholder": "Brève description physique...",
+            "aliases": "Alias",
+            "aliasesPlaceholder": "ex. Le Ninja Copieur, L'Éclair Jaune",
+            "aliasesHint": "Alias séparés par des virgules.",
+            "features": "Traits distinctifs",
+            "featuresPlaceholder": "Cicatrice sur la joue gauche, porte toujours un bandeau",
+            "nameRequired": "Le nom est requis"
+        },
+        "characters": {
+            "add": "Ajouter un personnage",
+            "empty": "Aucun personnage de série.",
+            "manage": "Gérer",
+            "collapse": "Réduire",
+            "aliases": "Alias : {aliases}",
+            "features": "Traits : {features}",
+            "addTitle": "Ajouter un personnage de série",
+            "editTitle": "Modifier le personnage"
+        },
+        "variants": {
+            "title": "Variantes",
+            "add": "Ajouter une variante",
+            "empty": "Aucune variante.",
+            "name": "Nom de la variante",
+            "namePlaceholder": "ex. Timeskip, Décontracté",
+            "notes": "Notes",
+            "notesPlaceholder": "Notes courtes sur cette variante",
+            "addTitle": "Ajouter une variante",
+            "editTitle": "Modifier la variante",
+            "nameRequired": "Le nom de la variante est requis"
+        },
+        "palettes": {
+            "title": "Palettes",
+            "variantTitle": "Palettes de variante",
+            "add": "Ajouter une palette",
+            "empty": "Aucune palette.",
+            "defaultLabel": "Palette",
+            "label": "Libellé",
+            "labelPlaceholder": "Palette par défaut",
+            "hair": "Cheveux",
+            "eyes": "Yeux",
+            "skin": "Peau",
+            "outfitName": "Nom de tenue",
+            "outfitPrimary": "Couleur principale",
+            "outfitSecondary": "Couleur secondaire",
+            "addTitle": "Ajouter une palette",
+            "editTitle": "Modifier la palette"
+        },
+        "references": {
+            "title": "Références",
+            "variantTitle": "Références de variante",
+            "upload": "Téléverser",
+            "empty": "Aucune référence.",
+            "unassigned": "Références non assignées"
+        },
+        "delete": {
+            "title": "Supprimer l'élément",
+            "message": "Supprimer cet élément {name} ?",
+            "confirm": "Supprimer"
+        },
+        "errors": {
+            "loadSeries": "Impossible de charger les séries",
+            "loadSeriesDetail": "Impossible de charger la série",
+            "createSeries": "Impossible de créer la série",
+            "saveCharacter": "Impossible d'enregistrer le personnage",
+            "saveVariant": "Impossible d'enregistrer la variante",
+            "savePalette": "Impossible d'enregistrer la palette",
+            "uploadReference": "Impossible de téléverser la référence",
+            "deleteFailed": "Suppression impossible"
+        },
+        "notices": {
+            "seriesCreated": "Série créée.",
+            "characterSaved": "Personnage enregistré.",
+            "variantSaved": "Variante enregistrée.",
+            "paletteSaved": "Palette enregistrée.",
+            "referenceUploaded": "Référence téléversée.",
+            "deleteSuccess": "Suppression réussie."
+        }
+    },
     "diagnostics": {
         "title": "Diagnostic",
         "subtitle": "Lancez une page exemple pour vérifier l'analyse et la colorisation.",
