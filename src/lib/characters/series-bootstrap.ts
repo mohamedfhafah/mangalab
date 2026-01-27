@@ -5,6 +5,14 @@ import { searchCharactersOnline, type SearchMediaType } from '@/lib/characters/c
 import { normalizeProfileInput, type CharacterSource, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
 import { withRetry } from '@/lib/ai/character-detection/support';
 import { confirmPalette, inferPaletteCandidatesForSeries } from '@/lib/characters/palette-inference';
+import { getFileAsBase64 } from '@/lib/storage';
+import {
+    DEFAULT_EMBEDDING_MODEL_V1,
+    DEFAULT_EMBEDDING_MODEL_V2,
+    extractAppearanceEmbedding,
+    resolveAppearanceEmbeddingModel,
+} from '@/lib/characters/embedding-extraction';
+import { storeEmbedding } from '@/lib/characters/embedding-store';
 
 const logger = createLogger('series-bootstrap');
 
@@ -214,6 +222,142 @@ function normalizeSearchError(error: unknown): Error {
     }
 
     return new Error(typeof error === 'string' ? error : 'Unknown error');
+}
+
+type EmbeddingPhaseMeta = {
+    totalCharacters: number;
+    charactersWithReferences: number;
+    preferredModel: string;
+    primaryEmbeddingsCreated: number;
+    primaryEmbeddingsExisting: number;
+    fallbackEmbeddingsCreated: number;
+    fallbackEmbeddingsExisting: number;
+    failedEmbeddings: number;
+};
+
+async function buildSeriesCharacterEmbeddings(params: {
+    seriesId: string;
+    seriesCharacterIds: string[];
+}): Promise<EmbeddingPhaseMeta> {
+    const preferredModel = resolveAppearanceEmbeddingModel();
+    const referenceAssets = await prisma.referenceAsset.findMany({
+        where: {
+            seriesId: params.seriesId,
+            seriesCharacterId: { in: params.seriesCharacterIds },
+        },
+        select: {
+            id: true,
+            seriesCharacterId: true,
+            imageUrl: true,
+            confidence: true,
+        },
+    });
+
+    const assetsByCharacter = new Map<string, { id: string; imageUrl: string; confidence: number }>();
+    for (const asset of referenceAssets) {
+        const seriesCharacterId = asset.seriesCharacterId;
+        if (!seriesCharacterId) continue;
+        const confidence = asset.confidence ?? 1;
+        const existing = assetsByCharacter.get(seriesCharacterId);
+        if (!existing || confidence > existing.confidence) {
+            assetsByCharacter.set(seriesCharacterId, {
+                id: asset.id,
+                imageUrl: asset.imageUrl,
+                confidence,
+            });
+        }
+    }
+
+    let primaryEmbeddingsCreated = 0;
+    let primaryEmbeddingsExisting = 0;
+    let fallbackEmbeddingsCreated = 0;
+    let fallbackEmbeddingsExisting = 0;
+    let failedEmbeddings = 0;
+
+    for (const [seriesCharacterId, asset] of assetsByCharacter.entries()) {
+        const existingPrimary = await prisma.embedding.findFirst({
+            where: {
+                entityType: 'series-character',
+                entityId: seriesCharacterId,
+                model: preferredModel,
+            },
+            select: { id: true },
+        });
+        const existingFallback = preferredModel === DEFAULT_EMBEDDING_MODEL_V2
+            ? await prisma.embedding.findFirst({
+                where: {
+                    entityType: 'series-character',
+                    entityId: seriesCharacterId,
+                    model: DEFAULT_EMBEDDING_MODEL_V1,
+                },
+                select: { id: true },
+            })
+            : null;
+
+        if (existingPrimary) {
+            primaryEmbeddingsExisting += 1;
+        }
+
+        if (existingFallback) {
+            fallbackEmbeddingsExisting += 1;
+        }
+
+        const needsPrimary = !existingPrimary;
+        const needsFallback = preferredModel === DEFAULT_EMBEDDING_MODEL_V2 && !existingFallback;
+
+        if (!needsPrimary && !needsFallback) continue;
+
+        try {
+            const base64 = await getFileAsBase64(asset.imageUrl);
+            if (needsPrimary) {
+                await storeEmbedding({
+                    model: preferredModel,
+                    values: await extractAppearanceEmbedding(base64, preferredModel),
+                    entityType: 'series-character',
+                    entityId: seriesCharacterId,
+                    meta: {
+                        seriesId: params.seriesId,
+                        referenceAssetId: asset.id,
+                        source: 'bootstrap-reference',
+                    },
+                });
+                primaryEmbeddingsCreated += 1;
+            }
+
+            if (needsFallback && preferredModel === DEFAULT_EMBEDDING_MODEL_V2) {
+                await storeEmbedding({
+                    model: DEFAULT_EMBEDDING_MODEL_V1,
+                    values: await extractAppearanceEmbedding(base64, DEFAULT_EMBEDDING_MODEL_V1),
+                    entityType: 'series-character',
+                    entityId: seriesCharacterId,
+                    meta: {
+                        seriesId: params.seriesId,
+                        referenceAssetId: asset.id,
+                        source: 'bootstrap-reference',
+                        fallback: true,
+                    },
+                });
+                fallbackEmbeddingsCreated += 1;
+            }
+        } catch (error) {
+            failedEmbeddings += 1;
+            logger.warn('Failed to create series-character embedding', {
+                seriesCharacterId,
+                error,
+            });
+        }
+    }
+
+    return {
+        totalCharacters: params.seriesCharacterIds.length,
+        charactersWithReferences: assetsByCharacter.size,
+        preferredModel,
+        primaryEmbeddingsCreated,
+        primaryEmbeddingsExisting,
+        fallbackEmbeddingsCreated,
+        fallbackEmbeddingsExisting,
+        failedEmbeddings,
+    };
 }
 
 export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
@@ -529,6 +673,42 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
             finishedAt: new Date().toISOString(),
         };
 
+        const phase3Meta = await buildSeriesCharacterEmbeddings({
+            seriesId: series.id,
+            seriesCharacterIds,
+        });
+
+        logger.info('Bootstrap embeddings updated', {
+            seriesId: series.id,
+            preferredModel: phase3Meta.preferredModel,
+            primaryEmbeddingsCreated: phase3Meta.primaryEmbeddingsCreated,
+            primaryEmbeddingsExisting: phase3Meta.primaryEmbeddingsExisting,
+            fallbackEmbeddingsCreated: phase3Meta.fallbackEmbeddingsCreated,
+            fallbackEmbeddingsExisting: phase3Meta.fallbackEmbeddingsExisting,
+            failedEmbeddings: phase3Meta.failedEmbeddings,
+        });
+
+        const embeddingAvailable = phase3Meta.charactersWithReferences === 0
+            || (phase3Meta.primaryEmbeddingsCreated + phase3Meta.primaryEmbeddingsExisting) > 0;
+
+        if (!embeddingAvailable) {
+            await prisma.seriesBootstrapJob.update({
+                where: { id: jobId },
+                data: {
+                    status: JobStatus.FAILED,
+                    lastError: 'No embeddings generated',
+                    completedAt: new Date(),
+                    metadata: {
+                        ...baseMetadata,
+                        phase1: phase1Meta ?? {},
+                        phase2: phase2Meta,
+                        phase3: phase3Meta,
+                    },
+                },
+            });
+            return;
+        }
+
         await prisma.seriesBootstrapJob.update({
             where: { id: jobId },
             data: {
@@ -538,6 +718,7 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                     ...baseMetadata,
                     phase1: phase1Meta ?? {},
                     phase2: phase2Meta,
+                    phase3: phase3Meta,
                 },
             },
         });
@@ -557,6 +738,10 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                         finishedAt: new Date().toISOString(),
                     },
                     phase2: {
+                        error: errorMessage,
+                        finishedAt: new Date().toISOString(),
+                    },
+                    phase3: {
                         error: errorMessage,
                         finishedAt: new Date().toISOString(),
                     },
