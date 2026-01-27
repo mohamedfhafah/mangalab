@@ -564,7 +564,16 @@ export async function POST(
                     if (groundedPrompt) {
                         characterRef = groundedPrompt;
                         logger.debug('[GROUNDING] Palette-locked prompt applied', { pageId });
-                        referenceImages = [];
+                        if (activeProfiles.length > 0) {
+                            const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
+                            const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
+                            const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
+                            if (afterRefs > beforeRefs) {
+                                logger.debug(`[REF_IMG] Applied ${afterRefs - beforeRefs} fallback reference images`);
+                            }
+                            const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
+                            referenceImages = refData.referenceImages;
+                        }
                     } else {
                         const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
                         const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;

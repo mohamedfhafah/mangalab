@@ -1,6 +1,7 @@
 import type { CharacterPalette } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { sanitizeInput } from '@/lib/ai/character-detection/support';
+import { getSemanticColorName } from '@/lib/ai/character-detection/colors';
 
 type PaletteEntry = {
     id: string;
@@ -20,11 +21,17 @@ const selectBestPalette = (palettes: CharacterPalette[]): CharacterPalette | nul
     return sorted[0];
 };
 
+const formatColor = (value: string): string => {
+    const sanitized = sanitizeInput(value);
+    if (!sanitized) return 'Unknown';
+    return sanitizeInput(getSemanticColorName(sanitized));
+};
+
 const formatOutfits = (outfits: unknown): string => {
     if (Array.isArray(outfits) && outfits.length > 0) {
         const primary = outfits[0] as { primary?: string; secondary?: string; name?: string };
-        const primaryColor = primary?.primary ? sanitizeInput(primary.primary) : 'Unknown';
-        const secondaryColor = primary?.secondary ? sanitizeInput(primary.secondary) : '';
+        const primaryColor = primary?.primary ? formatColor(primary.primary) : 'Unknown';
+        const secondaryColor = primary?.secondary ? formatColor(primary.secondary) : '';
         return secondaryColor ? `${primaryColor} + ${secondaryColor}` : primaryColor;
     }
     return 'Unknown';
@@ -39,9 +46,9 @@ export function formatPaletteLockedPrompt(entries: PaletteEntry[]): string {
         const name = sanitizeInput(entry.name);
         const variant = entry.variantName ? ` (${sanitizeInput(entry.variantName)})` : '';
         const features = entry.features ? sanitizeInput(entry.features) : '';
-        const hair = sanitizeInput(entry.palette.hairColor);
-        const eyes = sanitizeInput(entry.palette.eyeColor);
-        const skin = sanitizeInput(entry.palette.skinTone);
+        const hair = formatColor(entry.palette.hairColor);
+        const eyes = formatColor(entry.palette.eyeColor);
+        const skin = formatColor(entry.palette.skinTone);
         const outfit = formatOutfits(entry.palette.outfits);
 
         prompt += `### ${name}${variant}\n`;

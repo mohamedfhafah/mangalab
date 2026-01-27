@@ -473,7 +473,18 @@ const runProcessingJob = async (jobId: string, userId: string) => {
                     if (groundedPrompt) {
                         characterRef = groundedPrompt;
                         logger.debug('[GROUNDING] Palette-locked prompt applied', { pageId: page.id });
-                        referenceImages = [];
+                        if (activeProfiles.length > 0) {
+                            const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
+                            const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
+                            const afterRefs = profilesWithRefs.filter(profile => profile.referenceImageUrl).length;
+                            if (afterRefs > beforeRefs) {
+                                logger.debug(`[REF_IMG] Applied ${afterRefs - beforeRefs} fallback reference images`);
+                            }
+
+                            const refData = await buildCharacterReferenceData(profilesWithRefs, referenceCache);
+                            referenceImages = refData.referenceImages;
+                            logger.debug(`🎨 [BATCH] Using ${activeProfiles.length} profiles for page ${page.pageNumber}`);
+                        }
                     } else if (activeProfiles.length > 0) {
                         const profilesWithRefs = applyReferenceFallbacks(activeProfiles, referenceFallbackMap);
                         const beforeRefs = activeProfiles.filter(profile => profile.referenceImageUrl).length;
