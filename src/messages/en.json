@@ -1402,6 +1402,34 @@
             "promoteFailed": "Failed to promote cluster",
             "refresh": "Refresh"
         },
+        "review": {
+            "button": "Review matches",
+            "title": "Grounding review",
+            "subtitle": "Confirm which character appears in each panel.",
+            "back": "Back to project",
+            "refresh": "Refresh",
+            "loading": "Loading review data...",
+            "loadFailed": "Failed to load review data",
+            "seriesMissing": "Assign this project to a series to review matches.",
+            "emptyTitle": "No matches to review",
+            "emptyHint": "Process pages to generate detections.",
+            "panelLabel": "Page {page} · Panel {panel}",
+            "appearanceLabel": "Appearance {index}",
+            "appearanceCount": "{count, plural, =1 {# appearance} other {# appearances}}",
+            "character": "Character",
+            "variant": "Variant",
+            "unknownOption": "Unknown",
+            "noVariant": "No variant",
+            "confidence": "{value}% confidence",
+            "save": "Save",
+            "saveSuccess": "Assignment saved.",
+            "saveFailed": "Failed to save assignment.",
+            "status": {
+                "MATCHED": "Matched",
+                "REVIEW": "Needs review",
+                "UNKNOWN": "Unknown"
+            }
+        },
         "palettes": {
             "title": "Palette suggestions",
             "subtitle": "Infer character colors from reference images and confirm them.",
