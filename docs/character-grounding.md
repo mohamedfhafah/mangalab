@@ -135,9 +135,18 @@ This document defines the architecture, data model, pipeline, and rollout strate
 - Add negative constraints to prevent hue drift.
 
 ## Feature Flags and Rollout
-- Add a config flag `enableCharacterGrounding` (project- or user-level).
+- `FEATURE_CHARACTER_GROUNDING` toggles the grounding pipeline.
+- `AUTO_SERIES_BOOTSTRAP` controls background bootstrap of series characters.
 - When disabled: use existing detection/prompt pipeline.
 - When enabled: run grounding pipeline and prompt v2.
+
+## Bootstrap Status and Retry
+- Bootstrap jobs are tracked in `SeriesBootstrapJob` with queued/running/
+  completed/failed statuses.
+- UI surfaces status in the Series Library and project review steps.
+- API endpoints: `GET /api/series/:id/bootstrap` and
+  `POST /api/series/:id/bootstrap` for retries.
+- Manual retries force a new run even if characters already exist.
 
 ## Migration Strategy
 - Create a `Series` per existing project if no series is assigned.

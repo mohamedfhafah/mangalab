@@ -70,6 +70,13 @@ export async function queueSeriesBootstrapJob(params: {
         select: { id: true },
     });
 
+    logger.info('Bootstrap job queued', {
+        jobId: job.id,
+        seriesId: params.seriesId,
+        projectId: params.projectId ?? null,
+        force: Boolean(params.force),
+    });
+
     return job;
 }
 
@@ -873,6 +880,37 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
             skippedNoPalette: phase4Meta.skippedNoPalette,
             skippedProject: phase4Meta.skippedProject,
             reason: phase4Meta.reason,
+        });
+
+        const phase1Counts = phase1Meta && typeof phase1Meta === 'object'
+            ? {
+                totalFound: Number((phase1Meta as { totalFound?: number }).totalFound ?? 0),
+                normalizedCount: Number((phase1Meta as { normalizedCount?: number }).normalizedCount ?? 0),
+                persistedCount: Number((phase1Meta as { persistedCount?: number }).persistedCount ?? 0),
+            }
+            : null;
+
+        logger.info('Bootstrap job metrics', {
+            seriesId: series.id,
+            phase1: phase1Counts,
+            phase2: {
+                referenceAssetsCreated: phase2Meta.referenceAssetsCreated,
+                imagePaletteCreated: phase2Meta.imagePaletteCreated,
+                textPaletteCreated: phase2Meta.textPaletteCreated,
+                paletteFailures: phase2Meta.paletteFailures,
+            },
+            phase3: {
+                charactersWithReferences: phase3Meta.charactersWithReferences,
+                primaryEmbeddingsCreated: phase3Meta.primaryEmbeddingsCreated,
+                fallbackEmbeddingsCreated: phase3Meta.fallbackEmbeddingsCreated,
+                failedEmbeddings: phase3Meta.failedEmbeddings,
+            },
+            phase4: {
+                created: phase4Meta.created,
+                skippedExisting: phase4Meta.skippedExisting,
+                skippedNoPalette: phase4Meta.skippedNoPalette,
+                skippedProject: phase4Meta.skippedProject,
+            },
         });
 
         const embeddingAvailable = phase3Meta.charactersWithReferences === 0
