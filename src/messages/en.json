@@ -1431,7 +1431,8 @@
             "promoteSuccess": "Cluster promoted to {name}.",
             "loadFailed": "Failed to load unknown clusters",
             "promoteFailed": "Failed to promote cluster",
-            "refresh": "Refresh"
+            "refresh": "Refresh",
+            "seriesMissing": "Assign this project to a series to manage unknown clusters."
         },
         "review": {
             "button": "Review matches",
@@ -1469,6 +1470,7 @@
             "empty": "No palette suggestions found.",
             "emptyHint": "Run inference after adding reference images.",
             "loadFailed": "Failed to infer palettes",
+            "seriesMissing": "Assign this project to a series before inferring palettes.",
             "confirm": "Confirm",
             "confirmFailed": "Failed to save palette",
             "confirmSuccess": "Palette saved for {name}.",
