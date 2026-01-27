@@ -4,6 +4,7 @@ import { createLogger } from '@/lib/utils/logger';
 import { searchCharactersOnline, type SearchMediaType } from '@/lib/characters/character-search';
 import { normalizeProfileInput, type CharacterSource, type NormalizedCharacterProfile } from '@/lib/characters/character-profile';
 import { withRetry } from '@/lib/ai/character-detection/support';
+import { confirmPalette, inferPaletteCandidatesForSeries } from '@/lib/characters/palette-inference';
 
 const logger = createLogger('series-bootstrap');
 
@@ -12,6 +13,10 @@ export const SERIES_BOOTSTRAP_ENV = 'AUTO_SERIES_BOOTSTRAP';
 const BOOTSTRAP_MAX_CHARACTERS = 10;
 const BOOTSTRAP_MEDIA_TYPE: SearchMediaType = 'auto';
 const BOOTSTRAP_USE_IMAGE_COLORS = true;
+const BOOTSTRAP_REFERENCE_CONFIDENCE = 0.7;
+const TEXT_PALETTE_BASE_CONFIDENCE = 0.35;
+const TEXT_PALETTE_CONFIDENCE_STEP = 0.1;
+const TEXT_PALETTE_MAX_CONFIDENCE = 0.65;
 
 export function isSeriesBootstrapEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
     const flag = env[SERIES_BOOTSTRAP_ENV];
@@ -122,6 +127,19 @@ function selectColorField(
     return { value: existing[field], explicit: Boolean(existingExplicit || incomingExplicit) };
 }
 
+function countExplicitColors(profile: NormalizedCharacterProfile): number {
+    return Number(profile.colorMeta.hairColor.explicit)
+        + Number(profile.colorMeta.eyeColor.explicit)
+        + Number(profile.colorMeta.skinTone.explicit)
+        + Number(profile.colorMeta.outfits.explicit);
+}
+
+function buildReferenceLabel(profile: NormalizedCharacterProfile): string {
+    const source = profile.sources?.[0]?.source?.trim();
+    if (!source) return 'bootstrap:search';
+    return `bootstrap:${source}`;
+}
+
 function mergeProfiles(
     existing: NormalizedCharacterProfile,
     incoming: NormalizedCharacterProfile
@@ -219,6 +237,8 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
             startedAt: new Date(),
         },
     });
+
+    let phase1Meta: Record<string, unknown> | null = null;
 
     try {
         const series = await prisma.series.findUnique({
@@ -332,6 +352,183 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
             persistedCount: created.count,
         });
 
+        phase1Meta = {
+            query: series.name,
+            sources: searchResult.sources,
+            artStyle: searchResult.artStyle || null,
+            totalFound: searchResult.characters?.length || 0,
+            normalizedCount: normalized.length,
+            persistedCount: created.count,
+            useImageColors: BOOTSTRAP_USE_IMAGE_COLORS,
+            characters: normalized.map(profile => ({
+                name: profile.name,
+                aliases: profile.aliases,
+                description: profile.description || null,
+                features: profile.features || null,
+                referenceImageUrl: profile.referenceImageUrl || null,
+                sources: profile.sources,
+                hairColor: profile.hairColor,
+                eyeColor: profile.eyeColor,
+                skinTone: profile.skinTone,
+                outfits: profile.outfits,
+                colorMeta: profile.colorMeta,
+            })),
+            finishedAt: new Date().toISOString(),
+        };
+
+        const seriesCharacters = await prisma.seriesCharacter.findMany({
+            where: { seriesId: series.id },
+            select: { id: true, name: true },
+        });
+        const characterIdByKey = new Map(
+            seriesCharacters.map(entry => [buildNameKey(entry.name), entry.id])
+        );
+
+        const referenceCandidates = normalized
+            .map(profile => {
+                if (!profile.referenceImageUrl) return null;
+                const key = buildNameKey(profile.name);
+                const seriesCharacterId = characterIdByKey.get(key);
+                if (!seriesCharacterId) return null;
+                return {
+                    seriesId: series.id,
+                    seriesCharacterId,
+                    imageUrl: profile.referenceImageUrl,
+                    label: buildReferenceLabel(profile),
+                    confidence: BOOTSTRAP_REFERENCE_CONFIDENCE,
+                };
+            })
+            .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+        const existingAssets = await prisma.referenceAsset.findMany({
+            where: { seriesId: series.id },
+            select: { seriesCharacterId: true, imageUrl: true },
+        });
+        const existingAssetKeys = new Set(
+            existingAssets.map(entry => `${entry.seriesCharacterId || ''}|${entry.imageUrl}`)
+        );
+        const referenceAssetsToCreate: typeof referenceCandidates = [];
+        const pendingAssetKeys = new Set(existingAssetKeys);
+        for (const entry of referenceCandidates) {
+            const key = `${entry.seriesCharacterId || ''}|${entry.imageUrl}`;
+            if (pendingAssetKeys.has(key)) continue;
+            pendingAssetKeys.add(key);
+            referenceAssetsToCreate.push(entry);
+        }
+
+        const createdReferences = referenceAssetsToCreate.length
+            ? await prisma.referenceAsset.createMany({ data: referenceAssetsToCreate })
+            : { count: 0 };
+
+        const seriesCharacterIds = seriesCharacters.map(entry => entry.id);
+        const existingPalettes = await prisma.characterPalette.findMany({
+            where: {
+                seriesCharacterId: { in: seriesCharacterIds },
+                variantId: null,
+            },
+            select: { seriesCharacterId: true },
+        });
+        const paletteByCharacter = new Set(existingPalettes.map(entry => entry.seriesCharacterId));
+
+        let imagePaletteCandidates = 0;
+        let imagePaletteCreated = 0;
+        let imagePaletteSkipped = 0;
+        let textPaletteCreated = 0;
+        let textPaletteSkipped = 0;
+        let paletteFailures = 0;
+
+        if (referenceAssetsToCreate.length || existingAssets.length) {
+            const candidates = await inferPaletteCandidatesForSeries(series.id);
+            imagePaletteCandidates = candidates.length;
+            for (const candidate of candidates) {
+                if (paletteByCharacter.has(candidate.seriesCharacterId)) {
+                    imagePaletteSkipped++;
+                    continue;
+                }
+
+                try {
+                    await confirmPalette({
+                        seriesCharacterId: candidate.seriesCharacterId,
+                        variantId: candidate.variantId,
+                        hairColor: candidate.hairColor,
+                        eyeColor: candidate.eyeColor,
+                        skinTone: candidate.skinTone,
+                        outfits: candidate.outfits,
+                        confidence: candidate.confidence,
+                        source: 'bootstrap-reference',
+                        meta: {
+                            origin: 'reference-asset',
+                            referenceAssetId: candidate.referenceAssetId,
+                            referenceAssetUrl: candidate.referenceAssetUrl,
+                        },
+                    });
+                    paletteByCharacter.add(candidate.seriesCharacterId);
+                    imagePaletteCreated++;
+                } catch (error) {
+                    paletteFailures++;
+                    logger.warn('Failed to create palette from reference asset', error);
+                }
+            }
+        }
+
+        for (const profile of normalized) {
+            const key = buildNameKey(profile.name);
+            const seriesCharacterId = characterIdByKey.get(key);
+            if (!seriesCharacterId) continue;
+            if (paletteByCharacter.has(seriesCharacterId)) {
+                textPaletteSkipped++;
+                continue;
+            }
+
+            const explicitCount = countExplicitColors(profile);
+            if (explicitCount === 0) {
+                textPaletteSkipped++;
+                continue;
+            }
+
+            const confidence = Math.min(
+                TEXT_PALETTE_MAX_CONFIDENCE,
+                TEXT_PALETTE_BASE_CONFIDENCE + explicitCount * TEXT_PALETTE_CONFIDENCE_STEP
+            );
+
+            try {
+                await confirmPalette({
+                    seriesCharacterId,
+                    hairColor: profile.hairColor,
+                    eyeColor: profile.eyeColor,
+                    skinTone: profile.skinTone,
+                    outfits: profile.outfits,
+                    confidence,
+                    source: 'bootstrap-text',
+                    meta: {
+                        origin: 'text',
+                        explicit: profile.colorMeta,
+                        sources: profile.sources,
+                        referenceImageUrl: profile.referenceImageUrl || null,
+                    },
+                });
+                paletteByCharacter.add(seriesCharacterId);
+                textPaletteCreated++;
+            } catch (error) {
+                paletteFailures++;
+                logger.warn('Failed to create palette from text colors', error);
+            }
+        }
+
+        const phase2Meta = {
+            referenceCandidates: referenceCandidates.length,
+            referenceAssetsCreated: createdReferences.count,
+            referenceAssetsSkipped: referenceCandidates.length - createdReferences.count,
+            existingReferenceAssets: existingAssets.length,
+            imagePaletteCandidates,
+            imagePaletteCreated,
+            imagePaletteSkipped,
+            textPaletteCreated,
+            textPaletteSkipped,
+            paletteFailures,
+            finishedAt: new Date().toISOString(),
+        };
+
         await prisma.seriesBootstrapJob.update({
             where: { id: jobId },
             data: {
@@ -339,44 +536,28 @@ export async function runSeriesBootstrapJob(jobId: string): Promise<void> {
                 completedAt: new Date(),
                 metadata: {
                     ...baseMetadata,
-                    phase1: {
-                        query: series.name,
-                        sources: searchResult.sources,
-                        artStyle: searchResult.artStyle || null,
-                        totalFound: searchResult.characters?.length || 0,
-                        normalizedCount: normalized.length,
-                        persistedCount: created.count,
-                        useImageColors: BOOTSTRAP_USE_IMAGE_COLORS,
-                        characters: normalized.map(profile => ({
-                            name: profile.name,
-                            aliases: profile.aliases,
-                            description: profile.description || null,
-                            features: profile.features || null,
-                            referenceImageUrl: profile.referenceImageUrl || null,
-                            sources: profile.sources,
-                            hairColor: profile.hairColor,
-                            eyeColor: profile.eyeColor,
-                            skinTone: profile.skinTone,
-                            outfits: profile.outfits,
-                            colorMeta: profile.colorMeta,
-                        })),
-                        finishedAt: new Date().toISOString(),
-                    },
+                    phase1: phase1Meta ?? {},
+                    phase2: phase2Meta,
                 },
             },
         });
     } catch (error) {
         logger.error('Bootstrap job failed', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         await prisma.seriesBootstrapJob.update({
             where: { id: jobId },
             data: {
                 status: JobStatus.FAILED,
-                lastError: error instanceof Error ? error.message : 'Unknown error',
+                lastError: errorMessage,
                 completedAt: new Date(),
                 metadata: {
                     ...baseMetadata,
-                    phase1: {
-                        error: error instanceof Error ? error.message : 'Unknown error',
+                    phase1: phase1Meta ?? {
+                        error: errorMessage,
+                        finishedAt: new Date().toISOString(),
+                    },
+                    phase2: {
+                        error: errorMessage,
                         finishedAt: new Date().toISOString(),
                     },
                 },
